@@ -271,7 +271,6 @@ class CourtyardScene extends Phaser.Scene {
     this.scoreText.setText('ПОДАРКИ  0'); this.updateHearts();
     this.hero.setTexture(this.selectedHero === 'nikita' ? 'hero-nikita' : 'hero-milanka');
     this.hero.setPosition(120, 550).setVelocity(0, 0).setVisible(true).setAlpha(1);
-    this.collectibles.children.iterate(item => item.enableBody(false, item.x, item.y, true, true));
     this.hazards.children.iterate(item => item.setVisible(true));
     this.touchObjects.forEach(o => o.setVisible(true));
     this.menu.destroy();
