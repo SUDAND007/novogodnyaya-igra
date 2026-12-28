@@ -24,10 +24,10 @@ class WinterAdventure extends Phaser.Scene {
     this.makeArt();
     this.keys = this.input.keyboard.addKeys('A,D,LEFT,RIGHT,SPACE,W,UP,ESC');
     this.buildBackdrop();
-    this.buildStage();
     this.buildHud();
     this.buildControls();
     this.makeSnow();
+    this.buildStage();
     this.showTitle();
   }
 
@@ -273,6 +273,9 @@ class WinterAdventure extends Phaser.Scene {
     if (this.items) this.items.clear(true, true);
     if (this.enemies) this.enemies.clear(true, true);
     if (this.hero) this.hero.destroy();
+    if (this.goal) this.goal.destroy();
+    if (this.cooper) this.cooper.destroy();
+    if (this.kuzya) this.kuzya.destroy();
     this.paintBackdrop(this.level);
     this.platforms = this.physics.add.staticGroup();
     this.makePlatform(0, FLOOR, W, 70);
