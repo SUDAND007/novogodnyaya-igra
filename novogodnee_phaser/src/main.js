@@ -36,6 +36,7 @@ const mat = (color, roughness=.8, metalness=0) => new THREE.MeshStandardMaterial
 const snowMat = mat(0xe5f0f5);
 const darkSnowMat = mat(0xb9cbd8);
 const woodMat = mat(0x8a5a3b);
+const benchGreenMat = mat(0x39734b);
 const wallMat = mat(0x34475c);
 const windowMat = new THREE.MeshStandardMaterial({color:0xffd18a,emissive:0xffa53d,emissiveIntensity:1.2});
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(34,34),snowMat);
@@ -148,7 +149,7 @@ stairRail(10.55,.55,-6.92,7.85,1.55,-6.92);
 // Snow-free compacted paths connect the road, WB, left entrance and staircase foot.
 const pathMat=mat(0x8c969b);
 // Keep only the short entrance connections; the long central path from WB to the road is removed.
-for(const x of [-7.35,0,7.35])box(2.0,.045,4.9,pathMat,x,.012,-8.45);
+for(const x of [-13.44,0,7.35])box(2.0,.045,4.9,pathMat,x,.012,-8.45);
 box(16.0,.045,1.8,pathMat,0,.012,-8.65);
 // A separate branch runs from the foot of the right staircase all the way to the road.
 box(1.9,.05,7.9,pathMat,10.05,.012,-3.6);
@@ -167,30 +168,39 @@ function parkedCar(x,z,color){
     hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);g.add(hub);
   }
 }
-parkedCar(-8.0,-2.75,0x456b82);
-parkedCar(-5.0,-1.95,0x8c514e);
-parkedCar(-2.4,-2.55,0x536d82);
+parkedCar(-11.0,-2.65,0x456b82);
+parkedCar(-7.4,-2.15,0x8c514e);
+parkedCar(10.2,7.15,0x536d82);
 // Slightly staggered parking positions and angles keep the cars close but not in a straight row.
 scene.children[scene.children.length-3].rotation.y=-0.10;
 scene.children[scene.children.length-2].rotation.y=0.13;
 scene.children[scene.children.length-1].rotation.y=-0.08;
 // Bench is placed beyond the right-hand path, facing across it toward the parked cars.
 const bench=new THREE.Group();bench.position.set(12.25,0,-4.7);bench.rotation.y=-1.43;scene.add(bench);
-for(let i=0;i<4;i++)box(1.9,.12,.16,woodMat,0,.55,-.03+i*.14,bench);
+for(let i=0;i<4;i++)box(1.9,.12,.16,benchGreenMat,0,.55,-.03+i*.14,bench);
 for(const x of [-.72,.72]){
   box(.12,.52,.12,mat(0x35495b),x,.28,.05,bench);
   box(.12,.12,.72,mat(0x35495b),x,.08,.05,bench);
 }
-for(let i=0;i<3;i++)box(1.9,.13,.13,woodMat,0,.82+i*.17,-.48,bench);
+for(let i=0;i<3;i++)box(1.9,.13,.13,benchGreenMat,0,.82+i*.17,-.48,bench);
 // Bin stands beside the bench, farther along toward the road.
-const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),mat(0x414b52));bin.position.set(12.35,.4,-2.0);scene.add(bin);box(.68,.1,.68,mat(0x293238),12.35,.84,-2.0);
+const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),benchGreenMat);bin.position.set(12.35,.4,-2.0);scene.add(bin);box(.68,.1,.68,mat(0x285238),12.35,.84,-2.0);
+// Matching green bench, bin and compacted path opposite the left entrance.
+const leftPathX=-14.24;
+box(1.9,.05,7.9,pathMat,leftPathX,.012,-3.6);
+const leftBench=new THREE.Group();leftBench.position.set(-12.95,0,-4.7);leftBench.rotation.y=-1.43;scene.add(leftBench);
+for(let i=0;i<4;i++)box(1.9,.12,.16,benchGreenMat,0,.55,-.03+i*.14,leftBench);
+for(const x of [-.72,.72]){box(.12,.52,.12,mat(0x35495b),x,.28,.05,leftBench);box(.12,.12,.72,mat(0x35495b),x,.08,.05,leftBench);}
+for(let i=0;i<3;i++)box(1.9,.13,.13,benchGreenMat,0,.82+i*.17,-.48,leftBench);
+const leftBin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),benchGreenMat);leftBin.position.set(-12.05,.4,-2.0);scene.add(leftBin);
+box(.68,.1,.68,mat(0x285238),-12.05,.84,-2.0);
 // Shift the complete courtyard arrangement slightly left, keeping the road fixed.
-apartment.position.x=-.8;
-for(const obj of [stairFoundation,bench]) obj.position.x-=.8;
+apartment.position.x=-6.89; // move the whole facade three window bays left
+for(const obj of [stairFoundation,bench,leftBench]) obj.position.x-=.8;
 scene.children.filter(o=>o.isGroup && o!==apartment && o!==bench).forEach(o=>{});
 // Shift the stairs, path strips, cars and bin as one coordinated arrangement.
 for(const obj of scene.children){
-  if(obj===apartment||obj===bench||obj===stairFoundation||obj===ground||obj===road)continue;
+  if(obj===apartment||obj===bench||obj===leftBench||obj===stairFoundation||obj===ground||obj===road)continue;
   if(obj.position && obj.position.z < -1.0) obj.position.x-=.8;
 }
  // Removed the stray rectangular block in front of the staircase and the second row of chunky snow mounds.
