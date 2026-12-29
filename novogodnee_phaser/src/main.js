@@ -392,14 +392,40 @@ class WinterStory extends Phaser.Scene {
     snowDetails.lineTo(725, 608); snowDetails.lineTo(850, 600); snowDetails.lineTo(1002, 607);
     snowDetails.lineTo(1140, 600); snowDetails.lineTo(1280, 606); snowDetails.strokePath();
 
-    // Independent foreground props; depth is sorted against the hero every frame.
-    this.foregroundProps = [
-      { image: this.add.image(82, 628, 'foreground-spruce').setOrigin(0.5, 1).setDisplaySize(270, 390), sortY: 616 },
-      { image: this.add.image(370, 626, 'snowy-shrub').setOrigin(0.5, 1).setDisplaySize(205, 132), sortY: 616 },
-      { image: this.add.image(1035, 627, 'winter-bench').setOrigin(0.5, 1).setDisplaySize(300, 168), sortY: 616 },
-      { image: this.add.image(1190, 628, 'street-lamp').setOrigin(0.5, 1).setDisplaySize(112, 340), sortY: 616 }
+    // Mid-ground decorations: fixed depth behind the player, never treated as platforms.
+    // Soft contact shadows anchor each prop to the snowy ground.
+    const propShadows = this.add.graphics().setDepth(14);
+    propShadows.fillStyle(0x101d2a, 0.22);
+    propShadows.fillEllipse(92, 616, 190, 27);
+    propShadows.fillEllipse(374, 614, 170, 24);
+    propShadows.fillEllipse(1016, 614, 220, 25);
+    propShadows.fillEllipse(1180, 616, 88, 18);
+
+    this.midgroundProps = [
+      this.add.image(92, 618, 'foreground-spruce').setOrigin(0.5, 1).setDisplaySize(226, 326).setDepth(15),
+      this.add.image(374, 618, 'snowy-shrub').setOrigin(0.5, 1).setDisplaySize(174, 112).setDepth(15),
+      this.add.image(1016, 618, 'winter-bench').setOrigin(0.5, 1).setDisplaySize(248, 139).setDepth(15),
+      this.add.image(1180, 618, 'street-lamp').setOrigin(0.5, 1).setDisplaySize(92, 278).setDepth(15)
     ];
-    this.foregroundProps.forEach(prop => prop.image.setDepth(17.5));
+
+    // A close snow lip at the bottom edge gives the camera a foreground plane.
+    // It is scenery only and does not affect movement or collisions.
+    const nearSnow = this.add.graphics().setDepth(25);
+    nearSnow.fillStyle(0xdce7ec, 0.92);
+    nearSnow.beginPath();
+    nearSnow.moveTo(0, 692);
+    nearSnow.lineTo(110, 681); nearSnow.lineTo(228, 690);
+    nearSnow.lineTo(354, 679); nearSnow.lineTo(492, 691);
+    nearSnow.lineTo(642, 682); nearSnow.lineTo(795, 692);
+    nearSnow.lineTo(944, 680); nearSnow.lineTo(1090, 690);
+    nearSnow.lineTo(1280, 679); nearSnow.lineTo(1280, 720);
+    nearSnow.lineTo(0, 720); nearSnow.closePath(); nearSnow.fillPath();
+    nearSnow.lineStyle(3, 0xffffff, 0.7);
+    nearSnow.beginPath();
+    nearSnow.moveTo(0, 692); nearSnow.lineTo(110, 681); nearSnow.lineTo(228, 690);
+    nearSnow.lineTo(354, 679); nearSnow.lineTo(492, 691); nearSnow.lineTo(642, 682);
+    nearSnow.lineTo(795, 692); nearSnow.lineTo(944, 680); nearSnow.lineTo(1090, 690);
+    nearSnow.lineTo(1280, 679); nearSnow.strokePath();
   }
 
   drawDistantRoofline(b) {
@@ -1001,11 +1027,6 @@ class WinterStory extends Phaser.Scene {
   }
 
   update(_time, delta) {
-    // Y-sort props against the hero's feet to create foreground/background overlap.
-    if (this.hero?.active && this.foregroundProps) {
-      const heroFeet = this.hero.body ? this.hero.body.bottom : this.hero.y;
-      for (const prop of this.foregroundProps) prop.image.setDepth(heroFeet < prop.sortY ? 17.5 : 19.5);
-    }
     if (!this.started || this.paused || !this.hero?.active || this.finalStarted) return;
     const dt = Math.min(delta, 34);
     const now = this.time.now;
