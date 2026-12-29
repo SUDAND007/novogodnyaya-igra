@@ -29,6 +29,7 @@ class WinterStory extends Phaser.Scene {
     super('winter-story');
     this.heroName = 'nikita';
     this.difficulty = 'normal';
+    this.bestScore = 0;
     this.score = 0;
     this.lives = 3;
     this.started = false;
@@ -71,6 +72,7 @@ class WinterStory extends Phaser.Scene {
     this.physics.world.setBounds(0, 0, W, H);
     this.cameras.main.setBounds(0, 0, W, H).setScroll(0, 0);
     this.difficulty = this.readDifficulty();
+    this.bestScore = this.readBestScore();
     this.makeArt();
     // Build the environment as independent planes on every run. The painted plate remains in public/art as a visual reference, but is no longer stretched over the whole scene.
     this.createCourtyardArt();
@@ -104,6 +106,17 @@ class WinterStory extends Phaser.Scene {
   saveDifficulty(value) {
     this.difficulty = value;
     try { localStorage.setItem('winter-story-difficulty', value); } catch { /* storage may be unavailable */ }
+  }
+
+  readBestScore() {
+    try {
+      const value = Number(localStorage.getItem('winter-story-best-score'));
+      return Number.isFinite(value) ? Phaser.Math.Clamp(Math.floor(value), 0, TARGET_SCORE) : 0;
+    } catch { return 0; }
+  }
+
+  saveBestScore(value) {
+    try { localStorage.setItem('winter-story-best-score', String(value)); } catch { /* storage may be unavailable */ }
   }
 
   makeArt() {
@@ -1147,6 +1160,7 @@ class WinterStory extends Phaser.Scene {
       button.on('pointerdown', () => this.startGame());
       this.menuContent.add([button, label]);
       this.menuContent.add(this.add.text(cx, 557, '670 очков — и праздничная история получит свой финал.', { fontFamily: 'Georgia', fontSize: '15px', color: '#d7c49f' }).setOrigin(0.5));
+      this.menuContent.add(this.add.text(cx, 590, `ЛУЧШИЙ РЕЗУЛЬТАТ: ${this.bestScore}`, { fontFamily: 'Georgia', fontSize: '17px', fontStyle: 'bold', color: '#ffe0a2' }).setOrigin(0.5));
     } else if (page === 'character') {
       this.menuContent.add(heading('ВЫБЕРИ СВОЕГО ГЕРОЯ'));
       this.menuContent.add(paragraph('У каждого героя свой образ, но приключение и его правила одинаковы.', 292, 17));
@@ -1245,6 +1259,7 @@ class WinterStory extends Phaser.Scene {
     this.scoreText = this.add.text(55, 39, '0 / 670', { fontFamily: 'Georgia', fontSize: '22px', fontStyle: 'bold', color: '#fff0ce' }).setOrigin(0, 0.5);
     this.progressBack = this.add.rectangle(292, 39, 285, 12, 0x0a1929, 0.9).setOrigin(0, 0.5).setStrokeStyle(1, 0x8da1aa, 0.8);
     this.progressFill = this.add.rectangle(294, 39, 1, 8, 0xe6b96f).setOrigin(0, 0.5);
+    this.recordText = this.add.text(195, 38, `РЕКОРД ${this.bestScore}`, { fontFamily: 'Georgia', fontSize: '13px', fontStyle: 'bold', color: '#dfcfad' }).setOrigin(0.5);
     const level = this.add.text(690, 37, 'ЗИМНИЙ ДВОР', { fontFamily: 'Georgia', fontSize: '16px', fontStyle: 'bold', color: '#f2e7d2' }).setOrigin(0.5);
     this.comboText = this.add.text(918, 37, 'СЕРИЯ —', { fontFamily: 'Georgia', fontSize: '15px', fontStyle: 'bold', color: '#d7e0df' }).setOrigin(0.5);
     this.lifeIcons = [];
@@ -1252,7 +1267,7 @@ class WinterStory extends Phaser.Scene {
     const pause = this.add.rectangle(1190, 38, 55, 40, 0x304b60, 0.95).setStrokeStyle(2, 0xaebcbd).setInteractive({ useHandCursor: true });
     const pauseText = this.add.text(1190, 38, 'Ⅱ', { fontFamily: 'Georgia', fontSize: '22px', color: '#fff0d0' }).setOrigin(0.5);
     pause.on('pointerdown', () => this.togglePause());
-    this.hud.add([board, scoreTitle, this.scoreText, this.progressBack, this.progressFill, level, this.comboText, ...this.lifeIcons, pause, pauseText]);
+    this.hud.add([board, scoreTitle, this.scoreText, this.recordText, this.progressBack, this.progressFill, level, this.comboText, ...this.lifeIcons, pause, pauseText]);
   }
 
   createPlayer() {
@@ -1313,7 +1328,9 @@ class WinterStory extends Phaser.Scene {
     if (!this.started || this.paused || this.finalStarted) return;
     const positive = ['gift', 'mandarin', 'sparkler'];
     const hazards = ['icicle', 'alarm', 'cactus'];
-    const isHazard = Phaser.Math.Between(0, 99) < 27;
+    const progress = this.score / TARGET_SCORE;
+    const hazardChance = 27 + Math.floor(progress * 6);
+    const isHazard = Phaser.Math.Between(0, 99) < hazardChance;
     const key = isHazard ? Phaser.Utils.Array.GetRandom(hazards) : Phaser.Utils.Array.GetRandom(positive);
     let x;
     if (this.boarActive) x = Phaser.Math.Between(0, 1) ? Phaser.Math.Between(80, 150) : Phaser.Math.Between(1130, 1200);
@@ -1327,7 +1344,8 @@ class WinterStory extends Phaser.Scene {
     item.body.setAllowGravity(false);
     const cfg = DIFFICULTIES[this.difficulty];
     const baseFall = key === 'icicle' ? 270 : key === 'cactus' ? 235 : 210;
-    const vy = baseFall * cfg.fall * Phaser.Math.FloatBetween(0.82, 1.16);
+    const intensity = 1 + progress * 0.22;
+    const vy = baseFall * cfg.fall * intensity * Phaser.Math.FloatBetween(0.82, 1.16);
     item.body.setVelocity(vy > 0 ? this.windPower * 0.45 : 0, vy);
     item.setScale(key === 'gift' ? 0.75 : key === 'mandarin' ? 0.72 : key === 'sparkler' ? 0.72 : key === 'cactus' ? 0.76 : 0.7);
     item.rotation = Phaser.Math.FloatBetween(-0.15, 0.15);
@@ -1370,6 +1388,10 @@ class WinterStory extends Phaser.Scene {
   changeScore(delta, label) {
     if (!this.started || this.finalStarted) return;
     this.score = Phaser.Math.Clamp(this.score + delta, 0, TARGET_SCORE);
+    if (this.score > this.bestScore) {
+      this.bestScore = this.score;
+      this.saveBestScore(this.bestScore);
+    }
     this.updateScoreHud();
     if (label && delta < 0) this.cameras.main.flash(90, 115, 145, 165, false);
     if (!this.cooperArrived && this.score >= 190) this.arriveCooper();
@@ -1381,6 +1403,7 @@ class WinterStory extends Phaser.Scene {
     if (!this.scoreText) return;
     this.scoreText.setText(`${this.score} / ${TARGET_SCORE}`);
     this.progressFill.width = Math.max(1, 281 * this.score / TARGET_SCORE);
+    if (this.recordText) this.recordText.setText(`РЕКОРД ${this.bestScore}`);
   }
 
   updateComboHud() {
@@ -1500,7 +1523,8 @@ class WinterStory extends Phaser.Scene {
       this.boarGroup.add(this.boar);
       this.boar.setFlipX(!fromLeft);
       this.boar.body.setAllowGravity(false); this.boar.body.setSize(77, 52).setOffset(18, 23);
-      this.boar.body.setVelocityX((fromLeft ? 1 : -1) * 650 * DIFFICULTIES[this.difficulty].fall);
+      const pace = 1 + (this.score / TARGET_SCORE) * 0.14;
+      this.boar.body.setVelocityX((fromLeft ? 1 : -1) * 650 * DIFFICULTIES[this.difficulty].fall * pace);
       this.boarAnim = this.time.addEvent({ delay: 150, loop: true, callback: () => {
         if (this.boar?.active) this.boar.setTexture(this.boar.texture.key === 'boar-0' ? 'boar-1' : 'boar-0');
         else this.boarAnim?.remove(false);
@@ -1577,7 +1601,8 @@ class WinterStory extends Phaser.Scene {
 
   startWindGust() {
     if (!this.started || this.finalStarted) return;
-    this.windPower = Phaser.Math.Between(-155, 155);
+    const intensity = 1 + (this.score / TARGET_SCORE) * 0.22;
+    this.windPower = Phaser.Math.Between(-155, 155) * intensity;
     this.lastWindTime = this.time.now;
     const label = this.windPower > 0 ? 'ВЕТЕР С ВОСТОКА' : 'ПОРЫВ ВЕТРА';
     this.showHint(label);
@@ -1594,6 +1619,7 @@ class WinterStory extends Phaser.Scene {
       const shade = this.add.rectangle(W / 2, H / 2, W, H, 0x091727, 0.78);
       const box = this.add.rectangle(W / 2, 385, 500, 330, 0x1c344b).setStrokeStyle(3, 0xd2b98d);
       const title = this.add.text(W / 2, 270, 'ПАУЗА', { fontFamily: 'Georgia', fontSize: '38px', fontStyle: 'bold', color: '#f7e7c7' }).setOrigin(0.5);
+      const status = this.add.text(W / 2, 300, `СЧЁТ ${this.score} / ${TARGET_SCORE}   •   РЕКОРД ${this.bestScore}`, { fontFamily: 'Georgia', fontSize: '15px', color: '#e1d4b8' }).setOrigin(0.5);
       const resume = this.makeModalButton(W / 2, 340, 'ПРОДОЛЖИТЬ', () => this.togglePause());
       const restart = this.makeModalButton(W / 2, 415, 'НАЧАТЬ ЗАНОВО', () => {
         this.autoStartAfterRestart = true; this.scene.restart();
@@ -1601,7 +1627,7 @@ class WinterStory extends Phaser.Scene {
       const menu = this.makeModalButton(W / 2, 490, 'В ГЛАВНОЕ МЕНЮ', () => {
         this.autoStartAfterRestart = false; this.scene.restart();
       });
-      this.pauseOverlay.add([shade, box, title, resume, restart, menu]);
+      this.pauseOverlay.add([shade, box, title, status, resume, restart, menu]);
     } else {
       this.physics.world.resume(); this.time.paused = false;
       this.pauseOverlay?.destroy(); this.pauseOverlay = null;
@@ -1690,7 +1716,7 @@ class WinterStory extends Phaser.Scene {
     const shade = this.add.rectangle(W / 2, H / 2, W, H, 0x091727, 0.82);
     const box = this.add.rectangle(W / 2, 350, 560, 340, 0x1b3249).setStrokeStyle(3, 0xcbb58b);
     const title = this.add.text(W / 2, 278, 'ИСТОРИЯ ПРЕРВАЛАСЬ', { fontFamily: 'Georgia', fontSize: '30px', fontStyle: 'bold', color: '#f4dfbd' }).setOrigin(0.5);
-    const body = this.add.text(W / 2, 340, `Собрано очков: ${this.score}\nСердечки закончились, но зима ещё не закончилась.`, { fontFamily: 'Georgia', fontSize: '18px', color: '#e5e5dc', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
+    const body = this.add.text(W / 2, 340, `Собрано очков: ${this.score}\nЛучший результат: ${this.bestScore}\nСердечки закончились, но зима ещё не закончилась.`, { fontFamily: 'Georgia', fontSize: '18px', color: '#e5e5dc', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
     const retry = this.makeModalButton(W / 2, 425, 'НАЧАТЬ ЗАНОВО', () => { this.autoStartAfterRestart = true; this.scene.restart(); });
     const menu = this.makeModalButton(W / 2, 490, 'В ГЛАВНОЕ МЕНЮ', () => { this.autoStartAfterRestart = false; this.scene.restart(); });
     overlay.add([shade, box, title, body, retry, menu]);
