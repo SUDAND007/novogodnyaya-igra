@@ -1225,6 +1225,8 @@ class WinterStory extends Phaser.Scene {
   }
 
   createPlayer() {
+    this.heroShadow = this.add.ellipse(168, GROUND_Y + 4, 68, 15, 0x091827, 0.34)
+      .setDepth(17);
     this.hero = this.physics.add.sprite(168, 548, `${this.heroName}-idle`).setDepth(18);
     this.hero.setCollideWorldBounds(true).setMaxVelocity(400, 900).setDragX(1900);
     this.hero.body.setSize(49, 78).setOffset(39, 75);
@@ -1627,6 +1629,13 @@ class WinterStory extends Phaser.Scene {
       this.hero.setTexture(`${this.heroName}-idle`);
     }
     this.hero.setFlipX(this.facing < 0);
+    if (this.heroShadow?.active) {
+      const heightAboveGround = Math.max(0, 548 - this.hero.y);
+      const shadowScale = Phaser.Math.Clamp(1 - heightAboveGround / 520, 0.48, 1);
+      this.heroShadow.setPosition(this.hero.x, GROUND_Y + 4);
+      this.heroShadow.setScale(shadowScale, 1);
+      this.heroShadow.setAlpha(0.34 - (1 - shadowScale) * 0.19);
+    }
     if (this.cactusOnHero?.active) {
       if (now >= this.slowUntil) { this.cactusOnHero.destroy(); this.cactusOnHero = null; }
       else this.cactusOnHero.setPosition(this.hero.x + (this.facing > 0 ? 27 : -27), this.hero.y + 37);
