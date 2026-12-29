@@ -178,7 +178,7 @@ controls.querySelectorAll('button').forEach(btn=>{
 });
 function spawn(){
   const types=['gift','mandarin','icicle'];const type=types[Math.floor(Math.random()*types.length)];
-  makeItem(type,THREE.MathUtils.randFloat(-8.7,8.7),THREE.MathUtils.randFloat(8.7,10.2),4.0);
+  makeItem(type,THREE.MathUtils.randFloat(-8.7,8.7),THREE.MathUtils.randFloat(7.5,8.35),4.0);
 }
 function resize(){
   const w=host.clientWidth,h=host.clientHeight;
