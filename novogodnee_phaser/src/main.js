@@ -79,7 +79,7 @@ box(21,9.5,1.25,mat(0x687b8c),0,4.75,0,apartment);
 box(21.35,.35,1.5,mat(0xcbd8df),0,9.62,0,apartment);
 box(21.1,.28,1.34,mat(0x3e5368),0,.18,.04,apartment);
 for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(let col=0;col<10;col++){const x=-9.15+col*2.03; // Keep ground-floor window bays clear around all three entrances.
-if(floor===0&&[1,4,5,8].includes(col))continue;box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
+if(floor<2&&[1,4,5,8].includes(col))continue;box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
 // Three clearly readable entrances: right and left stairwells, plus a central parcel door.
 function entrance(x, baseY=0) {
   box(2.25,2.55,.18,mat(0x34485d),x,1.48+baseY,.69,apartment);
@@ -186,7 +186,7 @@ for(let i=0;i<3;i++)box(1.9,.13,.13,benchGreenMat,0,.82+i*.17,-.48,bench);
 // Bin stands beside the bench, farther along toward the road.
 const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),benchGreenMat);bin.position.set(12.35,.4,-2.0);scene.add(bin);box(.68,.1,.68,mat(0x285238),12.35,.84,-2.0);
 // Matching green bench, bin and compacted path opposite the left entrance.
-const leftPathX=-14.24;
+const leftPathX=-13.44;
 box(1.9,.05,7.9,pathMat,leftPathX,.012,-3.6);
 const leftBench=new THREE.Group();leftBench.position.set(-12.95,0,-4.7);leftBench.rotation.y=-1.43;scene.add(leftBench);
 for(let i=0;i<4;i++)box(1.9,.12,.16,benchGreenMat,0,.55,-.03+i*.14,leftBench);
