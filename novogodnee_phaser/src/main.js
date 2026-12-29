@@ -113,10 +113,11 @@ const signMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.58,.4),new THREE.MeshBas
 signMesh.position.set(0,2.76,1.055);apartment.add(signMesh);
 // Concrete staircase climbs diagonally from the lower-right toward the upper-left entrance.
 const stairMat=mat(0x9aa8b1);
-for(let i=0;i<10;i++){
-  const step=new THREE.Mesh(new THREE.BoxGeometry(1.55,.22,.92),stairMat);
-  step.position.set(9.45-i*.23,.13+i*.105,-3.35-i*.52);
-  step.rotation.y=-.42;
+for(let i=0;i<11;i++){
+  const step=new THREE.Mesh(new THREE.BoxGeometry(1.5,.24,.9),stairMat);
+  // Each tread shifts left as it rises toward the entrance landing.
+  step.position.set(9.55-i*.235,.14+i*.095,-3.25-i*.49);
+  step.rotation.y=-.43;
   step.castShadow=true;step.receiveShadow=true;scene.add(step);
 }
 // Raised landing meets the entrance threshold; low side curbs define the stair edges.
