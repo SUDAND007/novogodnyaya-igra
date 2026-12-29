@@ -980,7 +980,7 @@ class WinterStory extends Phaser.Scene {
       this.finalButtons = this.add.container(0, 0).setDepth(80);
       const again = this.makeModalButton(640, 620, 'СЫГРАТЬ ЕЩЁ', () => { this.autoStartAfterRestart = true; this.scene.restart(); });
       this.finalButtons.add(again);
-      });
+      } });
   }
 
   finishGame(won) {
