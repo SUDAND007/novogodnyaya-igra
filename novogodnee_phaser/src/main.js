@@ -81,36 +81,37 @@ box(27.0,.28,1.34,mat(0x3e5368),3.05,.18,.04,apartment);
 for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(let col=0;col<13;col++){const x=-9.15+col*2.03; // Keep only the ground-floor window bays beside all three entrances clear.
 if(floor<2&&[1,4,5,8].includes(col))continue;box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
 // The far-left wall bay and its added window columns are intentionally removed.
-// Distant mountain backdrop behind the apartment: a broad rising ridge across the horizon.
+// Distant mountain backdrop: straight outer edges and a broad, level ridge for the road.
 const mountainShape = new THREE.Shape();
 mountainShape.moveTo(-24, 0);
-mountainShape.lineTo(-24, 10.8);
-mountainShape.lineTo(-18, 9.0);
-mountainShape.lineTo(-12, 6.4);
-mountainShape.lineTo(-6, 5.35);
-mountainShape.lineTo(7, 5.35);
-mountainShape.lineTo(14, 7.0);
-mountainShape.lineTo(20, 9.6);
-mountainShape.lineTo(24, 10.8);
+mountainShape.lineTo(-24, 5.35);
+mountainShape.lineTo(-15, 5.35);
+mountainShape.lineTo(-10, 7.15);
+mountainShape.lineTo(-5, 8.35);
+mountainShape.lineTo(5, 8.35);
+mountainShape.lineTo(10, 7.15);
+mountainShape.lineTo(15, 5.35);
+mountainShape.lineTo(24, 5.35);
 mountainShape.lineTo(24, 0);
 mountainShape.closePath();
 const mountain = new THREE.Mesh(
-  new THREE.ExtrudeGeometry(mountainShape, { depth: 2.8, bevelEnabled: false }),
+  new THREE.ExtrudeGeometry(mountainShape, { depth: 2.2, bevelEnabled: false }),
   mat(0x71899a)
 );
-mountain.position.set(0, 0, -17.2);
+mountain.position.set(0, 0, -31.5);
 mountain.receiveShadow = true;
 scene.add(mountain);
-// A level road follows the mountain ridge, approximately at the third-floor height.
-box(42, .16, 1.65, mat(0x536273), 0, 5.38, -20.15);
-box(42, .12, .16, mat(0xc7d5dc), 0, 5.48, -19.28);
+// The road is a continuous horizontal strip across the raised mountain ridge.
+box(42, .2, 2.0, mat(0x536273), 0, 5.38, -22.7);
+box(42, .12, .16, mat(0xc7d5dc), 0, 5.51, -21.68);
+box(42, .12, .16, mat(0xc7d5dc), 0, 5.51, -23.72);
 for (let x = -20; x < 21; x += 4.5) {
-  box(2.2, .025, .09, mat(0xe8e5d7), x, 5.475, -20.15);
+  box(2.2, .025, .09, mat(0xe8e5d7), x, 5.49, -22.7);
 }
-// Small detached houses and a snowy evergreen forest beyond the mountain road.
+// Detached houses stand beyond the road, with the forest farther behind them.
 function distantHouse(x, z, width, height, wallColor, roofColor) {
   const g = new THREE.Group();
-  g.position.set(x, 5.52, z);
+  g.position.set(x, 5.55, z);
   scene.add(g);
   box(width, height, 1.55, mat(wallColor), 0, height / 2, 0, g);
   const roof = new THREE.Mesh(
@@ -127,14 +128,17 @@ function distantHouse(x, z, width, height, wallColor, roofColor) {
   }
   box(.55, 1.05, .07, mat(0x59483f), 0, .52, .83, g);
 }
-distantHouse(-15.5, -24.1, 3.2, 2.15, 0xb9a58f, 0x536b7d);
-distantHouse(-9.8, -25.5, 2.8, 1.9, 0x9caeaa, 0x465c70);
-distantHouse(11.8, -24.8, 3.1, 2.05, 0xc3b29c, 0x536b7d);
-distantHouse(17.2, -23.8, 2.7, 1.8, 0x9eaaa9, 0x465c70);
+distantHouse(-19.0, -26.0, 3.0, 2.0, 0xb9a58f, 0x536b7d);
+distantHouse(-13.0, -26.8, 2.7, 1.85, 0x9caeaa, 0x465c70);
+distantHouse(-6.5, -27.0, 3.1, 2.1, 0xc3b29c, 0x536b7d);
+distantHouse(1.0, -26.6, 2.8, 1.9, 0xb9a58f, 0x536b7d);
+distantHouse(8.0, -27.1, 3.0, 2.0, 0x9caeaa, 0x465c70);
+distantHouse(15.0, -26.4, 3.1, 2.05, 0xc3b29c, 0x536b7d);
+distantHouse(20.0, -25.8, 2.7, 1.8, 0x9eaaa9, 0x465c70);
 for (const [x, z, scale] of [
-  [-22, -22.5, 1.5], [-19.5, -26.5, 1.25], [-13, -28, 1.2],
-  [-5.5, -27.8, 1.45], [2.5, -28.5, 1.35], [7, -27.2, 1.2],
-  [14.5, -28, 1.45], [20.5, -26.8, 1.4], [23, -22.8, 1.5]
+  [-23, -29.5, 1.5], [-17, -31.0, 1.25], [-10, -30.5, 1.2],
+  [-3, -31.8, 1.45], [5, -31.2, 1.35], [12, -31.6, 1.2],
+  [18, -30.8, 1.45], [23, -29.2, 1.5]
 ]) {
   const pine = new THREE.Group();
   pine.position.set(x, 5.48, z);
