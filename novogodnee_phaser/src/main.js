@@ -50,6 +50,7 @@ class WinterStory extends Phaser.Scene {
     this.windPower = 0;
     this.facing = 1;
     this.autoStartAfterRestart = false;
+    this.introActive = false;
   }
 
   preload() {
@@ -61,6 +62,7 @@ class WinterStory extends Phaser.Scene {
     // Reset every run-scoped flag; Phaser may reuse the Scene instance on restart.
     this.score = 0; this.lives = 3; this.started = false; this.paused = false;
     this.invulnerable = false; this.finalStarted = false; this.gameOverShown = false;
+    this.introActive = false;
     this.touch = { left: false, right: false, jump: false, jumpQueued: false };
     this.comboCount = 0; this.lastPositiveCollectAt = 0;
     this.jumpBufferUntil = 0; this.lastGroundedAt = -Infinity;
@@ -87,7 +89,7 @@ class WinterStory extends Phaser.Scene {
     this.createMenu();
     this.input.on('pointerdown', pointer => { this.pointerStartY = pointer.y; });
     this.input.on('pointerup', pointer => {
-      if (this.started && !this.paused && this.pointerStartY !== undefined && this.pointerStartY - pointer.y > 55) this.touch.jumpQueued = true;
+      if (this.started && !this.paused && !this.introActive && this.pointerStartY !== undefined && this.pointerStartY - pointer.y > 55) this.touch.jumpQueued = true;
       this.pointerStartY = undefined;
     });
     if (this.autoStartAfterRestart) { this.autoStartAfterRestart = false; this.startGame(); }
@@ -1227,8 +1229,52 @@ class WinterStory extends Phaser.Scene {
     this.createPlayer();
     this.createControls();
     this.createGameplayGroups();
-    this.startSpawnLoops();
-    this.showHint('СОБИРАЙ ПРАЗДНИЧНЫЕ ПРЕДМЕТЫ');
+    this.playStartIntro();
+  }
+
+  playStartIntro() {
+    this.introActive = true;
+    this.controls?.setVisible(false);
+    this.facing = -1;
+    this.hero.setPosition(646, 548).setTexture(`${this.heroName}-run-0`).setFlipX(true);
+    this.hero.body.setAllowGravity(false);
+    this.hero.setVelocity(-245, 0);
+
+    const caption = this.add.text(W / 2, 236, 'НОЧЬ ПЕРЕД ПРАЗДНИКОМ', {
+      fontFamily: 'Georgia', fontSize: '24px', fontStyle: 'bold',
+      color: '#f5e5c4', stroke: '#1b3045', strokeThickness: 6,
+      letterSpacing: 3
+    }).setOrigin(0.5).setDepth(34).setAlpha(0);
+    this.tweens.add({
+      targets: caption, alpha: 0.96, y: 220,
+      duration: 450, ease: 'Sine.easeOut'
+    });
+
+    this.introRunTimer = this.time.addEvent({
+      delay: 140, loop: true,
+      callback: () => {
+        if (!this.hero?.active || !this.introActive) return;
+        const next = this.hero.texture.key.endsWith('-0') ? '1' : '0';
+        this.hero.setTexture(`${this.heroName}-run-${next}`);
+      }
+    });
+
+    this.introTimer = this.time.delayedCall(1950, () => {
+      if (!this.started || this.finalStarted) return;
+      this.introActive = false;
+      this.introRunTimer?.remove(false);
+      this.hero.body.setAllowGravity(true);
+      this.hero.setVelocity(0, 0);
+      this.hero.setTexture(`${this.heroName}-idle`).setFlipX(false);
+      this.facing = 1;
+      this.controls?.setVisible(true);
+      this.startSpawnLoops();
+      this.showHint('СОБИРАЙ ПРАЗДНИЧНЫЕ ПРЕДМЕТЫ');
+      this.tweens.add({
+        targets: caption, alpha: 0, y: 195, duration: 420,
+        onComplete: () => caption.destroy()
+      });
+    });
   }
 
   spawnJumpPuff() {
@@ -1273,9 +1319,9 @@ class WinterStory extends Phaser.Scene {
   createPlayer() {
     this.jumpBufferUntil = 0;
     this.lastGroundedAt = -Infinity;
-    this.heroShadow = this.add.ellipse(168, GROUND_Y + 4, 68, 15, 0x091827, 0.34)
+    this.heroShadow = this.add.ellipse(646, GROUND_Y + 4, 68, 15, 0x091827, 0.34)
       .setDepth(17);
-    this.hero = this.physics.add.sprite(168, 548, `${this.heroName}-idle`).setDepth(18);
+    this.hero = this.physics.add.sprite(646, 548, `${this.heroName}-idle`).setDepth(18);
     // Horizontal acceleration is handled in update(); a small body drag keeps
     // knockback and puddle slides from feeling endless without fighting the input smoothing.
     this.hero.setCollideWorldBounds(true).setMaxVelocity(400, 900).setDragX(0);
@@ -1727,6 +1773,10 @@ class WinterStory extends Phaser.Scene {
 
   update(_time, delta) {
     if (!this.started || this.paused || !this.hero?.active || this.finalStarted) return;
+    if (this.introActive) {
+      this.heroShadow?.setPosition(this.hero.x, GROUND_Y + 4);
+      return;
+    }
     const dt = Math.min(delta, 50) / 1000;
     const now = this.time.now;
     const left = this.keys.left.isDown || this.keys.leftArrow.isDown || this.touch.left;
