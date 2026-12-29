@@ -51,6 +51,7 @@ class WinterStory extends Phaser.Scene {
 
   preload() {
     this.load.image('courtyard-painting', '/art/courtyard-storybook.svg');
+    this.load.image('courtyard-photo', '/art/photo_2026-12-29_16-03-45.jpg');
   }
 
   create() {
@@ -366,7 +367,7 @@ class WinterStory extends Phaser.Scene {
 
   paintWorld() {
     // Full-screen hand-illustrated environment; the camera stays locked to this frame.
-    this.add.image(0, 0, 'courtyard-painting')
+    this.add.image(0, 0, 'courtyard-photo')
       .setOrigin(0, 0)
       .setDisplaySize(W, H)
       .setDepth(0);
