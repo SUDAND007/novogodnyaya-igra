@@ -74,28 +74,28 @@ function building(x,z,w,h,color) {
 }
 // One dominant five-storey apartment block and its entrance courtyard.
 const apartment=new THREE.Group(); apartment.position.set(0,0,-9.2); scene.add(apartment);
-box(16,9.5,1.25,mat(0x687b8c),0,4.75,0,apartment);
-box(16.35,.35,1.5,mat(0xcbd8df),0,9.62,0,apartment);
-box(16.1,.28,1.34,mat(0x3e5368),0,.18,.04,apartment);
-for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(let col=0;col<8;col++){const x=-6.85+col*1.95;if(floor===0&&(col===4||col===5))continue;box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
+box(21,9.5,1.25,mat(0x687b8c),0,4.75,0,apartment);
+box(21.35,.35,1.5,mat(0xcbd8df),0,9.62,0,apartment);
+box(21.1,.28,1.34,mat(0x3e5368),0,.18,.04,apartment);
+for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(let col=0;col<10;col++){const x=-9.15+col*2.03;if(floor===0&&(col===4||col===5))continue;box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
 // Three clearly readable entrances: right and left stairwells, plus a central parcel door.
-function entrance(x, label='') {
-  box(2.25,2.55,.18,mat(0x34485d),x,1.48,.69,apartment);
-  box(.88,2.12,.12,mat(0x26394d),x-.47,1.34,.82,apartment);
-  box(.88,2.12,.12,mat(0x314d64),x+.47,1.34,.82,apartment);
-  for(const dx of [-.47,.47]) sphere(apartment,.045,mat(0xffd68a),x+dx+.28,1.25,.9);
-  box(3.0,.22,1.05,mat(0x3b5268),x,2.88,1.02,apartment);
-  box(.78,.28,.08,windowMat,x,3.35,.78,apartment);
+function entrance(x, baseY=0) {
+  box(2.25,2.55,.18,mat(0x34485d),x,1.48+baseY,.69,apartment);
+  box(.88,2.12,.12,mat(0x26394d),x-.47,1.34+baseY,.82,apartment);
+  box(.88,2.12,.12,mat(0x314d64),x+.47,1.34+baseY,.82,apartment);
+  for(const dx of [-.47,.47]) sphere(apartment,.045,mat(0xffd68a),x+dx+.28,1.25+baseY,.9);
+  box(3.0,.22,1.05,mat(0x3b5268),x,2.88+baseY,1.02,apartment);
+  box(.78,.28,.08,windowMat,x,3.35+baseY,.78,apartment);
   // CCTV camera and warm wall light beside the entrance.
-  const cameraBody=box(.34,.2,.26,mat(0x1b2938),x+1.12,2.62,.92,apartment);
+  const cameraBody=box(.34,.2,.26,mat(0x1b2938),x+1.12,2.62+baseY,.92,apartment);
   const lens=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.08,12),mat(0x83b8d2,.25,.35));
-  lens.rotation.x=Math.PI/2;lens.position.set(x+1.12,2.62,1.08);apartment.add(lens);
-  box(.22,.38,.12,mat(0x293d50),x-1.12,2.35,.9,apartment);
+  lens.rotation.x=Math.PI/2;lens.position.set(x+1.12,2.62+baseY,1.08);apartment.add(lens);
+  box(.22,.38,.12,mat(0x293d50),x-1.12,2.35+baseY,.9,apartment);
   const glow=new THREE.Mesh(new THREE.BoxGeometry(.14,.25,.08),new THREE.MeshStandardMaterial({color:0xffd58b,emissive:0xffa93d,emissiveIntensity:1.7}));
-  glow.position.set(x-1.12,2.35,.99);apartment.add(glow);
+  glow.position.set(x-1.12,2.35+baseY,.99);apartment.add(glow);
 }
-entrance(5.15);
-entrance(-5.15);
+entrance(7.35,.82);
+entrance(-7.35);
  // Central parcel pickup door with a purple Wildberries-style sign.
 box(1.7,2.25,.16,mat(0x26394d),0,1.28,.72,apartment);
 box(.72,1.92,.1,mat(0x40566a),0,1.2,.84,apartment);
@@ -111,37 +111,17 @@ signCtx.font='bold 23px Arial';signCtx.fillText('ПУНКТ ВЫДАЧИ',256,11
 const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
 const signMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.58,.4),new THREE.MeshBasicMaterial({map:signTexture}));
 signMesh.position.set(0,2.76,1.055);apartment.add(signMesh);
-// Broad diagonal stair flight: from the lower-right foreground up-left to the right entrance.
-for(let i=0;i<8;i++){
-  const step=new THREE.Mesh(new THREE.BoxGeometry(1.12,.2,.7),mat(i%2?0xb7c9d5:0xd9e5eb));
-  step.position.set(7.5-i*.34,.11+i*.2,-2.7-i*.72);
-  step.castShadow=true;step.receiveShadow=true;scene.add(step);
-}
-for(const side of [-.48,.48]){
-  const rail=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,5.7,8),mat(0x34495d));
-  rail.position.set(6.3+side,.9,-5.2);rail.rotation.z=-.34;rail.rotation.y=-.25;rail.castShadow=true;scene.add(rail);
-}
-// The left entrance is at ground level, with no staircase.
-// A continuous central walkway links the road, parking forecourt and all three doors.
-for(let row=0;row<17;row++){
-  const z=1.65-row*.62;
-  for(const x of [-.9,0,.9]){
-    const paver=new THREE.Mesh(new THREE.BoxGeometry(.82,.09,.56),mat(row%2?0xb8cbd7:0xd5e1e8));
-    paver.position.set(x,.018,z);paver.castShadow=true;paver.receiveShadow=true;scene.add(paver);
-  }
-}
-// Cross-path directly along the building front, branching to the left, WB and right entrances.
-for(let col=0;col<17;col++){
-  const x=-7.2+col*.9;
-  const paver=new THREE.Mesh(new THREE.BoxGeometry(.82,.09,.62),mat(col%2?0xb8cbd7:0xd5e1e8));
-  paver.position.set(x,.02,-7.55);paver.castShadow=true;paver.receiveShadow=true;scene.add(paver);
-}
-// Separate paved parking forecourt. Cars sit in bays beside the walkway, not on it or the road.
-box(19,.08,3.8,mat(0x899aa6),0,-.015,-1.35);
-for(const x of [-7.3,-4.9,4.9,7.3]){
-  box(.055,.025,3.0,mat(0xe9e5d7),x,.04,-1.35);
-}
-// Parked compact cars between the road and the walkway, clear of the playable lane.
+// Solid concrete ramp rises to the raised right entrance.
+const ramp=new THREE.Mesh(new THREE.BoxGeometry(3.0,.62,6.0),mat(0x9aa8b1));
+ramp.position.set(7.35,.43,-5.55);ramp.rotation.x=.145;ramp.castShadow=true;ramp.receiveShadow=true;scene.add(ramp);
+box(3.25,.48,1.25,mat(0x9aa8b1),7.35,.62,-8.25);
+for(const side of [-1,1]){const curb=box(.22,.62,6.0,mat(0x788b98),7.35+side*1.58,.48,-5.55);curb.rotation.x=.145;}
+// Snow-free compacted paths connect the road, WB and both entrances.
+const pathMat=mat(0x8c969b);
+box(2.35,.045,9.0,pathMat,0,.005,-3.0);
+for(const x of [-7.35,0,7.35])box(2.0,.045,4.9,pathMat,x,.012,-8.45);
+box(16.0,.045,1.8,pathMat,0,.012,-8.65);
+// Cars are parked on the snowy strip to the left of the central path, clear of road and walkway.
 function parkedCar(x,z,color){
   const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
   box(2.65,.62,1.25,mat(color,.55),0,.62,0,g);
@@ -156,10 +136,11 @@ function parkedCar(x,z,color){
     hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);g.add(hub);
   }
 }
-parkedCar(-5.9,-1.35,0x456b82);
-parkedCar(5.9,-1.35,0x8c514e);
-const bench=new THREE.Group();bench.position.set(-4.6,0,-2.5);scene.add(bench);for(let i=0;i<4;i++)box(2.0,.13,.16,woodMat,0,.62+i*.17,0,bench);for(const x of [-.72,.72]){box(.12,.72,.12,mat(0x35495b),x,.35,0,bench);box(.12,.12,.8,mat(0x35495b),x,.08,0,bench);}
-const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),mat(0x536a7b));bin.position.set(-7.1,.4,-1.9);scene.add(bin);box(.68,.1,.68,mat(0x34495d),-7.1,.84,-1.9);
+parkedCar(-8.0,-2.35,0x456b82);
+parkedCar(-4.9,-2.35,0x8c514e);
+parkedCar(-1.8,-2.35,0x536d82);
+const bench=new THREE.Group();bench.position.set(9.8,0,-4.9);scene.add(bench);for(let i=0;i<4;i++)box(2.0,.13,.16,woodMat,0,.62+i*.17,0,bench);for(const x of [-.72,.72]){box(.12,.72,.12,mat(0x35495b),x,.35,0,bench);box(.12,.12,.8,mat(0x35495b),x,.08,0,bench);}
+const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),mat(0x536a7b));bin.position.set(9.5,.4,-2.0);scene.add(bin);box(.68,.1,.68,mat(0x34495d),9.5,.84,-2.0);
 box(1.6,.55,1.0,mat(0x879ba9),7.4,.25,-2.7);tree(7.4,0,.8);tree(-10,-2.2,1.0);tree(10,-5.3,.85);
 for(let i=0;i<7;i++){const drift=new THREE.Mesh(new THREE.SphereGeometry(.055,7,7),snowMat);drift.position.set(-10+i*3.3,.04,4.2);drift.scale.set(1,.4,1.7);scene.add(drift);}
 
