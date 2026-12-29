@@ -50,8 +50,10 @@ class WinterStory extends Phaser.Scene {
   }
 
   preload() {
-    // The courtyard is drawn as several independent canvas layers in createCourtyardArt().
-    // This deliberately avoids the old flattened photo + unrelated PNG overlay setup.
+    // Painterly environment plate. A procedural fallback is kept for projects where
+    // the artwork file has not yet been added to public/art.
+    this.load.image('courtyard-painted', '/art/courtyard-painted.webp');
+    this.load.image('snowy-shrub', '/art/snowy-shrub.png');
   }
 
   create() {
@@ -67,7 +69,7 @@ class WinterStory extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, W, H).setScroll(0, 0);
     this.difficulty = this.readDifficulty();
     this.makeArt();
-    this.createCourtyardArt();
+    if (!this.textures.exists('courtyard-painted')) this.createCourtyardArt();
     this.paintWorld();
     this.makeSnow();
     this.keys = this.input.keyboard.addKeys({
@@ -824,34 +826,40 @@ class WinterStory extends Phaser.Scene {
   }
 
   paintWorld() {
-    // Independent planes: distant town, main building/sky, yard, props, then near snow.
+    // The real illustration is the environment, not a texture painted over geometric placeholders.
+    if (this.textures.exists('courtyard-painted')) {
+      this.add.image(0, 0, 'courtyard-painted')
+        .setOrigin(0, 0)
+        .setDisplaySize(W, H)
+        .setDepth(0);
+
+      // Two cut-out shrubs sit on a separate near plane and frame the playable lane.
+      // Their placement stays at the screen edges, clear of the main running path.
+      if (this.textures.exists('snowy-shrub')) {
+        this.add.image(6, 720, 'snowy-shrub')
+          .setOrigin(0, 1)
+          .setDisplaySize(156, 114)
+          .setDepth(25)
+          .setAlpha(0.96);
+        this.add.image(W - 6, 720, 'snowy-shrub')
+          .setOrigin(1, 1)
+          .setFlipX(true)
+          .setDisplaySize(168, 123)
+          .setDepth(25)
+          .setAlpha(0.96);
+      }
+      return;
+    }
+
+    // Temporary fallback until the painted artwork file is present.
     this.add.image(0, 0, 'courtyard-backdrop').setOrigin(0, 0).setDepth(0);
     this.add.image(0, 0, 'courtyard-yard').setOrigin(0, 0).setDepth(4);
-
-    // Quiet, animated pools of warm light make the cold courtyard feel inhabited.
-    const entryGlow = this.add.circle(646, 493, 132, 0xffc575, 0.07)
-      .setBlendMode(Phaser.BlendModes.ADD).setDepth(3);
-    this.tweens.add({
-      targets: entryGlow, alpha: 0.12, scale: 1.1,
-      duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut'
-    });
-    const lampGlow = this.add.circle(1180, 370, 76, 0xffcb7a, 0.07)
-      .setBlendMode(Phaser.BlendModes.ADD).setDepth(14);
-    this.tweens.add({
-      targets: lampGlow, alpha: 0.13, scale: 1.16,
-      duration: 2100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut'
-    });
-
-    // Every prop has its own silhouette, material highlights and contact shadow.
-    // They remain behind the player at all times and are decorative, not platforms.
     this.midgroundProps = [
       this.add.image(105, 620, 'courtyard-spruce').setOrigin(0.5, 1).setDepth(15),
       this.add.image(360, 620, 'courtyard-shrub').setOrigin(0.5, 1).setDepth(15),
       this.add.image(1010, 620, 'courtyard-bench').setOrigin(0.5, 1).setDepth(15),
       this.add.image(1180, 620, 'courtyard-lamp').setOrigin(0.5, 1).setDepth(15)
     ];
-
-    this.add.image(0, 0, 'courtyard-foreground').setOrigin(0, 0).setDepth(25);
   }
 
   drawDistantRoofline(b) {
@@ -934,13 +942,28 @@ class WinterStory extends Phaser.Scene {
   }
 
   makeSnow() {
+    // Three particle depths: distant dust, mid-air flakes, and soft near-camera snow.
+    this.snowFar = this.add.particles(0, 0, 'snow-dot', {
+      x: { min: -10, max: W + 10 }, y: { min: -30, max: -5 },
+      lifespan: { min: 11000, max: 16000 }, speedY: { min: 12, max: 27 },
+      speedX: { min: -7, max: 9 }, scale: { start: 0.34, end: 0.08 },
+      alpha: { start: 0.24, end: 0.04 }, frequency: 125, quantity: 1
+    }).setDepth(3);
+
+    this.snowMid = this.add.particles(0, 0, 'snow-dot', {
+      x: { min: -10, max: W + 10 }, y: { min: -30, max: -5 },
+      lifespan: { min: 8500, max: 12500 }, speedY: { min: 27, max: 54 },
+      speedX: { min: -13, max: 16 }, scale: { start: 0.62, end: 0.15 },
+      alpha: { start: 0.5, end: 0.08 }, frequency: 88, quantity: 1
+    }).setDepth(16);
+
     this.snow = this.add.particles(0, 0, 'snow-dot', {
       x: { min: -10, max: W + 10 }, y: { min: -30, max: -5 },
-      lifespan: { min: 7800, max: 13500 }, speedY: { min: 28, max: 78 },
-      speedX: { min: -16, max: 18 }, scale: { start: 0.7, end: 0.12 },
-      alpha: { start: 0.74, end: 0.12 }, frequency: 70, quantity: 1,
+      lifespan: { min: 6200, max: 9300 }, speedY: { min: 58, max: 104 },
+      speedX: { min: -25, max: 29 }, scale: { start: 1.05, end: 0.2 },
+      alpha: { start: 0.7, end: 0.1 }, frequency: 72, quantity: 1,
       blendMode: Phaser.BlendModes.ADD
-    }).setDepth(22);
+    }).setDepth(27);
   }
 
   createAmbientFriends() {
