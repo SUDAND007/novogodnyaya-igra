@@ -35,7 +35,7 @@ fill.position.set(7,5,-8); scene.add(fill);
 const mat = (color, roughness=.8, metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
 const snowMat = mat(0xe5f0f5);
 const darkSnowMat = mat(0xb9cbd8);
-const woodMat = mat(0x654b3e);
+const woodMat = mat(0x8a5a3b);
 const wallMat = mat(0x34475c);
 const windowMat = new THREE.MeshStandardMaterial({color:0xffd18a,emissive:0xffa53d,emissiveIntensity:1.2});
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(34,34),snowMat);
@@ -77,7 +77,8 @@ const apartment=new THREE.Group(); apartment.position.set(0,0,-9.2); scene.add(a
 box(21,9.5,1.25,mat(0x687b8c),0,4.75,0,apartment);
 box(21.35,.35,1.5,mat(0xcbd8df),0,9.62,0,apartment);
 box(21.1,.28,1.34,mat(0x3e5368),0,.18,.04,apartment);
-for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(let col=0;col<10;col++){const x=-9.15+col*2.03;if(floor===0&&(col===4||col===5))continue;box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
+for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(let col=0;col<10;col++){const x=-9.15+col*2.03; // Keep ground-floor window bays clear around all three entrances.
+if(floor===0&&[1,4,5,8].includes(col))continue;box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
 // Three clearly readable entrances: right and left stairwells, plus a central parcel door.
 function entrance(x, baseY=0) {
   box(2.25,2.55,.18,mat(0x34485d),x,1.48+baseY,.69,apartment);
@@ -121,14 +122,16 @@ for(let i=0;i<11;i++){
 // Solid grey concrete wedge fills the entire space beneath the rising staircase.
 const stairBaseShape=new THREE.Shape();
 stairBaseShape.moveTo(0,0);
-stairBaseShape.lineTo(3.65,0);
-stairBaseShape.lineTo(0,1.42);
+stairBaseShape.lineTo(3.55,0);
+stairBaseShape.lineTo(0,1.16);
 stairBaseShape.closePath();
 const stairFoundation=new THREE.Mesh(new THREE.ExtrudeGeometry(stairBaseShape,{depth:1.62,bevelEnabled:false}),mat(0x68747b));
-stairFoundation.position.set(7.05,.02,-8.36);
+stairFoundation.position.set(7.28,.02,-8.36);
 stairFoundation.castShadow=true;stairFoundation.receiveShadow=true;scene.add(stairFoundation);
-// Extra solid concrete beneath the upper landing / second stair section, closing the remaining gap.
-box(1.65,.92,1.62,mat(0x68747b),7.55,.48,-7.55);
+// Low concrete return closes the exposed underside at the left end without rising into the treads.
+box(.34,.48,1.62,mat(0x68747b),7.35,.24,-7.55);
+// Concrete infill beneath the upper landing, kept below the stair surface.
+box(1.35,.62,1.62,mat(0x68747b),7.78,.31,-7.55);
 // Top landing connects the final tread directly to the right entrance.
 box(1.45,.22,1.15,stairMat,7.25,1.12,-7.92);
 // Both handrails follow the same right-to-left rising line as the steps.
@@ -180,7 +183,17 @@ for(const x of [-.72,.72]){
 }
 for(let i=0;i<3;i++)box(1.9,.13,.13,woodMat,0,.82+i*.17,-.48,bench);
 // Bin stands beside the bench, farther along toward the road.
-const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),mat(0x536a7b));bin.position.set(12.35,.4,-2.0);scene.add(bin);box(.68,.1,.68,mat(0x34495d),12.35,.84,-2.0);
+const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),mat(0x414b52));bin.position.set(12.35,.4,-2.0);scene.add(bin);box(.68,.1,.68,mat(0x293238),12.35,.84,-2.0);
+// Shift the complete courtyard arrangement slightly left, keeping the road fixed.
+apartment.position.x=-.8;
+for(const obj of [stairFoundation,bench]) obj.position.x-=.8;
+scene.children.filter(o=>o.isGroup && o!==apartment && o!==bench).forEach(o=>{});
+// Shift the stairs, path strips, cars and bin as one coordinated arrangement.
+for(const obj of scene.children){
+  if(obj===apartment||obj===bench||obj===stairFoundation||obj===ground||obj===road)continue;
+  if(obj.position && obj.position.z < -1.0) obj.position.x-=.8;
+}
+bin.position.x-=.8;
 // Removed the stray rectangular block in front of the staircase and the second row of chunky snow mounds.
 
 const lampGroup=new THREE.Group(); lampGroup.position.set(-5.4,0,1.4); scene.add(lampGroup);
