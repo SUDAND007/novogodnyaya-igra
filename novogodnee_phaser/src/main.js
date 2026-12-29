@@ -1680,7 +1680,7 @@ class WinterStory extends Phaser.Scene {
     } else {
       this.physics.world.resume(); this.time.paused = false;
       this.pauseOverlay?.destroy(); this.pauseOverlay = null;
-      this.controls?.setVisible(true);
+      this.controls?.setVisible(!this.introActive);
     }
   }
 
