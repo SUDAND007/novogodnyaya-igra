@@ -49,6 +49,10 @@ class WinterStory extends Phaser.Scene {
     this.autoStartAfterRestart = false;
   }
 
+  preload() {
+    this.load.image('courtyard-painting', '/art/courtyard-storybook.svg');
+  }
+
   create() {
     // Reset every run-scoped flag; Phaser may reuse the Scene instance on restart.
     this.score = 0; this.lives = 3; this.started = false; this.paused = false;
@@ -361,42 +365,27 @@ class WinterStory extends Phaser.Scene {
   }
 
   paintWorld() {
-    this.worldArt = this.add.graphics().setDepth(0);
-    const b = this.worldArt;
-    b.fillGradientStyle(0x0d2038, 0x1e3852, 0x7890a3, 0x92a9b5, 1);
-    b.fillRect(0, 0, W, H);
-    // Moon halo and stars.
-    b.fillStyle(0xf6e8c8, 0.055); b.fillCircle(1035, 108, 92); b.fillStyle(0xf4eccf); b.fillCircle(1035, 108, 32);
-    b.fillStyle(0xcbd8e2, 0.55); b.fillCircle(1024, 98, 31);
-    for (let i = 0; i < 95; i++) {
-      const x = (i * 193) % W, y = 22 + ((i * 83) % 310);
-      b.fillStyle(i % 5 === 0 ? 0xffe8bc : 0xffffff, 0.3 + (i % 3) * 0.12); b.fillCircle(x, y, i % 8 === 0 ? 2 : 1);
-    }
-    this.drawDistantRoofline(b);
-    this.drawApartment(b);
-    // Side firs and decorative light pools create three planes of depth.
-    this.add.image(92, 430, 'fir').setDepth(3).setScale(1.38).setAlpha(0.94);
-    this.add.image(1176, 435, 'fir').setDepth(3).setScale(1.45).setAlpha(0.98);
-    this.add.image(230, 482, 'fir').setDepth(4).setScale(0.88).setAlpha(0.98);
-    this.add.image(1080, 480, 'fir').setDepth(4).setScale(0.92).setAlpha(0.98);
-    this.drawStreetLamp(b, 355, 420);
-    this.drawStreetLamp(b, 930, 424);
-    this.drawWoodenPlanters(b, 165, 584);
-    this.drawWoodenPlanters(b, 1120, 584);
-    // Ground, snowy path and subtle hand-painted footprints.
-    b.fillStyle(0x314a5c); b.fillRect(0, 570, W, 150);
-    b.fillStyle(0xb8c9d2); b.fillEllipse(630, 603, 1200, 86);
-    b.fillStyle(0xe3e9e9); b.fillEllipse(630, 590, 1190, 72);
-    b.fillStyle(0xf4f3e9, 0.88); b.fillEllipse(640, 580, 1120, 41);
-    b.fillStyle(0xffffff, 0.72);
-    for (let i = 0; i < 68; i++) b.fillEllipse((i * 97) % W, 574 + (i % 7) * 16, 18 + (i % 4) * 6, 3);
-    // Foreground snow banks frame the playable strip without blocking it.
-    b.fillStyle(0xf1f3eb); b.fillEllipse(-35, 637, 360, 92); b.fillEllipse(1300, 635, 380, 100);
-    b.fillStyle(0xd2dfe2); b.fillEllipse(-20, 651, 330, 45); b.fillEllipse(1300, 650, 340, 48);
-    // A few tiny old footprints and scattered twigs make the street less sterile.
-    b.fillStyle(0x9eb0bb, 0.42);
-    for (let i = 0; i < 11; i++) b.fillEllipse(430 + i * 18, 603 + (i % 2) * 9, 8, 3);
-    b.lineStyle(3, 0x6a594b, 0.8); b.lineBetween(875, 600, 890, 586); b.lineBetween(889, 600, 902, 590);
+    // Full-screen hand-illustrated environment; the camera stays locked to this frame.
+    this.add.image(0, 0, 'courtyard-painting')
+      .setOrigin(0, 0)
+      .setDisplaySize(W, H)
+      .setDepth(0);
+
+    // Soft foreground haze separates the playable lane from the distant facade.
+    const atmosphere = this.add.graphics().setDepth(1);
+    atmosphere.fillStyle(0xd8e4e6, 0.075);
+    atmosphere.fillEllipse(640, 552, 1320, 170);
+    atmosphere.fillStyle(0xf4d9a5, 0.045);
+    atmosphere.fillEllipse(640, 500, 700, 230);
+
+    // A few tiny snow ridges add irregularity to the otherwise fixed ground plane.
+    const snowDetails = this.add.graphics().setDepth(2);
+    snowDetails.lineStyle(2, 0xffffff, 0.36);
+    snowDetails.beginPath();
+    snowDetails.moveTo(0, 608); snowDetails.lineTo(115, 601); snowDetails.lineTo(214, 609);
+    snowDetails.lineTo(340, 600); snowDetails.lineTo(462, 607); snowDetails.lineTo(590, 601);
+    snowDetails.lineTo(725, 608); snowDetails.lineTo(850, 600); snowDetails.lineTo(1002, 607);
+    snowDetails.lineTo(1140, 600); snowDetails.lineTo(1280, 606); snowDetails.strokePath();
   }
 
   drawDistantRoofline(b) {
