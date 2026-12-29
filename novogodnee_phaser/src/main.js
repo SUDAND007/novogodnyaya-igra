@@ -34,7 +34,9 @@ class WinterStory extends Phaser.Scene {
     this.started = false;
     this.paused = false;
     this.invulnerable = false;
-    this.touch = { left: false, right: false, jump: false };
+    this.touch = { left: false, right: false, jump: false, jumpQueued: false };
+    this.comboCount = 0; this.lastPositiveCollectAt = 0;
+    this.jumpBufferUntil = 0; this.lastGroundedAt = -Infinity;
     this.slowUntil = 0;
     this.stunUntil = 0;
     this.slideUntil = 0;
@@ -58,7 +60,10 @@ class WinterStory extends Phaser.Scene {
     // Reset every run-scoped flag; Phaser may reuse the Scene instance on restart.
     this.score = 0; this.lives = 3; this.started = false; this.paused = false;
     this.invulnerable = false; this.finalStarted = false; this.gameOverShown = false;
-    this.touch = { left: false, right: false, jump: false };
+    this.touch = { left: false, right: false, jump: false, jumpQueued: false };
+    this.comboCount = 0; this.lastPositiveCollectAt = 0;
+    this.jumpBufferUntil = 0; this.lastGroundedAt = -Infinity;
+    this.time.paused = false;
     this.slowUntil = 0; this.stunUntil = 0; this.slideUntil = 0;
     this.cooperArrived = false; this.kuzyaArrived = false;
     this.boarTriggered = false; this.poleTriggered = false; this.boarActive = false; this.poleActive = false;
@@ -80,7 +85,7 @@ class WinterStory extends Phaser.Scene {
     this.createMenu();
     this.input.on('pointerdown', pointer => { this.pointerStartY = pointer.y; });
     this.input.on('pointerup', pointer => {
-      if (this.started && this.pointerStartY !== undefined && this.pointerStartY - pointer.y > 55) this.touch.jump = true;
+      if (this.started && this.pointerStartY !== undefined && this.pointerStartY - pointer.y > 55) this.touch.jumpQueued = true;
       this.pointerStartY = undefined;
     });
     if (this.autoStartAfterRestart) { this.autoStartAfterRestart = false; this.startGame(); }
@@ -1194,6 +1199,9 @@ class WinterStory extends Phaser.Scene {
     this.started = true; this.paused = false; this.finalStarted = false;
     this.invulnerable = false; this.cooperArrived = false; this.kuzyaArrived = false;
     this.boarTriggered = false; this.poleTriggered = false;
+    this.comboCount = 0; this.lastPositiveCollectAt = 0;
+    this.jumpBufferUntil = 0; this.lastGroundedAt = -Infinity;
+    this.touch = { left: false, right: false, jump: false, jumpQueued: false };
     this.slowUntil = 0; this.stunUntil = 0; this.slideUntil = 0;
     this.windPower = 0; this.lastWindTime = 0;
     this.boarActive = false; this.poleActive = false; this.gameOverShown = false;
@@ -1201,6 +1209,7 @@ class WinterStory extends Phaser.Scene {
     this.menuRoot.setVisible(false);
     this.menuHero.setVisible(false);
     this.createHud();
+    this.updateComboHud();
     this.createPlayer();
     this.createControls();
     this.createGameplayGroups();
@@ -1216,15 +1225,18 @@ class WinterStory extends Phaser.Scene {
     this.progressBack = this.add.rectangle(292, 39, 285, 12, 0x0a1929, 0.9).setOrigin(0, 0.5).setStrokeStyle(1, 0x8da1aa, 0.8);
     this.progressFill = this.add.rectangle(294, 39, 1, 8, 0xe6b96f).setOrigin(0, 0.5);
     const level = this.add.text(690, 37, 'ЗИМНИЙ ДВОР', { fontFamily: 'Georgia', fontSize: '16px', fontStyle: 'bold', color: '#f2e7d2' }).setOrigin(0.5);
+    this.comboText = this.add.text(918, 37, 'СЕРИЯ —', { fontFamily: 'Georgia', fontSize: '15px', fontStyle: 'bold', color: '#d7e0df' }).setOrigin(0.5);
     this.lifeIcons = [];
     for (let i = 0; i < 3; i++) this.lifeIcons.push(this.add.image(1058 + i * 40, 38, 'heart').setScale(0.58));
     const pause = this.add.rectangle(1190, 38, 55, 40, 0x304b60, 0.95).setStrokeStyle(2, 0xaebcbd).setInteractive({ useHandCursor: true });
     const pauseText = this.add.text(1190, 38, 'Ⅱ', { fontFamily: 'Georgia', fontSize: '22px', color: '#fff0d0' }).setOrigin(0.5);
     pause.on('pointerdown', () => this.togglePause());
-    this.hud.add([board, scoreTitle, this.scoreText, this.progressBack, this.progressFill, level, ...this.lifeIcons, pause, pauseText]);
+    this.hud.add([board, scoreTitle, this.scoreText, this.progressBack, this.progressFill, level, this.comboText, ...this.lifeIcons, pause, pauseText]);
   }
 
   createPlayer() {
+    this.jumpBufferUntil = 0;
+    this.lastGroundedAt = -Infinity;
     this.heroShadow = this.add.ellipse(168, GROUND_Y + 4, 68, 15, 0x091827, 0.34)
       .setDepth(17);
     this.hero = this.physics.add.sprite(168, 548, `${this.heroName}-idle`).setDepth(18);
@@ -1241,8 +1253,11 @@ class WinterStory extends Phaser.Scene {
     const make = (x, y, symbol, key) => {
       const c = this.add.circle(x, y, 37, 0x14283d, 0.76).setStrokeStyle(2, 0xe4d6b8, 0.8).setInteractive();
       const t = this.add.text(x, y - 1, symbol, { fontFamily: 'Georgia', fontSize: '31px', fontStyle: 'bold', color: '#fff1d7' }).setOrigin(0.5);
-      c.on('pointerdown', () => { this.touch[key] = true; });
-      const release = () => { this.touch[key] = false; };
+      c.on('pointerdown', () => {
+        if (key === 'jump') this.touch.jumpQueued = true;
+        else this.touch[key] = true;
+      });
+      const release = () => { if (key !== 'jump') this.touch[key] = false; };
       c.on('pointerup', release); c.on('pointerout', release); c.on('pointerupoutside', release);
       this.controls.add([c, t]);
     };
@@ -1254,9 +1269,15 @@ class WinterStory extends Phaser.Scene {
     this.fallingItems = this.physics.add.group({ allowGravity: false });
     this.drools = this.physics.add.group();
     this.puddles = this.physics.add.staticGroup();
+    this.boarGroup = this.physics.add.group({ allowGravity: false });
+    this.poleGroup = this.physics.add.group({ allowGravity: false });
+    // Collisions are registered once; each spawned object joins its persistent group.
     this.physics.add.overlap(this.hero, this.fallingItems, (_, item) => this.collectFalling(item));
     this.physics.add.overlap(this.hero, this.drools, (_, drop) => this.hitByDrool(drop));
     this.physics.add.overlap(this.hero, this.puddles, (_, puddle) => this.slipOnPuddle(puddle));
+    this.physics.add.overlap(this.hero, this.boarGroup, (_, boar) => this.hitByBoar(boar));
+    this.physics.add.overlap(this.hero, this.poleGroup, (_, pole) => this.hitByPole(pole));
+    this.physics.add.collider(this.drools, this.ground, drop => this.landDrool(drop));
   }
 
   startSpawnLoops() {
@@ -1279,6 +1300,9 @@ class WinterStory extends Phaser.Scene {
     const y = Phaser.Math.Between(-90, -35);
     const item = this.physics.add.image(x, y, key).setDepth(16);
     item.kind = key;
+    item.collected = false;
+    item.driftPhase = Phaser.Math.FloatBetween(0, Math.PI * 2);
+    item.driftAmount = key === 'sparkler' ? 18 : 10;
     item.body.setAllowGravity(false);
     const cfg = DIFFICULTIES[this.difficulty];
     const baseFall = key === 'icicle' ? 270 : key === 'cactus' ? 235 : 210;
@@ -1291,20 +1315,33 @@ class WinterStory extends Phaser.Scene {
   }
 
   collectFalling(item) {
-    if (!item.active || !this.started) return;
+    if (!item?.active || item.collected || !this.started || this.paused || this.finalStarted) return;
+    item.collected = true;
     const kind = item.kind;
+    const now = this.time.now;
     if (kind === 'gift' || kind === 'mandarin' || kind === 'sparkler') {
-      this.changeScore(20, `+20`);
+      this.comboCount = now - this.lastPositiveCollectAt <= 4200 ? this.comboCount + 1 : 1;
+      this.lastPositiveCollectAt = now;
+      this.changeScore(20, '+20');
       this.popText(item.x, item.y, '+20', '#ffe6ad');
       this.sparkBurst(item.x, item.y);
+      if (!this.finalStarted && this.comboCount > 0 && this.comboCount % 3 === 0) {
+        this.changeScore(10, 'combo');
+        this.popText(item.x, item.y - 30, 'СЕРИЯ +10', '#f7d58d');
+        this.sparkBurst(item.x, item.y - 18);
+      }
+      this.updateComboHud();
     } else if (kind === 'icicle' || kind === 'alarm') {
+      this.comboCount = 0; this.lastPositiveCollectAt = 0; this.updateComboHud();
       this.changeScore(-20, '-20');
       this.popText(item.x, item.y, '−20', '#cfdae5');
       this.cameras.main.shake(100, 0.002);
     } else if (kind === 'cactus') {
-      this.slowUntil = Math.max(this.slowUntil, this.time.now + 5000);
+      this.comboCount = 0; this.lastPositiveCollectAt = 0; this.updateComboHud();
+      this.slowUntil = Math.max(this.slowUntil, now + 5000);
       this.attachCactus();
       this.popText(this.hero.x, this.hero.y - 85, 'ОЙ!', '#a7e0b0');
+      this.showHint('КАКТУС ЗАМЕДЛЯЕТ НА 5 СЕКУНД');
     }
     item.destroy();
   }
@@ -1325,6 +1362,13 @@ class WinterStory extends Phaser.Scene {
     this.progressFill.width = Math.max(1, 281 * this.score / TARGET_SCORE);
   }
 
+  updateComboHud() {
+    if (!this.comboText) return;
+    this.comboText.setText(this.comboCount > 0 ? `СЕРИЯ ×${this.comboCount}` : 'СЕРИЯ —');
+    this.comboText.setColor(this.comboCount >= 3 ? '#ffe0a2' : '#d7e0df');
+    this.comboText.setScale(this.comboCount >= 3 ? 1.08 : 1);
+  }
+
   arriveCooper() {
     this.cooperArrived = true;
     if (this.cooperWindow) this.cooperWindow.setVisible(false);
@@ -1335,13 +1379,14 @@ class WinterStory extends Phaser.Scene {
       this.cooper.setPosition(1080, 548).setScale(0.78);
       this.popText(1080, 487, 'Купер +50', '#ffe2a1');
       this.changeScore(50);
-      this.startCooperDrool();
+      if (this.started && !this.finalStarted) this.startCooperDrool();
     } });
     this.showHint('КУПЕР СПЕШИТ НА ПОМОЩЬ!');
   }
 
   startCooperDrool() {
     if (this.cooperDroolTimer) this.cooperDroolTimer.remove(false);
+    if (!this.started || this.paused || this.finalStarted) return;
     this.cooperDroolTimer = this.time.addEvent({ delay: 2450, loop: true, callback: () => {
       if (!this.started || this.paused || this.finalStarted || !this.cooper?.active) return;
       this.fireDrool();
@@ -1397,6 +1442,7 @@ class WinterStory extends Phaser.Scene {
         cat.setPosition(1140, 550).setScale(0.78); name.setPosition(1140, 490);
         this.popText(1120, 455, 'Кузя +50', '#ffe2a1');
         this.changeScore(50);
+        if (!this.started || this.finalStarted) return;
         this.tweens.add({ targets: cat, y: 545, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       } });
     } });
@@ -1404,7 +1450,7 @@ class WinterStory extends Phaser.Scene {
   }
 
   tryTriggerHazard() {
-    if (!this.started || this.paused || this.finalStarted) return;
+    if (!this.started || this.paused || this.finalStarted || this.boarActive || this.poleActive) return;
     if (!this.boarTriggered) this.startBoarCharge();
     else if (!this.poleTriggered && this.score >= 300) this.startPoleAttack();
     else if (this.score >= 470 && Phaser.Math.Between(0, 1) === 1) this.startBoarCharge();
@@ -1414,29 +1460,38 @@ class WinterStory extends Phaser.Scene {
     if (!this.started || this.boarActive) return;
     this.boarTriggered = true;
     this.boarActive = true;
+    const fromLeft = Phaser.Math.Between(0, 1) === 0;
     const warning = this.add.container(640, 150).setDepth(33);
-    const board = this.add.rectangle(0, 0, 300, 58, 0x422c35, 0.92).setStrokeStyle(2, 0xe7c991);
-    const text = this.add.text(0, 0, '⚠ КАБАНЧИК!', { fontFamily: 'Georgia', fontSize: '23px', fontStyle: 'bold', color: '#ffe5ae' }).setOrigin(0.5);
+    const board = this.add.rectangle(0, 0, 370, 58, 0x422c35, 0.92).setStrokeStyle(2, 0xe7c991);
+    const direction = fromLeft ? 'СЛЕВА →' : '← СПРАВА';
+    const text = this.add.text(0, 0, `⚠ КАБАНЧИК ${direction}`, { fontFamily: 'Georgia', fontSize: '22px', fontStyle: 'bold', color: '#ffe5ae' }).setOrigin(0.5);
     warning.add([board, text]);
     this.tweens.add({ targets: warning, alpha: 0, delay: 1050, duration: 280, onComplete: () => warning.destroy() });
     this.time.delayedCall(950, () => {
       if (!this.started || this.finalStarted) { this.boarActive = false; return; }
-      const fromLeft = Phaser.Math.Between(0, 1) === 0;
       this.boar = this.physics.add.sprite(fromLeft ? -75 : W + 75, 565, 'boar-0').setDepth(20).setScale(0.9);
+      this.boarGroup.add(this.boar);
       this.boar.setFlipX(!fromLeft);
       this.boar.body.setAllowGravity(false); this.boar.body.setSize(77, 52).setOffset(18, 23);
       this.boar.body.setVelocityX((fromLeft ? 1 : -1) * 650 * DIFFICULTIES[this.difficulty].fall);
-      this.boarAnim = this.time.addEvent({ delay: 150, loop: true, callback: () => { if (this.boar?.active) this.boar.setTexture(this.boar.texture.key === 'boar-0' ? 'boar-1' : 'boar-0'); } });
-      this.physics.add.overlap(this.hero, this.boar, () => this.hitByBoar());
+      this.boarAnim = this.time.addEvent({ delay: 150, loop: true, callback: () => {
+        if (this.boar?.active) this.boar.setTexture(this.boar.texture.key === 'boar-0' ? 'boar-1' : 'boar-0');
+        else this.boarAnim?.remove(false);
+      } });
     });
   }
 
-  hitByBoar() {
-    if (!this.boar?.active || this.invulnerable) return;
+  hitByBoar(boar = this.boar) {
+    if (!boar?.active) return;
+    if (this.invulnerable) {
+      boar.destroy(); this.boarActive = false; this.boarAnim?.remove(false);
+      return;
+    }
     this.changeScore(-100);
     this.slowUntil = Math.max(this.slowUntil, this.time.now + 10000);
     this.damage('boar');
-    this.boar.destroy(); this.boarActive = false;
+    boar.destroy(); this.boarActive = false;
+    this.boarAnim?.remove(false);
     this.popText(this.hero.x, this.hero.y - 105, '−100', '#ffb2a1');
   }
 
@@ -1444,13 +1499,13 @@ class WinterStory extends Phaser.Scene {
     if (!this.started || this.poleActive) return;
     this.poleTriggered = true;
     this.poleActive = true;
-    this.showHint('ОСТОРОЖНО!');
+    this.showHint('ПАРЕНЬ НА ШЕСТЕ — ПРЫГАЙ!');
     const pole = this.physics.add.sprite(1290, 555, 'pole-guy').setDepth(23).setScale(0.72);
     pole.body.setAllowGravity(false); pole.body.setSize(47, 104).setOffset(27, 22);
     this.poleGuy = pole;
+    this.poleGroup.add(pole);
     this.tweens.add({ targets: pole, x: 896, duration: 620, ease: 'Cubic.easeOut', onComplete: () => {
       if (!pole.active) return;
-      this.physics.add.overlap(this.hero, pole, () => this.hitByPole());
       this.time.delayedCall(1150, () => {
         if (!pole.active) return;
         this.tweens.add({ targets: pole, x: -180, duration: 750, onComplete: () => { pole.destroy(); this.poleActive = false; } });
@@ -1458,12 +1513,13 @@ class WinterStory extends Phaser.Scene {
     } });
   }
 
-  hitByPole() {
-    if (!this.poleGuy?.active || this.invulnerable) return;
+  hitByPole(pole = this.poleGuy) {
+    if (!pole?.active) return;
+    if (this.invulnerable) { pole.destroy(); this.poleActive = false; return; }
     this.damage('pole');
     this.hero.setVelocity(-this.facing * 250, -560);
     this.stunUntil = this.time.now + 3000;
-    this.poleGuy.destroy(); this.poleActive = false;
+    pole.destroy(); this.poleActive = false;
     this.cameras.main.shake(260, 0.007);
     this.showHint('ОГЛУШЁН — ПЕРЕДОХНИ!');
   }
@@ -1506,15 +1562,23 @@ class WinterStory extends Phaser.Scene {
     this.paused = !this.paused;
     if (this.paused) {
       this.physics.world.pause(); this.time.paused = true;
+      this.controls?.setVisible(false);
       this.pauseOverlay = this.add.container(0, 0).setDepth(70);
-      const shade = this.add.rectangle(W / 2, H / 2, W, H, 0x091727, 0.76);
-      const box = this.add.rectangle(W / 2, 350, 480, 270, 0x1c344b).setStrokeStyle(3, 0xd2b98d);
-      const title = this.add.text(W / 2, 285, 'ПАУЗА', { fontFamily: 'Georgia', fontSize: '38px', fontStyle: 'bold', color: '#f7e7c7' }).setOrigin(0.5);
-      const resume = this.makeModalButton(W / 2, 365, 'ПРОДОЛЖИТЬ', () => this.togglePause());
-      this.pauseOverlay.add([shade, box, title, resume]);
+      const shade = this.add.rectangle(W / 2, H / 2, W, H, 0x091727, 0.78);
+      const box = this.add.rectangle(W / 2, 385, 500, 330, 0x1c344b).setStrokeStyle(3, 0xd2b98d);
+      const title = this.add.text(W / 2, 270, 'ПАУЗА', { fontFamily: 'Georgia', fontSize: '38px', fontStyle: 'bold', color: '#f7e7c7' }).setOrigin(0.5);
+      const resume = this.makeModalButton(W / 2, 340, 'ПРОДОЛЖИТЬ', () => this.togglePause());
+      const restart = this.makeModalButton(W / 2, 415, 'НАЧАТЬ ЗАНОВО', () => {
+        this.autoStartAfterRestart = true; this.scene.restart();
+      });
+      const menu = this.makeModalButton(W / 2, 490, 'В ГЛАВНОЕ МЕНЮ', () => {
+        this.autoStartAfterRestart = false; this.scene.restart();
+      });
+      this.pauseOverlay.add([shade, box, title, resume, restart, menu]);
     } else {
       this.physics.world.resume(); this.time.paused = false;
       this.pauseOverlay?.destroy(); this.pauseOverlay = null;
+      this.controls?.setVisible(true);
     }
   }
 
@@ -1553,8 +1617,11 @@ class WinterStory extends Phaser.Scene {
     if (this.finalStarted) return;
     this.finalStarted = true; this.started = false;
     this.itemSpawner?.remove(false); this.windSpawner?.remove(false); this.hazardSpawner?.remove(false); this.cooperDroolTimer?.remove(false);
+    this.boarAnim?.remove(false);
     this.fallingItems?.clear(true, true); this.drools?.clear(true, true); this.puddles?.clear(true, true);
-    this.controls?.setVisible(false); this.hud?.setVisible(false);
+    this.boarGroup?.clear(true, true); this.poleGroup?.clear(true, true);
+    this.controls?.setVisible(false); this.hud?.setVisible(false); this.heroShadow?.setVisible(false);
+    this.tweens.killAll();
     if (this.boar?.active) this.boar.destroy(); if (this.poleGuy?.active) this.poleGuy.destroy();
     this.hero.setVelocity(0, 0); this.hero.body.enable = false;
     this.showFinalScene();
@@ -1585,38 +1652,66 @@ class WinterStory extends Phaser.Scene {
     if (this.gameOverShown) return;
     this.gameOverShown = true; this.started = false; this.paused = true;
     this.itemSpawner?.remove(false); this.windSpawner?.remove(false); this.hazardSpawner?.remove(false); this.cooperDroolTimer?.remove(false);
-    this.controls?.setVisible(false); this.physics.world.pause();
+    this.boarAnim?.remove(false);
+    this.fallingItems?.clear(true, true); this.drools?.clear(true, true); this.puddles?.clear(true, true);
+    this.controls?.setVisible(false); this.hud?.setVisible(false); this.heroShadow?.setVisible(false);
+    this.tweens.killAll();
+    this.physics.world.pause();
     const overlay = this.add.container(0, 0).setDepth(90);
     const shade = this.add.rectangle(W / 2, H / 2, W, H, 0x091727, 0.82);
     const box = this.add.rectangle(W / 2, 350, 560, 310, 0x1b3249).setStrokeStyle(3, 0xcbb58b);
     const title = this.add.text(W / 2, 278, 'ИСТОРИЯ ПРЕРВАЛАСЬ', { fontFamily: 'Georgia', fontSize: '30px', fontStyle: 'bold', color: '#f4dfbd' }).setOrigin(0.5);
     const body = this.add.text(W / 2, 340, `Собрано очков: ${this.score}\nСердечки закончились, но зима ещё не закончилась.`, { fontFamily: 'Georgia', fontSize: '18px', color: '#e5e5dc', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
-    const retry = this.makeModalButton(W / 2, 435, 'НАЧАТЬ ЗАНОВО', () => { this.autoStartAfterRestart = true; this.scene.restart(); });
-    overlay.add([shade, box, title, body, retry]);
+    const retry = this.makeModalButton(W / 2, 430, 'НАЧАТЬ ЗАНОВО', () => { this.autoStartAfterRestart = true; this.scene.restart(); });
+    const menu = this.makeModalButton(W / 2, 495, 'В ГЛАВНОЕ МЕНЮ', () => { this.autoStartAfterRestart = false; this.scene.restart(); });
+    overlay.add([shade, box, title, body, retry, menu]);
   }
 
   update(_time, delta) {
     if (!this.started || this.paused || !this.hero?.active || this.finalStarted) return;
-    const dt = Math.min(delta, 34);
+    const dt = Math.min(delta, 50) / 1000;
     const now = this.time.now;
     const left = this.keys.left.isDown || this.keys.leftArrow.isDown || this.touch.left;
     const right = this.keys.right.isDown || this.keys.rightArrow.isDown || this.touch.right;
-    const jumpPressed = Phaser.Input.Keyboard.JustDown(this.keys.jump) || Phaser.Input.Keyboard.JustDown(this.keys.jumpW) || Phaser.Input.Keyboard.JustDown(this.keys.up) || this.touch.jump;
+    const jumpPressed =
+      Phaser.Input.Keyboard.JustDown(this.keys.jump) ||
+      Phaser.Input.Keyboard.JustDown(this.keys.jumpW) ||
+      Phaser.Input.Keyboard.JustDown(this.keys.up) ||
+      this.touch.jumpQueued || this.touch.jump;
+
+    if (jumpPressed) this.jumpBufferUntil = now + 150;
+    this.touch.jumpQueued = false;
+    this.touch.jump = false;
+
+    const grounded = this.hero.body.blocked.down;
+    if (grounded) this.lastGroundedAt = now;
     const stunned = now < this.stunUntil;
     const sliding = now < this.slideUntil;
     const slowed = now < this.slowUntil;
     const cfg = DIFFICULTIES[this.difficulty];
+
     if (!stunned && !sliding) {
       let dir = 0;
-      if (left) dir -= 1; if (right) dir += 1;
-      if (dir !== 0) { this.facing = dir; this.hero.setVelocityX(dir * cfg.speed * (slowed ? 0.53 : 1)); }
-      else this.hero.setVelocityX(0);
-      if (jumpPressed && this.hero.body.blocked.down) this.hero.setVelocityY(-545);
+      if (left) dir -= 1;
+      if (right) dir += 1;
+      if (dir !== 0) this.facing = dir;
+      const targetVelocity = dir * cfg.speed * (slowed ? 0.53 : 1);
+      const response = 1 - Math.exp(-dt * 13);
+      this.hero.setVelocityX(Phaser.Math.Linear(this.hero.body.velocity.x, targetVelocity, response));
+
+      const canUseCoyoteTime = now - this.lastGroundedAt <= 115;
+      if (this.jumpBufferUntil > now && (grounded || canUseCoyoteTime)) {
+        this.hero.setVelocityY(-545);
+        this.jumpBufferUntil = 0;
+        this.lastGroundedAt = -Infinity;
+      }
+    } else {
+      this.jumpBufferUntil = 0;
     }
-    this.touch.jump = false;
-    if (this.hero.x < 52) this.hero.x = 52;
-    if (this.hero.x > W - 52) this.hero.x = W - 52;
-    // Character pose selection and facing.
+
+    if (this.hero.x < 52) { this.hero.x = 52; this.hero.setVelocityX(Math.max(0, this.hero.body.velocity.x)); }
+    if (this.hero.x > W - 52) { this.hero.x = W - 52; this.hero.setVelocityX(Math.min(0, this.hero.body.velocity.x)); }
+
     if (now < this.stunUntil || (this.invulnerable && this.hero.body.velocity.y < -100)) {
       this.hero.setTexture(`${this.heroName}-hurt`);
     } else if (!this.hero.body.blocked.down && this.hero.body.velocity.y < -40) {
@@ -1629,29 +1724,46 @@ class WinterStory extends Phaser.Scene {
       this.hero.setTexture(`${this.heroName}-idle`);
     }
     this.hero.setFlipX(this.facing < 0);
+
     if (this.heroShadow?.active) {
-      const heightAboveGround = Math.max(0, 548 - this.hero.y);
-      const shadowScale = Phaser.Math.Clamp(1 - heightAboveGround / 520, 0.48, 1);
+      const heightAboveGround = Math.max(0, GROUND_Y - (this.hero.y + 71));
+      const shadowScale = Phaser.Math.Clamp(1 - heightAboveGround / 500, 0.42, 1);
       this.heroShadow.setPosition(this.hero.x, GROUND_Y + 4);
       this.heroShadow.setScale(shadowScale, 1);
-      this.heroShadow.setAlpha(0.34 - (1 - shadowScale) * 0.19);
+      this.heroShadow.setAlpha(0.34 - (1 - shadowScale) * 0.2);
     }
+
     if (this.cactusOnHero?.active) {
       if (now >= this.slowUntil) { this.cactusOnHero.destroy(); this.cactusOnHero = null; }
       else this.cactusOnHero.setPosition(this.hero.x + (this.facing > 0 ? 27 : -27), this.hero.y + 37);
     }
-    // Gusts gently bend falling collectibles across the fixed scene.
+
+    if (this.comboCount > 0 && now - this.lastPositiveCollectAt > 4200) {
+      this.comboCount = 0;
+      this.lastPositiveCollectAt = 0;
+      this.updateComboHud();
+    }
+
     this.fallingItems?.children.iterate(item => {
       if (!item?.active) return;
-      item.body.setVelocityX(this.windPower + Math.sin(now / 410 + item.y / 70) * 13);
+      const wind = this.windPower * 0.45;
+      item.body.setVelocityX(wind + Math.sin(now / 360 + item.driftPhase) * item.driftAmount);
       item.rotation += (item.kind === 'alarm' ? 0.009 : 0.003) * (this.windPower >= 0 ? 1 : -1);
       if (item.y > H + 100 || item.x < -120 || item.x > W + 120) item.destroy();
     });
-    this.drools?.children.iterate(drop => { if (drop?.active && (drop.y > H + 40 || drop.x < -50)) drop.destroy(); });
+
+    this.drools?.children.iterate(drop => {
+      if (drop?.active && (drop.y > H + 40 || drop.x < -50 || drop.x > W + 50)) drop.destroy();
+    });
     if (this.boar?.active && (this.boar.x < -150 || this.boar.x > W + 150)) {
-      this.boar.destroy(); this.boarActive = false; this.boarAnim?.remove(false);
+      this.boar.destroy();
+      this.boarActive = false;
+      this.boarAnim?.remove(false);
     }
-    if (this.poleGuy?.active && this.poleGuy.x < -200) { this.poleGuy.destroy(); this.poleActive = false; }
+    if (this.poleGuy?.active && this.poleGuy.x < -200) {
+      this.poleGuy.destroy();
+      this.poleActive = false;
+    }
   }
 }
 
