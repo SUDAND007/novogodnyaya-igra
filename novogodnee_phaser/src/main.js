@@ -138,7 +138,7 @@ function parkedCar(x,z,color){
 }
 parkedCar(-8.0,-2.35,0x456b82);
 parkedCar(-4.9,-2.35,0x8c514e);
-parkedCar(-1.8,-2.35,0x536d82);
+parkedCar(-2.5,-2.35,0x536d82);
 const bench=new THREE.Group();bench.position.set(9.8,0,-4.9);scene.add(bench);for(let i=0;i<4;i++)box(2.0,.13,.16,woodMat,0,.62+i*.17,0,bench);for(const x of [-.72,.72]){box(.12,.72,.12,mat(0x35495b),x,.35,0,bench);box(.12,.12,.8,mat(0x35495b),x,.08,0,bench);}
 const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),mat(0x536a7b));bin.position.set(9.5,.4,-2.0);scene.add(bin);box(.68,.1,.68,mat(0x34495d),9.5,.84,-2.0);
 box(1.6,.55,1.0,mat(0x879ba9),7.4,.25,-2.7);tree(7.4,0,.8);tree(-10,-2.2,1.0);tree(10,-5.3,.85);
