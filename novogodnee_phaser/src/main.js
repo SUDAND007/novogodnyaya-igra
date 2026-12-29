@@ -73,6 +73,7 @@ class WinterStory extends Phaser.Scene {
     this.createCourtyardArt();
     this.paintWorld();
     this.makeSnow();
+    this.createAtmosphere();
     this.keys = this.input.keyboard.addKeys({
       left: 'A', right: 'D', leftArrow: 'LEFT', rightArrow: 'RIGHT',
       jump: 'SPACE', jumpW: 'W', up: 'UP', esc: 'ESC'
@@ -965,6 +966,91 @@ class WinterStory extends Phaser.Scene {
       alpha: { start: 0.7, end: 0.1 }, frequency: 72, quantity: 1,
       blendMode: Phaser.BlendModes.ADD
     }).setDepth(27);
+  }
+
+  createAtmosphere() {
+    // Soft, independent light and fog textures add depth without covering gameplay.
+    const makeCanvasTexture = (key, width, height, paint) => {
+      if (this.textures.exists(key)) this.textures.remove(key);
+      const texture = this.textures.createCanvas(key, width, height);
+      const ctx = texture.getContext();
+      paint(ctx, width, height);
+      texture.refresh();
+    };
+
+    makeCanvasTexture('courtyard-warm-glow', 256, 256, (ctx) => {
+      const glow = ctx.createRadialGradient(128, 128, 4, 128, 128, 126);
+      glow.addColorStop(0, 'rgba(255,221,157,0.46)');
+      glow.addColorStop(0.22, 'rgba(255,193,112,0.22)');
+      glow.addColorStop(0.58, 'rgba(255,177,104,0.07)');
+      glow.addColorStop(1, 'rgba(255,177,104,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 256, 256);
+    });
+
+    makeCanvasTexture('courtyard-winter-mist', W, 132, (ctx) => {
+      const mist = ctx.createLinearGradient(0, 0, 0, 132);
+      mist.addColorStop(0, 'rgba(178,199,210,0)');
+      mist.addColorStop(0.48, 'rgba(178,199,210,0.075)');
+      mist.addColorStop(1, 'rgba(178,199,210,0)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(0, 0, W, 132);
+      // Broken, hand-painted wisps keep the haze from looking like a flat stripe.
+      for (let i = 0; i < 18; i++) {
+        const x = (i * 97) % W;
+        const y = 28 + ((i * 31) % 70);
+        const w = 80 + ((i * 23) % 130);
+        const cloud = ctx.createRadialGradient(x, y, 2, x, y, w);
+        cloud.addColorStop(0, 'rgba(210,222,226,0.075)');
+        cloud.addColorStop(1, 'rgba(210,222,226,0)');
+        ctx.fillStyle = cloud;
+        ctx.fillRect(Math.max(0, x - w), Math.max(0, y - 38), w * 2, 76);
+      }
+    });
+
+    this.lampGlow = this.add.image(1178, 448, 'courtyard-warm-glow')
+      .setDisplaySize(370, 370)
+      .setBlendMode(Phaser.BlendModes.SCREEN)
+      .setAlpha(0.78)
+      .setDepth(14);
+    this.entryGlow = this.add.image(646, 526, 'courtyard-warm-glow')
+      .setDisplaySize(270, 230)
+      .setBlendMode(Phaser.BlendModes.SCREEN)
+      .setAlpha(0.34)
+      .setDepth(13);
+
+    this.winterMist = this.add.image(-18, 505, 'courtyard-winter-mist')
+      .setOrigin(0, 0.5)
+      .setAlpha(0.72)
+      .setDepth(14);
+
+    this.tweens.add({
+      targets: this.lampGlow,
+      alpha: { from: 0.68, to: 0.86 },
+      scaleX: { from: 1.0, to: 1.045 },
+      scaleY: { from: 1.0, to: 1.045 },
+      duration: 2450,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
+    this.tweens.add({
+      targets: this.entryGlow,
+      alpha: { from: 0.27, to: 0.39 },
+      duration: 3100,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
+    this.tweens.add({
+      targets: this.winterMist,
+      x: 24,
+      alpha: { from: 0.48, to: 0.76 },
+      duration: 14500,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
   }
 
   createAmbientFriends() {
