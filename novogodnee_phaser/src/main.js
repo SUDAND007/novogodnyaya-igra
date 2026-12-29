@@ -193,8 +193,7 @@ for(const obj of scene.children){
   if(obj===apartment||obj===bench||obj===stairFoundation||obj===ground||obj===road)continue;
   if(obj.position && obj.position.z < -1.0) obj.position.x-=.8;
 }
-bin.position.x-=.8;
-// Removed the stray rectangular block in front of the staircase and the second row of chunky snow mounds.
+ // Removed the stray rectangular block in front of the staircase and the second row of chunky snow mounds.
 
 const lampGroup=new THREE.Group(); lampGroup.position.set(-5.4,0,1.4); scene.add(lampGroup);
 const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,4.1,8),mat(0x26394b));pole.position.y=2.05;pole.castShadow=true;lampGroup.add(pole);
