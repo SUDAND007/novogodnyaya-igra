@@ -167,6 +167,45 @@ for (const [x, z, scale] of [
     pine.add(snowCap);
   }
 }
+// Snow-covered terrain fills the gaps and continues beyond the outermost houses.
+const distantSnow = new THREE.Mesh(
+  new THREE.BoxGeometry(86, .16, 5.8),
+  snowMat
+);
+distantSnow.position.set(0, 5.39, -27.9);
+distantSnow.receiveShadow = true;
+scene.add(distantSnow);
+// A continuous band of snow-dusted fir trees rises behind the houses across the full width.
+for (let i = 0, x = -43; x <= 43; i++, x += 2.35) {
+  const scale = 0.9 + (i % 4) * 0.13;
+  const pine = new THREE.Group();
+  pine.position.set(x, 5.47, -29.15 - (i % 3) * 0.12);
+  pine.scale.setScalar(scale);
+  scene.add(pine);
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(.09, .14, .82, 7),
+    woodMat
+  );
+  trunk.position.y = .41;
+  pine.add(trunk);
+  for (let tier = 0; tier < 3; tier++) {
+    const height = 1.35;
+    const radius = .78 - tier * .16;
+    const crown = new THREE.Mesh(
+      new THREE.ConeGeometry(radius, height, 7),
+      mat(tier === 1 ? 0x28594d : 0x1e493f)
+    );
+    crown.position.y = .78 + tier * .62;
+    crown.castShadow = true;
+    pine.add(crown);
+    const cap = new THREE.Mesh(
+      new THREE.ConeGeometry(radius * .84, .16, 7),
+      snowMat
+    );
+    cap.position.y = 1.28 + tier * .62;
+    pine.add(cap);
+  }
+}
 // Three clearly readable entrances: right and left stairwells, plus a central parcel door.
 function entrance(x, baseY=0) {
   box(2.25,2.55,.18,mat(0x34485d),x,1.48+baseY,.69,apartment);
