@@ -99,7 +99,7 @@ sphere(torso,.58,coat,0,0,0,.82,1.15,.62);
 sphere(torso,.46,coatLight,0,.08,.17,.82,1.05,.48);
 box(.17,.8,.08,scarf,-.1,.05,.57,torso);
 sphere(torso,.13,scarf,.1,.48,.53,1.6,.65,.55);
-const head=new THREE.Group();head.position.set(0,1.92,0);hero.add(head);
+const head=new THREE.Group();head.position.set(0,2.18,0);hero.add(head);
 sphere(head,.49,skin,0,0,0,.88,1.02,.86);
 sphere(head,.49,hair,0,.34,-.03,1.02,.52,.94);
 sphere(head,.14,hair,-.37,.08,.02,.65,1.6,.7);sphere(head,.14,hair,.37,.08,.02,.65,1.6,.7);
