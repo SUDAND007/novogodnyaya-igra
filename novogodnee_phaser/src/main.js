@@ -118,9 +118,15 @@ for(let i=0;i<11;i++){
   step.position.set(10.05-i*.245,.13+i*.095,-7.55);
   step.castShadow=true;step.receiveShadow=true;scene.add(step);
 }
-// Concrete foundation follows the full rise of the staircase and supports the treads.
-const stairFoundation=box(3.55,.22,1.42,mat(0x68747b),8.82,.375,-7.55);
-stairFoundation.rotation.z=-.37;
+// Solid grey concrete wedge fills the entire space beneath the rising staircase.
+const stairBaseShape=new THREE.Shape();
+stairBaseShape.moveTo(0,0);
+stairBaseShape.lineTo(3.4,0);
+stairBaseShape.lineTo(0,1.25);
+stairBaseShape.closePath();
+const stairFoundation=new THREE.Mesh(new THREE.ExtrudeGeometry(stairBaseShape,{depth:1.42,bevelEnabled:false}),mat(0x68747b));
+stairFoundation.position.set(7.2,.02,-8.26);
+stairFoundation.castShadow=true;stairFoundation.receiveShadow=true;scene.add(stairFoundation);
 // Top landing connects the final tread directly to the right entrance.
 box(1.45,.22,1.15,stairMat,7.25,1.12,-7.92);
 // Both handrails follow the same right-to-left rising line as the steps.
@@ -136,7 +142,7 @@ stairRail(10.55,.55,-8.18,7.85,1.55,-8.18);
 stairRail(10.55,.55,-6.92,7.85,1.55,-6.92);
 // Snow-free compacted paths connect the road, WB, left entrance and staircase foot.
 const pathMat=mat(0x8c969b);
-box(2.35,.045,9.0,pathMat,0,.005,-3.0);
+// Keep only the short entrance connections; the long central path from WB to the road is removed.
 for(const x of [-7.35,0,7.35])box(2.0,.045,4.9,pathMat,x,.012,-8.45);
 box(16.0,.045,1.8,pathMat,0,.012,-8.65);
 // A separate branch runs from the foot of the right staircase all the way to the road.
@@ -159,15 +165,16 @@ function parkedCar(x,z,color){
 parkedCar(-8.0,-2.35,0x456b82);
 parkedCar(-4.9,-2.35,0x8c514e);
 parkedCar(-2.5,-2.35,0x536d82);
-// Bench is turned toward the cleared footpath (positive Z); backrest is behind the seat.
-const bench=new THREE.Group();bench.position.set(10.55,0,-4.85);scene.add(bench);
+// Bench sits beside the right-hand path and is turned toward the parked cars.
+const bench=new THREE.Group();bench.position.set(8.15,0,-4.7);bench.rotation.y=-1.43;scene.add(bench);
 for(let i=0;i<4;i++)box(1.9,.12,.16,woodMat,0,.55,-.03+i*.14,bench);
 for(const x of [-.72,.72]){
   box(.12,.52,.12,mat(0x35495b),x,.28,.05,bench);
   box(.12,.12,.72,mat(0x35495b),x,.08,.05,bench);
 }
 for(let i=0;i<3;i++)box(1.9,.13,.13,woodMat,0,.82+i*.17,-.48,bench);
-const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),mat(0x536a7b));bin.position.set(9.5,.4,-2.0);scene.add(bin);box(.68,.1,.68,mat(0x34495d),9.5,.84,-2.0);
+// Bin stands beside the bench, farther along toward the road.
+const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),mat(0x536a7b));bin.position.set(8.25,.4,-2.0);scene.add(bin);box(.68,.1,.68,mat(0x34495d),8.25,.84,-2.0);
 // Removed the stray rectangular block in front of the staircase.tree(-10,-2.2,1.0);
 for(let i=0;i<7;i++){const drift=new THREE.Mesh(new THREE.SphereGeometry(.055,7,7),snowMat);drift.position.set(-10+i*3.3,.04,4.2);drift.scale.set(1,.4,1.7);scene.add(drift);}
 
