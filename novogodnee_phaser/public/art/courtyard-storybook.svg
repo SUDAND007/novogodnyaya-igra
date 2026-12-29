@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101c32"/><stop offset=".48" stop-color="#314b62"/><stop offset="1" stop-color="#8799a2"/></linearGradient>
+ <linearGradient id="facade" x2="0" y2="1"><stop stop-color="#536c7d"/><stop offset=".45" stop-color="#344e65"/><stop offset="1" stop-color="#263d53"/></linearGradient>
+ <linearGradient id="snow" x2="0" y2="1"><stop stop-color="#f8f6ed"/><stop offset=".45" stop-color="#dce6e8"/><stop offset="1" stop-color="#a9becb"/></linearGradient>
+ <linearGradient id="window" x2="0" y2="1"><stop stop-color="#ffe7ad"/><stop offset="1" stop-color="#b77c52"/></linearGradient>
+ <linearGradient id="wood" x2="0" y2="1"><stop stop-color="#a47b54"/><stop offset="1" stop-color="#4c3b38"/></linearGradient>
+ <radialGradient id="lamp"><stop stop-color="#ffe7aa" stop-opacity=".8"/><stop offset="1" stop-color="#ffe7aa" stop-opacity="0"/></radialGradient>
+ <radialGradient id="moon"><stop stop-color="#fff0ca" stop-opacity=".4"/><stop offset="1" stop-color="#fff0ca" stop-opacity="0"/></radialGradient>
+ <pattern id="grain" width="47" height="39" patternUnits="userSpaceOnUse"><path d="M4 8l3 1m19 17l4-1m11-17l2 2M8 34l2-2" stroke="#e8eef0" stroke-opacity=".15" stroke-width="1"/><circle cx="34" cy="8" r="1" fill="#0c1e31" opacity=".18"/></pattern>
+ <pattern id="brick" width="68" height="36" patternUnits="userSpaceOnUse"><path d="M0 0H68M0 18H68M34 0V18M0 18V36M68 18V36" fill="none" stroke="#172e45" stroke-opacity=".25" stroke-width="2"/></pattern>
+ <filter id="soft"><feGaussianBlur stdDeviation="18"/></filter>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="8"/><feOffset dy="8"/><feComponentTransfer><feFuncA type="linear" slope=".38"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <g id="fir"><path d="M-9 12h18v50H-9z" fill="#49382f"/><path d="M0-102L-54-9h108z" fill="#173c39" stroke="#142d32" stroke-width="5"/><path d="M0-69L-67 31H67z" fill="#245248" stroke="#142f36" stroke-width="5"/><path d="M0-30L-78 71H78z" fill="#2d6252" stroke="#193c3b" stroke-width="5"/><path d="M-48-2q18-8 29-1m-45 39q29-13 48-5m-8 36q34-12 57-3" fill="none" stroke="#9bb6b2" stroke-opacity=".48" stroke-width="6"/><path d="M-37 5l-20 17m72 5l21 17" stroke="#dce8e7" stroke-width="8" stroke-linecap="round"/><g fill="#e9c78b" stroke="#6b4c42" stroke-width="2"><circle cx="-24" cy="-13" r="6"/><circle cx="24" cy="18" r="6"/><circle cx="-5" cy="48" r="6"/><circle cx="34" cy="-48" r="5"/></g><g fill="#e9d8b7"><circle cx="-24" cy="-15" r="2"/><circle cx="24" cy="16" r="2"/></g></g>
+</defs>
+<!-- cold dusk sky -->
+<rect width="1280" height="720" fill="url(#sky)"/>
+<circle cx="1044" cy="116" r="170" fill="url(#moon)"/><circle cx="1044" cy="116" r="35" fill="#f3e8cd" opacity=".9"/><circle cx="1031" cy="106" r="32" fill="#a9bdc8" opacity=".32"/>
+<g fill="#f6eddb"><circle cx="85" cy="82" r="1.8"/><circle cx="194" cy="151" r="1.2"/><circle cx="317" cy="56" r="1.5"/><circle cx="457" cy="120" r="1.2"/><circle cx="588" cy="48" r="1.6"/><circle cx="731" cy="101" r="1.4"/><circle cx="852" cy="55" r="1.5"/><circle cx="1168" cy="53" r="1.6"/><circle cx="1211" cy="195" r="1.3"/><circle cx="76" cy="240" r="1.2"/><circle cx="1115" cy="260" r="1.2"/></g>
+<path d="M0 285L0 248 110 214 205 252 300 210 390 244 490 207 588 251 685 218 770 252 875 214 970 246 1065 208 1170 245 1280 211V570H0Z" fill="#1c3248" opacity=".72"/>
+<!-- distant houses -->
+<g opacity=".8" fill="#223b51"><path d="M0 320v-84l90-30 98 32v332H0z"/><path d="M1085 568V252l90-37 105 38v315z"/></g>
+<g fill="#d9b77f" opacity=".52"><path d="M26 278h28v36H26zM78 278h28v36H78zM132 278h28v36h-28zM1114 277h30v38h-30zM1170 277h30v38h-30zM1224 277h30v38h-30z"/></g>
+<!-- apartment cast shadow and main block -->
+<path d="M245 575V128L280 92h729l31 36v447z" fill="#13263a" opacity=".65" filter="url(#shadow)"/>
+<path d="M266 564V132l20-27h707l20 27v432z" fill="url(#facade)" stroke="#1b3045" stroke-width="10"/>
+<path d="M266 132l20-27h707l20 27z" fill="#dce5e4"/>
+<path d="M255 125l28-38h713l31 38-20 6H275z" fill="#243a50" stroke="#15283d" stroke-width="5"/>
+<path d="M267 131h744v433H267z" fill="url(#brick)" opacity=".6"/>
+<!-- facade floor divisions -->
+<g stroke="#8da4ad" stroke-opacity=".42" stroke-width="5"><path d="M278 214h720M278 297h720M278 380h720M278 463h720M278 546h720"/></g>
+<!-- windows, balconies -->
+<g filter="url(#shadow)">
+<g id="litwin"><rect x="-5" y="-5" width="62" height="57" rx="3" fill="#172b40"/><rect width="52" height="47" fill="url(#window)"/><path d="M25 0v47M0 24h52" stroke="#435c6e" stroke-width="4"/><path d="M5 5h14v34H5z" fill="#fff1c8" opacity=".2"/><path d="M-8 49h68v7h-68z" fill="#263e53"/><path d="M-5 56h62" stroke="#c0d0d1" stroke-width="3"/></g>
+<g id="darkwin"><rect x="-5" y="-5" width="62" height="57" rx="3" fill="#172b40"/><rect width="52" height="47" fill="#7892a2"/><path d="M25 0v47M0 24h52" stroke="#405c70" stroke-width="4"/><path d="M-8 49h68v7h-68z" fill="#263e53"/></g>
+</g>
+<g>
+<use href="#litwin" x="309" y="157"/><use href="#darkwin" x="397" y="157"/><use href="#litwin" x="485" y="157"/><use href="#darkwin" x="573" y="157"/><use href="#litwin" x="661" y="157"/><use href="#litwin" x="749" y="157"/><use href="#darkwin" x="837" y="157"/><use href="#litwin" x="925" y="157"/>
+<use href="#darkwin" x="309" y="240"/><use href="#litwin" x="397" y="240"/><use href="#litwin" x="485" y="240"/><use href="#darkwin" x="573" y="240"/><use href="#darkwin" x="661" y="240"/><use href="#litwin" x="749" y="240"/><use href="#litwin" x="837" y="240"/><use href="#darkwin" x="925" y="240"/>
+<use href="#litwin" x="309" y="323"/><use href="#darkwin" x="397" y="323"/><use href="#darkwin" x="485" y="323"/><use href="#litwin" x="573" y="323"/><use href="#litwin" x="749" y="323"/><use href="#darkwin" x="837" y="323"/><use href="#litwin" x="925" y="323"/>
+<use href="#darkwin" x="309" y="406"/><use href="#litwin" x="397" y="406"/><use href="#darkwin" x="485" y="406"/><use href="#litwin" x="837" y="406"/><use href="#darkwin" x="925" y="406"/>
+</g>
+<!-- balcony rails -->
+<g fill="none" stroke="#a9bdc2" stroke-width="3" opacity=".8"><path d="M300 211h69m-66 0v20m14-20v20m14-20v20m14-20v20m14-20v20M476 294h69m-66 0v20m14-20v20m14-20v20m14-20v20m14-20v20M828 211h69m-66 0v20m14-20v20m14-20v20m14-20v20m14-20v20M916 377h69m-66 0v20m14-20v20m14-20v20m14-20v20m14-20v20"/></g>
+<!-- entry portal -->
+<path d="M540 565V409q0-20 20-20h166q20 0 20 20v156z" fill="#182b3d" stroke="#19283a" stroke-width="9"/>
+<path d="M565 565V420q0-12 13-12h132q13 0 13 12v145z" fill="#c08a5a" stroke="#4c4a4b" stroke-width="7"/>
+<path d="M579 428h50v123h-50zM646 428h62v123h-62z" fill="#f4d49b"/><path d="M635 417v144" stroke="#4b5260" stroke-width="8"/><path d="M582 433l39 0v112h-39zM651 433h51v112h-51z" fill="#fff0c8" opacity=".18"/>
+<circle cx="694" cy="491" r="5" fill="#fff0bd"/><path d="M520 395h248l-14 17H535z" fill="#e9eeee" stroke="#6e8490" stroke-width="4"/>
+<path d="M530 567h245v12H530z" fill="#d2dfe0"/><path d="M512 581h280v11H512z" fill="#8198a4"/>
+<!-- warm doorway spill -->
+<ellipse cx="650" cy="550" rx="190" ry="115" fill="#f4c783" opacity=".15" filter="url(#soft)"/>
+<!-- snowy ledges and roof frosting -->
+<path d="M256 130q70-12 135 0t130-1 135 2 140-2 145 0 130 2" fill="none" stroke="#f2f4ec" stroke-width="10" stroke-linecap="round"/>
+<!-- trees in three depth planes -->
+<g opacity=".65"><use href="#fir" transform="translate(90 540) scale(1.38)"/><use href="#fir" transform="translate(1190 545) scale(1.42)"/></g>
+<g><use href="#fir" transform="translate(220 568) scale(.92)"/><use href="#fir" transform="translate(1080 566) scale(.96)"/></g>
+<!-- lamps and pools -->
+<g><ellipse cx="354" cy="480" rx="125" ry="135" fill="url(#lamp)"/><path d="M350 405v220" stroke="#1b2b3c" stroke-width="10"/><path d="M328 407h45l-6-40h-33z" fill="#263a4d" stroke="#101e30" stroke-width="4"/><rect x="337" y="376" width="27" height="28" rx="8" fill="#ffe1a0"/><path d="M326 370h50" stroke="#1c2b3b" stroke-width="8"/></g>
+<g><ellipse cx="930" cy="480" rx="125" ry="135" fill="url(#lamp)"/><path d="M930 410v220" stroke="#1b2b3c" stroke-width="10"/><path d="M908 412h45l-6-40h-33z" fill="#263a4d" stroke="#101e30" stroke-width="4"/><rect x="917" y="381" width="27" height="28" rx="8" fill="#ffe1a0"/><path d="M906 375h50" stroke="#1c2b3b" stroke-width="8"/></g>
+<!-- ground plane -->
+<path d="M0 571q130-21 245 0t230-1 225 0 230 1 220-2 130 2v149H0z" fill="#293f51"/>
+<path d="M0 600q190-39 360-9t320 0 320 0 280 3v126H0z" fill="url(#snow)"/>
+<path d="M0 616q175-24 350-3t335 0 330-2 265 2" fill="none" stroke="#fff" stroke-width="9" opacity=".68"/>
+<path d="M0 667q180-29 330-3t350-1 350-3 250 0v63H0z" fill="#f5f4ed"/>
+<g fill="#fff" opacity=".8"><ellipse cx="80" cy="624" rx="65" ry="9"/><ellipse cx="280" cy="650" rx="82" ry="8"/><ellipse cx="495" cy="624" rx="70" ry="6"/><ellipse cx="815" cy="648" rx="100" ry="8"/><ellipse cx="1110" cy="624" rx="90" ry="7"/></g>
+<!-- stump planters with snow -->
+<g filter="url(#shadow)"><g transform="translate(162 568)"><path d="M-40 0h80l-7 49h-66z" fill="url(#wood)" stroke="#3b3030" stroke-width="5"/><path d="M-40 3h80" stroke="#d5b78d" stroke-width="6"/><path d="M-28 15v29m21-29v29m22-29v29" stroke="#503c35" stroke-width="3"/><ellipse cy="0" rx="45" ry="10" fill="#f5f5ee"/></g><g transform="translate(1120 568)"><path d="M-40 0h80l-7 49h-66z" fill="url(#wood)" stroke="#3b3030" stroke-width="5"/><path d="M-40 3h80" stroke="#d5b78d" stroke-width="6"/><path d="M-28 15v29m21-29v29m22-29v29" stroke="#503c35" stroke-width="3"/><ellipse cy="0" rx="45" ry="10" fill="#f5f5ee"/></g></g>
+<!-- foreground snow banks -->
+<path d="M-80 674q90-95 210-38 70 32 120 84H-80zm1080 46q90-114 210-58 45 21 100 58z" fill="#d9e5e8" opacity=".85"/>
+<!-- atmospheric veil and illustration grain -->
+<rect width="1280" height="720" fill="url(#grain)" opacity=".48"/>
+<rect width="1280" height="720" fill="none" stroke="#152b40" stroke-width="22" opacity=".25"/>
+</svg>
