@@ -75,10 +75,10 @@ function building(x,z,w,h,color) {
 }
 // One dominant five-storey apartment block and its entrance courtyard.
 const apartment=new THREE.Group(); apartment.position.set(0,0,-9.2); scene.add(apartment);
-box(21,9.5,1.25,mat(0x687b8c),0,4.75,0,apartment);
-box(21.35,.35,1.5,mat(0xcbd8df),0,9.62,0,apartment);
-box(21.1,.28,1.34,mat(0x3e5368),0,.18,.04,apartment);
-for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(let col=0;col<10;col++){const x=-9.15+col*2.03; // Keep ground-floor window bays clear around all three entrances.
+box(33,9.5,1.25,mat(0x687b8c),0,4.75,0,apartment);
+box(33.35,.35,1.5,mat(0xcbd8df),0,9.62,0,apartment);
+box(33.1,.28,1.34,mat(0x3e5368),0,.18,.04,apartment);
+for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(let col=0;col<13;col++){const x=-9.15+col*2.03; // Keep ground-floor window bays clear around all three entrances.
 if(floor<2&&[1,4,5,8].includes(col))continue;box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
 // Three clearly readable entrances: right and left stairwells, plus a central parcel door.
 function entrance(x, baseY=0) {
@@ -149,7 +149,7 @@ stairRail(10.55,.55,-6.92,7.85,1.55,-6.92);
 // Snow-free compacted paths connect the road, WB, left entrance and staircase foot.
 const pathMat=mat(0x8c969b);
 // Keep only the short entrance connections; the long central path from WB to the road is removed.
-for(const x of [-13.44,0,7.35])box(2.0,.045,4.9,pathMat,x,.012,-8.45);
+for(const x of [-12.64,-5.29,2.06])box(2.0,.045,4.9,pathMat,x,.012,-8.45);
 box(16.0,.045,1.8,pathMat,0,.012,-8.65);
 // A separate branch runs from the foot of the right staircase all the way to the road.
 box(1.9,.05,7.9,pathMat,10.05,.012,-3.6);
@@ -203,6 +203,14 @@ for(const obj of scene.children){
   if(obj===apartment||obj===bench||obj===leftBench||obj===stairFoundation||obj===ground||obj===road)continue;
   if(obj.position && obj.position.z < -1.0) obj.position.x-=.8;
 }
+// Align the staircase, its approach paths, and the right-side bench/bin with the shifted right entrance.
+// The cross-path along the facade stays centered on the WB entrance.
+for(const obj of scene.children){
+  if(obj===bench||obj===bin)continue;
+  if(obj.position && obj.position.z < -6.0 && obj.position.z > -9.0 && !(Math.abs(obj.position.z+8.65)<.02 && Math.abs(obj.position.x+.8)<.02)) obj.position.x-=5.29;
+}
+bench.position.x-=5.29;
+bin.position.x-=5.29;
  // Removed the stray rectangular block in front of the staircase and the second row of chunky snow mounds.
 
 const lampGroup=new THREE.Group(); lampGroup.position.set(-5.4,0,1.4); scene.add(lampGroup);
