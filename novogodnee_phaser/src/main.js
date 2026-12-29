@@ -1366,6 +1366,8 @@ class WinterStory extends Phaser.Scene {
 
   startSpawnLoops() {
     const cfg = DIFFICULTIES[this.difficulty];
+    // Put the first collectible into the playfield immediately; subsequent items use the difficulty cadence.
+    this.spawnFallingItem();
     this.itemSpawner = this.time.addEvent({ delay: cfg.spawn, loop: true, callback: () => this.spawnFallingItem() });
     this.windSpawner = this.time.addEvent({ delay: 7200, loop: true, callback: () => this.startWindGust() });
     this.hazardSpawner = this.time.addEvent({ delay: 15000 * cfg.hazard, loop: true, callback: () => this.tryTriggerHazard() });
@@ -1384,7 +1386,8 @@ class WinterStory extends Phaser.Scene {
     if (this.boarActive) x = Phaser.Math.Between(0, 1) ? Phaser.Math.Between(80, 150) : Phaser.Math.Between(1130, 1200);
     else x = Phaser.Math.Between(100, 1180);
     const y = Phaser.Math.Between(-90, -35);
-    const item = this.physics.add.image(x, y, key).setDepth(16);
+    // Keep falling objects in front of the foreground overlay and snow layers, but below the HUD.
+    const item = this.physics.add.image(x, y, key).setDepth(30);
     item.kind = key;
     item.collected = false;
     item.driftPhase = Phaser.Math.FloatBetween(0, Math.PI * 2);
