@@ -50,12 +50,8 @@ class WinterStory extends Phaser.Scene {
   }
 
   preload() {
-    this.load.image('courtyard-painting', '/art/courtyard-storybook.svg');
-    this.load.image('courtyard-photo', '/art/photo_2026-12-29_16-03-45.jpg');
-    this.load.image('foreground-spruce', '/art/foreground-spruce.png');
-    this.load.image('snowy-shrub', '/art/snowy-shrub.png');
-    this.load.image('winter-bench', '/art/winter-bench.png');
-    this.load.image('street-lamp', '/art/street-lamp.png');
+    // The courtyard is drawn as several independent canvas layers in createCourtyardArt().
+    // This deliberately avoids the old flattened photo + unrelated PNG overlay setup.
   }
 
   create() {
@@ -71,6 +67,7 @@ class WinterStory extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, W, H).setScroll(0, 0);
     this.difficulty = this.readDifficulty();
     this.makeArt();
+    this.createCourtyardArt();
     this.paintWorld();
     this.makeSnow();
     this.keys = this.input.keyboard.addKeys({
@@ -369,63 +366,478 @@ class WinterStory extends Phaser.Scene {
     g.clear(); g.fillStyle(0xffffff); g.fillCircle(5, 5, 4); g.generateTexture('snow-dot', 10, 10);
   }
 
+  createCourtyardArt() {
+    // Hand-painted procedural artwork. Each texture is a real scene layer or isolated prop,
+    // so the character can sit between the environment planes instead of on top of a photo.
+    const makeLayer = (key, width, height, paint) => {
+      if (this.textures.exists(key)) this.textures.remove(key);
+      const texture = this.textures.createCanvas(key, width, height);
+      const ctx = texture.getContext();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      paint(ctx, width, height);
+      texture.refresh();
+    };
+
+    const rounded = (ctx, x, y, w, h, r, fill, stroke, lineWidth = 1) => {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.lineWidth = lineWidth; ctx.strokeStyle = stroke; ctx.stroke(); }
+    };
+
+    const speckle = (ctx, seed, count, x0, y0, x1, y1, palette, alpha = 0.18) => {
+      let state = seed >>> 0;
+      const random = () => {
+        state = (state * 1664525 + 1013904223) >>> 0;
+        return state / 4294967296;
+      };
+      for (let i = 0; i < count; i++) {
+        const x = x0 + random() * (x1 - x0);
+        const y = y0 + random() * (y1 - y0);
+        const r = 0.35 + random() * 1.35;
+        ctx.globalAlpha = alpha * (0.35 + random() * 0.65);
+        ctx.fillStyle = palette[Math.floor(random() * palette.length)];
+        ctx.beginPath();
+        ctx.ellipse(x, y, r * 1.7, r, random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    makeLayer('courtyard-backdrop', W, H, (c) => {
+      const sky = c.createLinearGradient(0, 0, 0, 590);
+      sky.addColorStop(0, '#14283e');
+      sky.addColorStop(0.42, '#304a60');
+      sky.addColorStop(0.78, '#718795');
+      sky.addColorStop(1, '#9baeb4');
+      c.fillStyle = sky;
+      c.fillRect(0, 0, W, H);
+
+      const duskGlow = c.createRadialGradient(660, 350, 25, 660, 350, 650);
+      duskGlow.addColorStop(0, 'rgba(255,215,164,0.17)');
+      duskGlow.addColorStop(0.45, 'rgba(198,213,218,0.07)');
+      duskGlow.addColorStop(1, 'rgba(15,35,55,0)');
+      c.fillStyle = duskGlow;
+      c.fillRect(0, 0, W, 620);
+
+      // Distant apartment blocks soften the skyline behind the main courtyard house.
+      const farBlocks = [
+        [-35, 245, 245, 330], [1080, 222, 245, 355], [175, 300, 112, 260], [1000, 284, 115, 275]
+      ];
+      farBlocks.forEach((b, i) => {
+        const g = c.createLinearGradient(b[0], b[1], b[0] + b[2], b[1] + b[3]);
+        g.addColorStop(0, i % 2 ? '#263d53' : '#20364c');
+        g.addColorStop(1, i % 2 ? '#172c43' : '#30485d');
+        c.fillStyle = g;
+        c.fillRect(b[0], b[1], b[2], b[3]);
+        c.strokeStyle = 'rgba(193,210,217,0.24)';
+        c.lineWidth = 3;
+        c.beginPath(); c.moveTo(b[0], b[1] + 8); c.lineTo(b[0] + b[2], b[1] + 3); c.stroke();
+        for (let row = 0; row < 5; row++) {
+          for (let col = 0; col < 3; col++) {
+            const wx = b[0] + 18 + col * 68;
+            const wy = b[1] + 28 + row * 57;
+            const lit = (row * 3 + col + i) % 5 === 1;
+            rounded(c, wx, wy, 35, 29, 2, lit ? '#d9b77f' : '#71899a', '#172b40', 3);
+            c.fillStyle = lit ? 'rgba(255,226,168,0.32)' : 'rgba(20,40,59,0.34)';
+            c.fillRect(wx + 4, wy + 4, 8, 20);
+          }
+        }
+      });
+
+      // Main five-storey apartment block, with a slightly irregular inked silhouette.
+      c.beginPath();
+      c.moveTo(268, 133); c.lineTo(281, 112); c.lineTo(1007, 112); c.lineTo(1025, 135);
+      c.lineTo(1012, 570); c.lineTo(276, 570); c.closePath();
+      const facade = c.createLinearGradient(260, 145, 1040, 570);
+      facade.addColorStop(0, '#536d80');
+      facade.addColorStop(0.42, '#405c73');
+      facade.addColorStop(1, '#293f57');
+      c.fillStyle = facade; c.fill();
+      c.lineWidth = 8; c.strokeStyle = '#172d43'; c.stroke();
+
+      // Roof, deep overhang and uneven snow resting on the ledge.
+      c.fillStyle = '#1b3046';
+      c.beginPath(); c.moveTo(249, 128); c.lineTo(278, 91); c.lineTo(1014, 91); c.lineTo(1040, 129);
+      c.lineTo(1025, 143); c.lineTo(265, 143); c.closePath(); c.fill();
+      c.strokeStyle = '#0f2237'; c.lineWidth = 5; c.stroke();
+      c.fillStyle = '#dce7e9';
+      c.beginPath(); c.moveTo(260, 107); c.quadraticCurveTo(365, 99, 470, 103);
+      c.quadraticCurveTo(620, 96, 760, 103); c.quadraticCurveTo(895, 96, 1028, 109);
+      c.lineTo(1035, 123); c.quadraticCurveTo(870, 116, 730, 121);
+      c.quadraticCurveTo(520, 113, 375, 122); c.lineTo(254, 123); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.48)'; c.lineWidth = 2; c.stroke();
+
+      // Floor bands and vertical seams give the facade architectural depth.
+      for (let row = 0; row < 7; row++) {
+        const y = 157 + row * 55;
+        c.fillStyle = row % 2 ? 'rgba(151,177,188,0.13)' : 'rgba(12,31,49,0.12)';
+        c.fillRect(281, y + 38, 730, 5);
+        c.strokeStyle = 'rgba(190,207,211,0.14)';
+        c.lineWidth = 1;
+        c.beginPath(); c.moveTo(284, y + 44); c.lineTo(1010, y + 44); c.stroke();
+      }
+
+      // Recessed windows, lit rooms, reflections, sills and individual balcony rails.
+      for (let row = 0; row < 7; row++) {
+        for (let col = 0; col < 10; col++) {
+          const x = 299 + col * 69;
+          const y = 158 + row * 55;
+          const lit = ((row * 7 + col * 3) % 11) < 4;
+          rounded(c, x - 5, y - 5, 53, 43, 3, '#172b40', '#243c52', 2);
+          const glass = c.createLinearGradient(x, y, x + 44, y + 32);
+          if (lit) {
+            glass.addColorStop(0, '#f2d69a'); glass.addColorStop(0.55, '#c38f5c'); glass.addColorStop(1, '#805e50');
+          } else {
+            glass.addColorStop(0, '#9bb5c1'); glass.addColorStop(0.55, '#668398'); glass.addColorStop(1, '#3c596f');
+          }
+          c.fillStyle = glass; c.fillRect(x, y, 43, 31);
+          c.fillStyle = lit ? 'rgba(255,236,190,0.32)' : 'rgba(224,241,245,0.22)';
+          c.beginPath(); c.moveTo(x + 4, y + 2); c.lineTo(x + 15, y + 2); c.lineTo(x + 15, y + 27); c.lineTo(x + 4, y + 20); c.closePath(); c.fill();
+          c.fillStyle = '#2c465c'; c.fillRect(x + 20, y, 3, 31); c.fillRect(x, y + 15, 43, 2);
+          c.strokeStyle = 'rgba(226,236,235,0.65)'; c.lineWidth = 2; c.strokeRect(x - 2, y - 2, 47, 35);
+          c.fillStyle = '#233b52'; c.fillRect(x - 7, y + 32, 54, 6);
+          c.fillStyle = 'rgba(218,231,231,0.5)'; c.fillRect(x - 7, y + 32, 54, 2);
+
+          if ((row + col) % 3 !== 1) {
+            c.fillStyle = '#304a60'; c.fillRect(x - 8, y + 38, 56, 4);
+            c.strokeStyle = '#a4b8bd'; c.lineWidth = 1.5;
+            c.beginPath(); c.moveTo(x - 5, y + 27); c.lineTo(x + 47, y + 27);
+            c.lineTo(x + 47, y + 49); c.moveTo(x - 5, y + 27); c.lineTo(x - 5, y + 49);
+            for (let k = 1; k < 5; k++) { c.moveTo(x - 5 + k * 10, y + 27); c.lineTo(x - 5 + k * 10, y + 49); }
+            c.stroke();
+            c.fillStyle = 'rgba(17,34,51,0.5)'; c.fillRect(x - 7, y + 48, 56, 3);
+          }
+        }
+      }
+
+      // Drain pipes, panel seams, subtle worn plaster and repairs.
+      c.strokeStyle = 'rgba(19,39,57,0.7)'; c.lineWidth = 7;
+      c.beginPath(); c.moveTo(286, 146); c.lineTo(286, 559); c.moveTo(1004, 142); c.lineTo(1004, 559); c.stroke();
+      c.strokeStyle = 'rgba(174,194,201,0.55)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(293, 145); c.lineTo(293, 552); c.moveTo(997, 145); c.lineTo(997, 552); c.stroke();
+      c.strokeStyle = 'rgba(17,36,55,0.3)'; c.lineWidth = 2;
+      for (let i = 0; i < 10; i++) {
+        const x = 316 + i * 68;
+        c.beginPath(); c.moveTo(x, 145); c.lineTo(x - 2, 555); c.stroke();
+      }
+      speckle(c, 177, 1150, 280, 142, 1018, 560, ['#c5d2d3', '#182f45', '#d2bd9b'], 0.12);
+
+      // Entrance alcove with warm glass, dark wood, stone steps and a canopy of snow.
+      c.fillStyle = '#1a3046'; rounded(c, 558, 396, 177, 175, 7, '#1d344b', '#12273b', 5);
+      rounded(c, 582, 413, 129, 151, 3, '#101f31', '#78909b', 3);
+      const doorGlass = c.createLinearGradient(585, 415, 705, 560);
+      doorGlass.addColorStop(0, '#edc98d'); doorGlass.addColorStop(0.5, '#b8865b'); doorGlass.addColorStop(1, '#624d4c');
+      c.fillStyle = doorGlass; c.fillRect(590, 420, 113, 136);
+      c.fillStyle = 'rgba(255,236,188,0.34)'; c.fillRect(597, 427, 29, 120); c.fillRect(663, 427, 29, 120);
+      c.fillStyle = '#314b60'; c.fillRect(645, 419, 4, 139);
+      c.fillStyle = '#473b39'; rounded(c, 638, 476, 18, 83, 4, '#463638', '#1b2935', 2);
+      c.fillStyle = '#f9df9e'; c.beginPath(); c.arc(657, 500, 4, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#243b51'; c.fillRect(540, 384, 211, 17);
+      c.fillStyle = '#e5ece9'; c.beginPath(); c.moveTo(539, 385); c.quadraticCurveTo(645, 373, 752, 384); c.lineTo(748, 393); c.quadraticCurveTo(642, 388, 540, 396); c.closePath(); c.fill();
+      c.fillStyle = '#273d51'; c.fillRect(552, 567, 187, 11);
+      c.fillStyle = '#aebfc2'; c.fillRect(531, 578, 229, 9);
+      c.fillStyle = '#8197a1'; c.fillRect(551, 587, 188, 5);
+      rounded(c, 762, 447, 25, 46, 3, '#20394f', '#9caeb2', 1);
+      c.fillStyle = '#e2c88f'; c.fillRect(768, 454, 13, 3);
+      c.fillStyle = '#14273a'; c.beginPath(); c.arc(774, 475, 2, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(774, 485, 2, 0, Math.PI * 2); c.fill();
+
+      // The entrance and selected windows cast a restrained amber bloom onto the facade.
+      const doorGlow = c.createRadialGradient(646, 495, 8, 646, 495, 185);
+      doorGlow.addColorStop(0, 'rgba(255,205,127,0.20)');
+      doorGlow.addColorStop(1, 'rgba(255,205,127,0)');
+      c.fillStyle = doorGlow; c.fillRect(455, 315, 390, 285);
+
+      // Snow dust, falling flecks and distant tree silhouettes.
+      for (const x of [25, 115, 1190, 1250]) {
+        c.fillStyle = 'rgba(13,31,48,0.64)';
+        c.beginPath(); c.moveTo(x, 550); c.lineTo(x - 48, 475); c.lineTo(x - 22, 481);
+        c.lineTo(x - 67, 405); c.lineTo(x - 31, 425); c.lineTo(x, 342);
+        c.lineTo(x + 27, 423); c.lineTo(x + 62, 399); c.lineTo(x + 26, 482); c.lineTo(x + 51, 474); c.closePath(); c.fill();
+      }
+      speckle(c, 29, 260, 0, 0, W, 550, ['#eff5f1', '#c4d5dc', '#f7dcae'], 0.28);
+      c.globalAlpha = 1;
+    });
+
+    makeLayer('courtyard-yard', W, H, (c) => {
+      const ground = c.createLinearGradient(0, 520, 0, H);
+      ground.addColorStop(0, '#9aadb4'); ground.addColorStop(0.18, '#d7e1e2');
+      ground.addColorStop(0.58, '#edf1ee'); ground.addColorStop(1, '#bccbd0');
+      c.fillStyle = ground;
+      c.beginPath(); c.moveTo(0, 535); c.quadraticCurveTo(210, 516, 360, 540);
+      c.quadraticCurveTo(560, 552, 735, 530); c.quadraticCurveTo(1000, 510, 1280, 539);
+      c.lineTo(1280, 720); c.lineTo(0, 720); c.closePath(); c.fill();
+
+      // Blue-grey shadows from the building and trees stretch across the snow.
+      const cast = c.createLinearGradient(0, 545, 0, 650);
+      cast.addColorStop(0, 'rgba(37,61,79,0.24)'); cast.addColorStop(1, 'rgba(37,61,79,0)');
+      c.fillStyle = cast;
+      c.beginPath(); c.moveTo(255, 545); c.lineTo(1060, 545); c.lineTo(1280, 655);
+      c.lineTo(0, 655); c.closePath(); c.fill();
+
+      // Low hedge and snow-covered fence behind the playable lane.
+      for (let i = 0; i < 17; i++) {
+        const x = i * 82 - 10;
+        const y = 532 + Math.sin(i * 1.7) * 7;
+        const g = c.createRadialGradient(x + 30, y - 18, 3, x + 30, y - 12, 72);
+        g.addColorStop(0, '#456b64'); g.addColorStop(1, '#1e4243');
+        c.fillStyle = g;
+        c.beginPath(); c.ellipse(x + 28, y, 53, 32 + (i % 3) * 4, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = 'rgba(237,244,240,0.9)';
+        c.beginPath(); c.ellipse(x + 26, y - 17, 43, 12, -0.07, Math.PI, Math.PI * 2); c.fill();
+      }
+      c.strokeStyle = 'rgba(40,61,74,0.82)'; c.lineWidth = 5;
+      c.beginPath(); c.moveTo(0, 545); c.lineTo(W, 545); c.moveTo(0, 579); c.lineTo(W, 579); c.stroke();
+      c.strokeStyle = 'rgba(190,207,211,0.78)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(0, 541); c.lineTo(W, 541); c.moveTo(0, 575); c.lineTo(W, 575); c.stroke();
+      for (let x = 34; x < W; x += 94) {
+        c.fillStyle = '#263f52'; c.fillRect(x, 525, 7, 66);
+        c.fillStyle = '#c6d4d7'; c.fillRect(x + 1, 529, 2, 55);
+        c.fillStyle = '#e7eeee'; c.beginPath(); c.ellipse(x + 3, 527, 9, 4, 0, 0, Math.PI * 2); c.fill();
+      }
+
+      // A softly trodden courtyard path; it sits behind the character and gameplay items.
+      const path = c.createLinearGradient(480, 560, 770, 720);
+      path.addColorStop(0, 'rgba(114,137,148,0.24)');
+      path.addColorStop(0.5, 'rgba(117,139,147,0.18)');
+      path.addColorStop(1, 'rgba(240,245,242,0.02)');
+      c.fillStyle = path;
+      c.beginPath(); c.moveTo(486, 550); c.bezierCurveTo(560, 579, 505, 635, 410, 720);
+      c.lineTo(890, 720); c.bezierCurveTo(775, 639, 805, 591, 720, 548); c.closePath(); c.fill();
+
+      // Snow mounds and wind-shaped ridges, drawn with layered translucent brush strokes.
+      for (let i = 0; i < 8; i++) {
+        const x = i * 178 - 42;
+        const y = 610 + Math.sin(i * 1.9) * 8;
+        c.fillStyle = i % 2 ? 'rgba(255,255,255,0.45)' : 'rgba(151,174,184,0.15)';
+        c.beginPath(); c.ellipse(x + 70, y, 120, 24 + (i % 3) * 6, 0, Math.PI, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(255,255,255,0.62)'; c.lineWidth = 2;
+        c.beginPath(); c.ellipse(x + 66, y - 5, 82, 12, 0, Math.PI * 1.08, Math.PI * 1.9); c.stroke();
+      }
+
+      // Delicate boot prints leading from the entrance toward the foreground.
+      for (let i = 0; i < 8; i++) {
+        const x = 620 + (i % 2 ? 18 : -16) + i * 3;
+        const y = 600 + i * 13;
+        c.fillStyle = 'rgba(74,99,114,0.14)';
+        c.beginPath(); c.ellipse(x, y, 5, 10, -0.18, 0, Math.PI * 2); c.fill();
+        c.beginPath(); c.ellipse(x + 38, y + 11, 5, 10, 0.18, 0, Math.PI * 2); c.fill();
+      }
+      speckle(c, 504, 950, 0, 540, W, 720, ['#ffffff', '#b6c8cf', '#8fa7b4'], 0.19);
+    });
+
+    makeLayer('courtyard-spruce', 230, 370, (c, w, h) => {
+      c.save(); c.translate(w / 2, h - 8);
+      c.shadowColor = 'rgba(12,28,38,0.34)'; c.shadowBlur = 18; c.shadowOffsetY = 7;
+      c.fillStyle = '#493b34'; c.beginPath(); c.moveTo(-17, -12); c.lineTo(-14, -86); c.lineTo(15, -86); c.lineTo(18, -12); c.closePath(); c.fill();
+      c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
+      const tiers = [
+        { top: -350, bottom: -240, half: 54, color: '#173e3b', light: '#2c6152' },
+        { top: -282, bottom: -151, half: 82, color: '#1b4942', light: '#39745e' },
+        { top: -203, bottom: -54, half: 111, color: '#1d5147', light: '#447d63' }
+      ];
+      tiers.forEach((t, i) => {
+        const g = c.createLinearGradient(-t.half, t.top, t.half, t.bottom);
+        g.addColorStop(0, '#102f34'); g.addColorStop(0.48, t.color); g.addColorStop(1, t.light);
+        c.fillStyle = g;
+        c.beginPath();
+        c.moveTo(0, t.top);
+        c.bezierCurveTo(-t.half * 0.25, t.top + 38, -t.half * 0.72, t.top + 42, -t.half, t.bottom - 4);
+        c.bezierCurveTo(-t.half * 0.58, t.bottom + 5, -t.half * 0.25, t.bottom - 18, 0, t.bottom);
+        c.bezierCurveTo(t.half * 0.23, t.bottom - 18, t.half * 0.61, t.bottom + 5, t.half, t.bottom - 4);
+        c.bezierCurveTo(t.half * 0.73, t.top + 42, t.half * 0.22, t.top + 36, 0, t.top);
+        c.closePath(); c.fill();
+        c.strokeStyle = '#122f32'; c.lineWidth = 4; c.stroke();
+        // Individual branch fans, so the silhouette reads as layered boughs, not a triangle.
+        for (let branch = 0; branch < 7; branch++) {
+          const y = t.top + 24 + branch * ((t.bottom - t.top - 38) / 7);
+          const spread = ((y - t.top) / (t.bottom - t.top)) * t.half * 0.87;
+          c.strokeStyle = branch % 2 ? 'rgba(82,139,105,0.64)' : 'rgba(9,43,43,0.75)';
+          c.lineWidth = 3;
+          c.beginPath(); c.moveTo(0, y - 8); c.quadraticCurveTo(-spread * 0.45, y + 4, -spread, y + 19); c.stroke();
+          c.beginPath(); c.moveTo(0, y - 8); c.quadraticCurveTo(spread * 0.45, y + 4, spread, y + 19); c.stroke();
+        }
+        // Broken ribbons of snow on the upper edge of every tier.
+        c.strokeStyle = 'rgba(238,246,243,0.94)'; c.lineWidth = 7 - i;
+        c.beginPath(); c.moveTo(-t.half * 0.88, t.bottom - 10);
+        c.quadraticCurveTo(-t.half * 0.46, t.top + 51, 0, t.top + 16);
+        c.quadraticCurveTo(t.half * 0.45, t.top + 52, t.half * 0.88, t.bottom - 10); c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,0.48)'; c.lineWidth = 2;
+        c.beginPath(); c.moveTo(-t.half * 0.55, t.bottom - 17);
+        c.quadraticCurveTo(0, t.top + 48, t.half * 0.53, t.bottom - 16); c.stroke();
+      });
+      // Fine needles and tiny warm lights.
+      for (let i = 0; i < 58; i++) {
+        const y = -320 + (i * 47 % 248);
+        const spread = 12 + ((y + 320) / 248) * 96;
+        const x = Math.sin(i * 12.31) * spread;
+        c.strokeStyle = i % 3 ? 'rgba(104,157,119,0.68)' : 'rgba(8,38,39,0.75)';
+        c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.sin(i) * 8, y + 11); c.stroke();
+      }
+      const lights = [[-20,-276],[25,-245],[-48,-183],[52,-152],[-72,-107],[16,-82],[79,-68],[-2,-315]];
+      lights.forEach((p, i) => {
+        const glow = c.createRadialGradient(p[0], p[1], 1, p[0], p[1], 17);
+        glow.addColorStop(0, 'rgba(255,225,155,0.7)'); glow.addColorStop(1, 'rgba(255,205,125,0)');
+        c.fillStyle = glow; c.beginPath(); c.arc(p[0], p[1], 17, 0, Math.PI * 2); c.fill();
+        c.fillStyle = i % 2 ? '#e7c786' : '#f5e1b5'; c.beginPath(); c.arc(p[0], p[1], 3.5, 0, Math.PI * 2); c.fill();
+      });
+      c.restore();
+      // Snow around the roots makes the tree sit in the yard instead of floating.
+      const mound = c.createLinearGradient(0, h - 38, 0, h);
+      mound.addColorStop(0, '#f5f7f2'); mound.addColorStop(1, '#b9c9ce');
+      c.fillStyle = mound; c.beginPath(); c.ellipse(w / 2, h - 9, 93, 18, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3;
+      c.beginPath(); c.ellipse(w / 2 - 5, h - 14, 67, 9, -0.06, Math.PI, Math.PI * 2); c.stroke();
+    });
+
+    makeLayer('courtyard-shrub', 210, 135, (c, w, h) => {
+      c.fillStyle = 'rgba(24,43,52,0.25)'; c.beginPath(); c.ellipse(105, 121, 95, 12, 0, 0, Math.PI * 2); c.fill();
+      const blobs = [[40,82,39,37],[77,65,48,49],[122,77,47,45],[166,89,35,31],[100,99,75,33]];
+      blobs.forEach((b, i) => {
+        const g = c.createRadialGradient(b[0] - 12, b[1] - 17, 3, b[0], b[1], b[2]);
+        g.addColorStop(0, i % 2 ? '#5d8874' : '#4e7b6e'); g.addColorStop(0.72, '#315a50'); g.addColorStop(1, '#1c3e3e');
+        c.fillStyle = g; c.beginPath(); c.ellipse(b[0], b[1], b[2], b[3], 0, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = 'rgba(16,43,44,0.7)'; c.lineWidth = 3; c.stroke();
+      });
+      c.fillStyle = 'rgba(240,246,242,0.92)';
+      [[38,59,31,10],[84,38,39,12],[135,54,34,11],[173,76,23,8],[104,76,47,10]].forEach(p => {
+        c.beginPath(); c.ellipse(p[0], p[1], p[2], p[3], -0.08, Math.PI, Math.PI * 2); c.fill();
+      });
+      c.strokeStyle = 'rgba(255,255,255,0.62)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(22,69); c.quadraticCurveTo(80,30,130,54); c.quadraticCurveTo(158,55,184,75); c.stroke();
+      speckle(c, 22, 150, 17, 46, 190, 118, ['#a8c6b6','#1b4140','#e4ece4'], 0.24);
+    });
+
+    makeLayer('courtyard-bench', 270, 165, (c) => {
+      c.fillStyle = 'rgba(19,34,43,0.3)'; c.beginPath(); c.ellipse(133, 149, 122, 13, 0, 0, Math.PI * 2); c.fill();
+      // Forged cast-iron sides and feet.
+      c.strokeStyle = '#1d2b37'; c.lineWidth = 12;
+      c.beginPath(); c.moveTo(48, 88); c.lineTo(39, 139); c.lineTo(65, 139);
+      c.moveTo(220, 88); c.lineTo(229, 139); c.lineTo(204, 139); c.stroke();
+      c.strokeStyle = '#61717a'; c.lineWidth = 3;
+      c.beginPath(); c.moveTo(47, 91); c.lineTo(40, 134); c.moveTo(219, 91); c.lineTo(226, 134); c.stroke();
+      // Backrest iron frame.
+      c.strokeStyle = '#263845'; c.lineWidth = 9;
+      c.beginPath(); c.moveTo(44, 91); c.lineTo(44, 28); c.quadraticCurveTo(44, 18, 57, 18);
+      c.lineTo(211, 18); c.quadraticCurveTo(225, 18, 225, 32); c.lineTo(225, 91); c.stroke();
+      c.strokeStyle = '#8f9da0'; c.lineWidth = 2;
+      for (let x = 62; x < 215; x += 27) { c.beginPath(); c.moveTo(x, 27); c.lineTo(x, 84); c.stroke(); }
+      // Wooden slats, with grain and rounded edges.
+      for (let i = 0; i < 4; i++) {
+        const y = 32 + i * 14;
+        const wood = c.createLinearGradient(0, y, 0, y + 11);
+        wood.addColorStop(0, '#a8754d'); wood.addColorStop(0.45, '#795338'); wood.addColorStop(1, '#4b382f');
+        rounded(c, 48, y, 173, 11, 4, wood, '#322c2c', 2);
+        c.strokeStyle = 'rgba(231,181,125,0.38)'; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(61, y + 4); c.quadraticCurveTo(120, y + 7, 200, y + 3); c.stroke();
+      }
+      const seat = c.createLinearGradient(0, 91, 0, 116);
+      seat.addColorStop(0, '#b88253'); seat.addColorStop(0.55, '#805638'); seat.addColorStop(1, '#4c362d');
+      rounded(c, 35, 91, 201, 20, 5, seat, '#2b2c31', 3);
+      for (let i = 0; i < 4; i++) {
+        c.strokeStyle = 'rgba(228,179,119,0.42)'; c.lineWidth = 1;
+        c.beginPath(); c.moveTo(47, 97 + i * 4); c.lineTo(223, 97 + i * 4); c.stroke();
+      }
+      // Uneven snow cap on the seat and the top rail.
+      c.fillStyle = '#eaf0ed';
+      c.beginPath(); c.moveTo(35, 90); c.quadraticCurveTo(55, 83, 78, 88); c.quadraticCurveTo(121, 82, 160, 88);
+      c.quadraticCurveTo(199, 83, 237, 91); c.lineTo(233, 98); c.quadraticCurveTo(150, 93, 35, 99); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(41, 28); c.quadraticCurveTo(130, 19, 229, 29); c.lineTo(227, 35); c.quadraticCurveTo(130, 28, 43, 36); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(43, 91); c.quadraticCurveTo(130, 82, 229, 91); c.stroke();
+    });
+
+    makeLayer('courtyard-lamp', 115, 310, (c) => {
+      const halo = c.createRadialGradient(58, 68, 3, 58, 68, 102);
+      halo.addColorStop(0, 'rgba(255,221,157,0.28)'); halo.addColorStop(1, 'rgba(255,221,157,0)');
+      c.fillStyle = halo; c.fillRect(0, 0, 115, 185);
+      c.fillStyle = 'rgba(14,29,39,0.28)'; c.beginPath(); c.ellipse(58, 299, 45, 8, 0, 0, Math.PI * 2); c.fill();
+      const metal = c.createLinearGradient(43, 0, 70, 0);
+      metal.addColorStop(0, '#111e2a'); metal.addColorStop(0.35, '#53616a'); metal.addColorStop(0.6, '#293d4b'); metal.addColorStop(1, '#101c28');
+      rounded(c, 52, 73, 13, 219, 5, metal, '#0f1d29', 2);
+      rounded(c, 44, 284, 30, 11, 4, '#243744', '#111e28', 2);
+      c.strokeStyle = '#1b2b38'; c.lineWidth = 8;
+      c.beginPath(); c.moveTo(58, 78); c.lineTo(58, 28); c.quadraticCurveTo(58, 14, 43, 14); c.lineTo(26, 14); c.stroke();
+      rounded(c, 20, 4, 77, 12, 4, '#263a49', '#101e2b', 3);
+      rounded(c, 27, 16, 62, 65, 7, '#1b2c3b', '#0d1b27', 4);
+      c.fillStyle = '#415766'; c.beginPath(); c.moveTo(34, 24); c.lineTo(82, 24); c.lineTo(76, 67); c.lineTo(39, 67); c.closePath(); c.fill();
+      const lampGlass = c.createLinearGradient(33, 25, 82, 68);
+      lampGlass.addColorStop(0, '#fff0bd'); lampGlass.addColorStop(0.5, '#edc67f'); lampGlass.addColorStop(1, '#b77f50');
+      c.fillStyle = lampGlass; c.fillRect(36, 27, 44, 37);
+      c.fillStyle = 'rgba(255,255,224,0.35)'; c.fillRect(40, 29, 9, 31);
+      c.fillStyle = '#293c49'; c.fillRect(53, 26, 3, 40);
+      c.fillStyle = '#1a2c39'; c.fillRect(29, 65, 58, 8);
+      c.fillStyle = '#dce7e5'; c.beginPath(); c.moveTo(23, 18); c.quadraticCurveTo(57, 10, 93, 18); c.lineTo(88, 24); c.quadraticCurveTo(57, 18, 28, 24); c.closePath(); c.fill();
+      c.fillStyle = '#dce7e5'; c.beginPath(); c.ellipse(58, 7, 45, 5, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(29, 18); c.quadraticCurveTo(57, 12, 89, 18); c.stroke();
+      const spill = c.createRadialGradient(58, 50, 2, 58, 50, 53);
+      spill.addColorStop(0, 'rgba(255,224,158,0.18)'); spill.addColorStop(1, 'rgba(255,224,158,0)');
+      c.fillStyle = spill; c.fillRect(5, 0, 105, 130);
+    });
+
+    makeLayer('courtyard-foreground', W, H, (c) => {
+      // Low snow lip: its irregular crest establishes a near plane without hiding the player.
+      const snow = c.createLinearGradient(0, 674, 0, 720);
+      snow.addColorStop(0, 'rgba(246,249,245,0.92)');
+      snow.addColorStop(0.38, 'rgba(218,231,232,0.97)');
+      snow.addColorStop(1, '#a9bec6');
+      c.fillStyle = snow;
+      c.beginPath(); c.moveTo(0, 697); c.quadraticCurveTo(87, 678, 155, 695);
+      c.quadraticCurveTo(252, 706, 348, 691); c.quadraticCurveTo(465, 679, 560, 697);
+      c.quadraticCurveTo(695, 708, 807, 690); c.quadraticCurveTo(954, 676, 1065, 696);
+      c.quadraticCurveTo(1174, 707, 1280, 686); c.lineTo(1280, 720); c.lineTo(0, 720); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.92)'; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(0, 697); c.quadraticCurveTo(87, 678, 155, 695);
+      c.quadraticCurveTo(252, 706, 348, 691); c.quadraticCurveTo(465, 679, 560, 697);
+      c.quadraticCurveTo(695, 708, 807, 690); c.quadraticCurveTo(954, 676, 1065, 696);
+      c.quadraticCurveTo(1174, 707, 1280, 686); c.stroke();
+
+      // Out-of-focus fir boughs at the extreme edges frame the play space like a stage.
+      const branch = (x, y, flip) => {
+        c.save(); c.translate(x, y); c.scale(flip, 1);
+        c.strokeStyle = '#173b39'; c.lineWidth = 15; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(42, 18, 111, 63); c.stroke();
+        for (let i = 0; i < 8; i++) {
+          const bx = 18 + i * 12; const by = 10 + i * 6;
+          c.strokeStyle = i % 2 ? '#326454' : '#244e47'; c.lineWidth = 7;
+          c.beginPath(); c.moveTo(bx, by); c.lineTo(bx - 12, by + 20); c.moveTo(bx, by); c.lineTo(bx + 16, by + 19); c.stroke();
+        }
+        c.strokeStyle = 'rgba(243,248,244,0.9)'; c.lineWidth = 5;
+        c.beginPath(); c.moveTo(4, 2); c.quadraticCurveTo(42, 16, 91, 51); c.stroke();
+        c.restore();
+      };
+      branch(0, 590, 1); branch(1280, 578, -1);
+      speckle(c, 83, 280, 0, 670, W, 720, ['#ffffff','#c2d3d8','#92a9b5'], 0.3);
+    });
+  }
+
   paintWorld() {
-    // Full-screen hand-illustrated environment; the camera stays locked to this frame.
-    this.add.image(0, 0, 'courtyard-photo')
-      .setOrigin(0, 0)
-      .setDisplaySize(W, H)
-      .setDepth(0);
+    // Independent planes: distant town, main building/sky, yard, props, then near snow.
+    this.add.image(0, 0, 'courtyard-backdrop').setOrigin(0, 0).setDepth(0);
+    this.add.image(0, 0, 'courtyard-yard').setOrigin(0, 0).setDepth(4);
 
-    // Soft foreground haze separates the playable lane from the distant facade.
-    const atmosphere = this.add.graphics().setDepth(1);
-    atmosphere.fillStyle(0xd8e4e6, 0.075);
-    atmosphere.fillEllipse(640, 552, 1320, 170);
-    atmosphere.fillStyle(0xf4d9a5, 0.045);
-    atmosphere.fillEllipse(640, 500, 700, 230);
-
-    // A few tiny snow ridges add irregularity to the otherwise fixed ground plane.
-    const snowDetails = this.add.graphics().setDepth(2);
-    snowDetails.lineStyle(2, 0xffffff, 0.36);
-    snowDetails.beginPath();
-    snowDetails.moveTo(0, 608); snowDetails.lineTo(115, 601); snowDetails.lineTo(214, 609);
-    snowDetails.lineTo(340, 600); snowDetails.lineTo(462, 607); snowDetails.lineTo(590, 601);
-    snowDetails.lineTo(725, 608); snowDetails.lineTo(850, 600); snowDetails.lineTo(1002, 607);
-    snowDetails.lineTo(1140, 600); snowDetails.lineTo(1280, 606); snowDetails.strokePath();
-
-    // Mid-ground decorations: fixed depth behind the player, never treated as platforms.
-    // Soft contact shadows anchor each prop to the snowy ground.
-    const propShadows = this.add.graphics().setDepth(14);
-    propShadows.fillStyle(0x101d2a, 0.22);
-    propShadows.fillEllipse(92, 616, 190, 27);
-    propShadows.fillEllipse(374, 614, 170, 24);
-    propShadows.fillEllipse(1016, 614, 220, 25);
-    propShadows.fillEllipse(1180, 616, 88, 18);
-
+    // Every prop has its own silhouette, material highlights and contact shadow.
+    // They remain behind the player at all times and are decorative, not platforms.
     this.midgroundProps = [
-      this.add.image(92, 618, 'foreground-spruce').setOrigin(0.5, 1).setDisplaySize(226, 326).setDepth(15),
-      this.add.image(374, 618, 'snowy-shrub').setOrigin(0.5, 1).setDisplaySize(174, 112).setDepth(15),
-      this.add.image(1016, 618, 'winter-bench').setOrigin(0.5, 1).setDisplaySize(248, 139).setDepth(15),
-      this.add.image(1180, 618, 'street-lamp').setOrigin(0.5, 1).setDisplaySize(92, 278).setDepth(15)
+      this.add.image(105, 620, 'courtyard-spruce').setOrigin(0.5, 1).setDepth(15),
+      this.add.image(360, 620, 'courtyard-shrub').setOrigin(0.5, 1).setDepth(15),
+      this.add.image(1010, 620, 'courtyard-bench').setOrigin(0.5, 1).setDepth(15),
+      this.add.image(1180, 620, 'courtyard-lamp').setOrigin(0.5, 1).setDepth(15)
     ];
 
-    // A close snow lip at the bottom edge gives the camera a foreground plane.
-    // It is scenery only and does not affect movement or collisions.
-    const nearSnow = this.add.graphics().setDepth(25);
-    nearSnow.fillStyle(0xdce7ec, 0.92);
-    nearSnow.beginPath();
-    nearSnow.moveTo(0, 692);
-    nearSnow.lineTo(110, 681); nearSnow.lineTo(228, 690);
-    nearSnow.lineTo(354, 679); nearSnow.lineTo(492, 691);
-    nearSnow.lineTo(642, 682); nearSnow.lineTo(795, 692);
-    nearSnow.lineTo(944, 680); nearSnow.lineTo(1090, 690);
-    nearSnow.lineTo(1280, 679); nearSnow.lineTo(1280, 720);
-    nearSnow.lineTo(0, 720); nearSnow.closePath(); nearSnow.fillPath();
-    nearSnow.lineStyle(3, 0xffffff, 0.7);
-    nearSnow.beginPath();
-    nearSnow.moveTo(0, 692); nearSnow.lineTo(110, 681); nearSnow.lineTo(228, 690);
-    nearSnow.lineTo(354, 679); nearSnow.lineTo(492, 691); nearSnow.lineTo(642, 682);
-    nearSnow.lineTo(795, 692); nearSnow.lineTo(944, 680); nearSnow.lineTo(1090, 690);
-    nearSnow.lineTo(1280, 679); nearSnow.strokePath();
+    this.add.image(0, 0, 'courtyard-foreground').setOrigin(0, 0).setDepth(25);
   }
 
   drawDistantRoofline(b) {
