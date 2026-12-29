@@ -87,7 +87,7 @@ class WinterStory extends Phaser.Scene {
     this.createMenu();
     this.input.on('pointerdown', pointer => { this.pointerStartY = pointer.y; });
     this.input.on('pointerup', pointer => {
-      if (this.started && this.pointerStartY !== undefined && this.pointerStartY - pointer.y > 55) this.touch.jumpQueued = true;
+      if (this.started && !this.paused && this.pointerStartY !== undefined && this.pointerStartY - pointer.y > 55) this.touch.jumpQueued = true;
       this.pointerStartY = undefined;
     });
     if (this.autoStartAfterRestart) { this.autoStartAfterRestart = false; this.startGame(); }
@@ -1615,6 +1615,7 @@ class WinterStory extends Phaser.Scene {
     if (!this.started || this.finalStarted) return;
     this.paused = !this.paused;
     if (this.paused) {
+      this.touch = { left: false, right: false, jump: false, jumpQueued: false };
       this.physics.world.pause(); this.time.paused = true;
       this.controls?.setVisible(false);
       this.pauseOverlay = this.add.container(0, 0).setDepth(70);
