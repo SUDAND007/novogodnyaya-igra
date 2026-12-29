@@ -1662,6 +1662,7 @@ class WinterStory extends Phaser.Scene {
     this.paused = !this.paused;
     if (this.paused) {
       this.touch = { left: false, right: false, jump: false, jumpQueued: false };
+      this.tweens.pauseAll();
       this.physics.world.pause(); this.time.paused = true;
       this.controls?.setVisible(false);
       this.pauseOverlay = this.add.container(0, 0).setDepth(70);
@@ -1680,6 +1681,7 @@ class WinterStory extends Phaser.Scene {
     } else {
       this.physics.world.resume(); this.time.paused = false;
       this.pauseOverlay?.destroy(); this.pauseOverlay = null;
+      this.tweens.resumeAll();
       this.controls?.setVisible(!this.introActive);
     }
   }
