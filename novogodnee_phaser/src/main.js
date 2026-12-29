@@ -121,19 +121,25 @@ for(const side of [-.48,.48]){
   const rail=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,5.7,8),mat(0x34495d));
   rail.position.set(6.3+side,.9,-5.2);rail.rotation.z=-.34;rail.rotation.y=-.25;rail.castShadow=true;scene.add(rail);
 }
-// A matching shorter stair and handrails serve the opposite entrance.
-for(let i=0;i<7;i++){
-  const step=new THREE.Mesh(new THREE.BoxGeometry(1.0,.19,.68),mat(0xc5d5df));
-  step.position.set(-7.0+i*.3,.1+i*.17,-4.1-i*.3);
-  step.rotation.y=Math.PI/4;step.castShadow=true;step.receiveShadow=true;scene.add(step);
-}
-// Stone walkway joins the road to all three doors.
-for(let row=0;row<8;row++){
-  const z=1.35-row*.92;
-  for(const x of [-1.25,0,1.25]){
-    const paver=new THREE.Mesh(new THREE.BoxGeometry(.82,.09,.68),mat(row%2?0xb8cbd7:0xd5e1e8));
-    paver.position.set(x,.015,z);paver.castShadow=true;paver.receiveShadow=true;scene.add(paver);
+// The left entrance is at ground level, with no staircase.
+// A continuous central walkway links the road, parking forecourt and all three doors.
+for(let row=0;row<17;row++){
+  const z=1.65-row*.62;
+  for(const x of [-.9,0,.9]){
+    const paver=new THREE.Mesh(new THREE.BoxGeometry(.82,.09,.56),mat(row%2?0xb8cbd7:0xd5e1e8));
+    paver.position.set(x,.018,z);paver.castShadow=true;paver.receiveShadow=true;scene.add(paver);
   }
+}
+// Cross-path directly along the building front, branching to the left, WB and right entrances.
+for(let col=0;col<17;col++){
+  const x=-7.2+col*.9;
+  const paver=new THREE.Mesh(new THREE.BoxGeometry(.82,.09,.62),mat(col%2?0xb8cbd7:0xd5e1e8));
+  paver.position.set(x,.02,-7.55);paver.castShadow=true;paver.receiveShadow=true;scene.add(paver);
+}
+// Separate paved parking forecourt. Cars sit in bays beside the walkway, not on it or the road.
+box(19,.08,3.8,mat(0x899aa6),0,-.015,-1.35);
+for(const x of [-7.3,-4.9,4.9,7.3]){
+  box(.055,.025,3.0,mat(0xe9e5d7),x,.04,-1.35);
 }
 // Parked compact cars between the road and the walkway, clear of the playable lane.
 function parkedCar(x,z,color){
@@ -150,8 +156,8 @@ function parkedCar(x,z,color){
     hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);g.add(hub);
   }
 }
-parkedCar(-6.1,.35,0x456b82);
-parkedCar(6.0,.0,0x8c514e);
+parkedCar(-5.9,-1.35,0x456b82);
+parkedCar(5.9,-1.35,0x8c514e);
 const bench=new THREE.Group();bench.position.set(-4.6,0,-2.5);scene.add(bench);for(let i=0;i<4;i++)box(2.0,.13,.16,woodMat,0,.62+i*.17,0,bench);for(const x of [-.72,.72]){box(.12,.72,.12,mat(0x35495b),x,.35,0,bench);box(.12,.12,.8,mat(0x35495b),x,.08,0,bench);}
 const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),mat(0x536a7b));bin.position.set(-7.1,.4,-1.9);scene.add(bin);box(.68,.1,.68,mat(0x34495d),-7.1,.84,-1.9);
 box(1.6,.55,1.0,mat(0x879ba9),7.4,.25,-2.7);tree(7.4,0,.8);tree(-10,-2.2,1.0);tree(10,-5.3,.85);
