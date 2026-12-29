@@ -78,8 +78,9 @@ const apartment=new THREE.Group(); apartment.position.set(0,0,-9.2); scene.add(a
 box(26.9,9.5,1.25,mat(0x687b8c),3.05,4.75,0,apartment);
 box(27.25,.35,1.5,mat(0xcbd8df),3.05,9.62,0,apartment);
 box(27.0,.28,1.34,mat(0x3e5368),3.05,.18,.04,apartment);
-for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(let col=0;col<13;col++){const x=-9.15+col*2.03; // Keep ground-floor window bays clear around all three entrances.
-if(floor<2&&[1,4,5,8].includes(col))continue;box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
+for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(let col=0;col<13;col++){const x=-9.15+col*2.03; // Keep the two window columns beside the central WB doorway clear on every floor.
+if([4,5].includes(col))continue;
+if(floor<2&&[1,8].includes(col))continue;box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
 // The far-left wall bay and its added window columns are intentionally removed.
 // Three clearly readable entrances: right and left stairwells, plus a central parcel door.
 function entrance(x, baseY=0) {
@@ -216,7 +217,7 @@ for(const obj of scene.children){
 bench.position.x-=5.29;
 bin.position.x-=5.29;
 binLid.position.x-=5.29;
-stairFoundation.position.x-=5.29;
+// stairFoundation was already shifted with the staircase in the alignment loop above.
 // The right staircase approach follows the shifted stair foot instead of remaining by the old position.
 scene.children.find(o=>o.isMesh && Math.abs(o.position.x-9.25)<.02 && Math.abs(o.position.z+3.6)<.02)?.position && (scene.children.find(o=>o.isMesh && Math.abs(o.position.x-9.25)<.02 && Math.abs(o.position.z+3.6)<.02).position.x-=5.29);
  // Removed the stray rectangular block in front of the staircase and the second row of chunky snow mounds.
