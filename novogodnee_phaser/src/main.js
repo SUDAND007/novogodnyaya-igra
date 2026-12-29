@@ -50,10 +50,8 @@ class WinterStory extends Phaser.Scene {
   }
 
   preload() {
-    // Painterly environment plate. A procedural fallback is kept for projects where
-    // the artwork file has not yet been added to public/art.
-    this.load.image('courtyard-painted', '/art/courtyard-painted.webp');
-    this.load.image('snowy-shrub', '/art/snowy-shrub.png');
+    // The current courtyard is assembled from independent scene textures in createCourtyardArt().
+    // Photo/painted reference files remain in public/art but are not stretched over the playable scene.
   }
 
   create() {
@@ -988,6 +986,18 @@ class WinterStory extends Phaser.Scene {
       ctx.fillRect(0, 0, 256, 256);
     });
 
+    makeCanvasTexture('courtyard-star-glint', 18, 18, (ctx) => {
+      const glow = ctx.createRadialGradient(9, 9, 0, 9, 9, 9);
+      glow.addColorStop(0, 'rgba(255,244,218,0.95)');
+      glow.addColorStop(0.28, 'rgba(224,235,239,0.62)');
+      glow.addColorStop(1, 'rgba(224,235,239,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, 18, 18);
+      ctx.strokeStyle = 'rgba(255,246,225,0.62)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(9, 1); ctx.lineTo(9, 17); ctx.moveTo(1, 9); ctx.lineTo(17, 9); ctx.stroke();
+    });
+
     makeCanvasTexture('courtyard-winter-mist', W, 132, (ctx) => {
       const mist = ctx.createLinearGradient(0, 0, 0, 132);
       mist.addColorStop(0, 'rgba(178,199,210,0)');
@@ -1018,6 +1028,27 @@ class WinterStory extends Phaser.Scene {
       .setBlendMode(Phaser.BlendModes.SCREEN)
       .setAlpha(0.34)
       .setDepth(13);
+
+    this.skyGlints = [
+      [94, 72], [206, 44], [392, 91], [548, 56], [782, 84],
+      [1032, 54], [1168, 102], [1218, 62], [674, 29]
+    ].map(([x, y], index) => {
+      const glint = this.add.image(x, y, 'courtyard-star-glint')
+        .setDepth(4)
+        .setScale(index % 3 === 0 ? 0.9 : 0.62)
+        .setAlpha(0.18 + (index % 2) * 0.08);
+      this.tweens.add({
+        targets: glint,
+        alpha: { from: 0.12, to: index % 2 ? 0.48 : 0.34 },
+        scale: { from: 0.58, to: index % 3 === 0 ? 1.0 : 0.78 },
+        duration: 1700 + index * 190,
+        yoyo: true,
+        repeat: -1,
+        delay: index * 170,
+        ease: 'Sine.easeInOut'
+      });
+      return glint;
+    });
 
     this.winterMist = this.add.image(-18, 505, 'courtyard-winter-mist')
       .setOrigin(0, 0.5)
