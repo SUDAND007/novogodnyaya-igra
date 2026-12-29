@@ -145,7 +145,7 @@ for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*27;snowPositi
 const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));
 const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.075,transparent:true,opacity:.82,depthWrite:false}));scene.add(snowPoints);
 
-const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-card"><span class="hud-label">СОБРАНО ОЧКОВ</span><strong class="hud-value" id="score">0</strong></div><div class="hud-help">← → / A D — движение<br>ПРОБЕЛ / ↑ — прыжок</div>';
+const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-card"><span class="hud-label">ТВОИ ОЧКИ</span><strong class="hud-value" id="score">0</strong><span class="hud-note">🎁 +15　🍊 +10　🧊 −20</span></div><div class="hud-help"><b>← →</b> или <b>A / D</b> — ходить<br><b>ПРОБЕЛ</b> или <b>↑</b> — прыгать<br><span>Оставайся между снежными бортиками</span></div>';
 host.appendChild(hud);
 const controls=document.createElement('div');controls.id='controls';controls.innerHTML='<div class="control-side"><button class="touch-btn" data-key="left">←</button><button class="touch-btn" data-key="right">→</button></div><button class="touch-btn" data-key="jump">↑</button>';host.appendChild(controls);
 const scoreNode=hud.querySelector('#score');
