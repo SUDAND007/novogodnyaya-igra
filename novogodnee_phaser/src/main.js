@@ -1532,19 +1532,20 @@ class WinterStory extends Phaser.Scene {
   arriveKuzya() {
     this.kuzyaArrived = true;
     if (this.kuzyaRoof) this.kuzyaRoof.setVisible(false);
-    const cat = this.add.image(1015, 85, 'kuzya').setDepth(21).setScale(0.82);
-    const name = this.add.text(1015, 31, 'КУЗЯ', { fontFamily: 'Georgia', fontSize: '18px', fontStyle: 'bold', color: '#f5e5c4', stroke: '#293b50', strokeThickness: 4 }).setOrigin(0.5).setDepth(22);
-    this.tweens.add({ targets: [cat, name], y: '-=160', duration: 650, ease: 'Cubic.easeIn', onComplete: () => {
-      cat.setPosition(1230, -100); name.setPosition(1230, -150);
-      this.tweens.add({ targets: [cat, name], y: '+=700', duration: 1550, ease: 'Quad.easeIn', onComplete: () => {
-        cat.setPosition(1140, 550).setScale(0.78); name.setPosition(1140, 490);
-        this.popText(1120, 455, 'Кузя +50', '#ffe2a1');
-        this.changeScore(50);
-        if (!this.started || this.finalStarted) return;
-        this.tweens.add({ targets: cat, y: 545, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      } });
+    // Kuzya arrives from the sky under a parachute, then settles beside Cooper.
+    const parachute = this.add.image(1015, -115, 'parachute').setDepth(20).setScale(0.78);
+    const cat = this.add.image(1015, -65, 'kuzya').setDepth(21).setScale(0.82);
+    const name = this.add.text(1015, -135, 'КУЗЯ', { fontFamily: 'Georgia', fontSize: '18px', fontStyle: 'bold', color: '#f5e5c4', stroke: '#293b50', strokeThickness: 4 }).setOrigin(0.5).setDepth(22);
+    this.tweens.add({ targets: [parachute, cat, name], y: '+=650', duration: 2850, ease: 'Sine.easeInOut', onComplete: () => {
+      parachute.destroy();
+      cat.setPosition(1140, 550).setScale(0.78);
+      name.setPosition(1140, 490);
+      this.popText(1120, 455, 'Кузя +50', '#ffe2a1');
+      this.changeScore(50);
+      if (!this.started || this.finalStarted) return;
+      this.tweens.add({ targets: cat, y: 545, duration: 850, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     } });
-    this.showHint('КУЗЯ ТОЖЕ ЗДЕСЬ!');
+    this.showHint('КУЗЯ СПУСКАЕТСЯ С НЕБА!');
   }
 
   tryTriggerHazard() {
