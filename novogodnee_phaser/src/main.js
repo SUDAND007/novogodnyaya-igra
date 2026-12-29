@@ -72,6 +72,8 @@ class WinterStory extends Phaser.Scene {
     this.boarTriggered = false; this.poleTriggered = false; this.boarActive = false; this.poleActive = false;
     this.windPower = 0; this.lastWindTime = 0; this.facing = 1;
     this.physics.world.setBounds(0, 0, W, H);
+    this.physics.world.resume();
+    this.tweens.resumeAll();
     this.cameras.main.setBounds(0, 0, W, H).setScroll(0, 0);
     this.difficulty = this.readDifficulty();
     this.bestScore = this.readBestScore();
