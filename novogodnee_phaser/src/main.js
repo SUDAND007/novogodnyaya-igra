@@ -52,6 +52,10 @@ class WinterStory extends Phaser.Scene {
   preload() {
     this.load.image('courtyard-painting', '/art/courtyard-storybook.svg');
     this.load.image('courtyard-photo', '/art/photo_2026-12-29_16-03-45.jpg');
+    this.load.image('foreground-spruce', '/art/foreground-spruce.png');
+    this.load.image('snowy-shrub', '/art/snowy-shrub.png');
+    this.load.image('winter-bench', '/art/winter-bench.png');
+    this.load.image('street-lamp', '/art/street-lamp.png');
   }
 
   create() {
@@ -387,6 +391,15 @@ class WinterStory extends Phaser.Scene {
     snowDetails.lineTo(340, 600); snowDetails.lineTo(462, 607); snowDetails.lineTo(590, 601);
     snowDetails.lineTo(725, 608); snowDetails.lineTo(850, 600); snowDetails.lineTo(1002, 607);
     snowDetails.lineTo(1140, 600); snowDetails.lineTo(1280, 606); snowDetails.strokePath();
+
+    // Independent foreground props; depth is sorted against the hero every frame.
+    this.foregroundProps = [
+      { image: this.add.image(82, 628, 'foreground-spruce').setOrigin(0.5, 1).setDisplaySize(270, 390), sortY: 616 },
+      { image: this.add.image(370, 626, 'snowy-shrub').setOrigin(0.5, 1).setDisplaySize(205, 132), sortY: 616 },
+      { image: this.add.image(1035, 627, 'winter-bench').setOrigin(0.5, 1).setDisplaySize(300, 168), sortY: 616 },
+      { image: this.add.image(1190, 628, 'street-lamp').setOrigin(0.5, 1).setDisplaySize(112, 340), sortY: 616 }
+    ];
+    this.foregroundProps.forEach(prop => prop.image.setDepth(17.5));
   }
 
   drawDistantRoofline(b) {
@@ -988,6 +1001,11 @@ class WinterStory extends Phaser.Scene {
   }
 
   update(_time, delta) {
+    // Y-sort props against the hero's feet to create foreground/background overlap.
+    if (this.hero?.active && this.foregroundProps) {
+      const heroFeet = this.hero.body ? this.hero.body.bottom : this.hero.y;
+      for (const prop of this.foregroundProps) prop.image.setDepth(heroFeet < prop.sortY ? 17.5 : 19.5);
+    }
     if (!this.started || this.paused || !this.hero?.active || this.finalStarted) return;
     const dt = Math.min(delta, 34);
     const now = this.time.now;
