@@ -4,11 +4,11 @@ import './style.css';
 const host = document.querySelector('#game');
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bb7ce);
-scene.fog = new THREE.Fog(0x9bb7ce, 19, 42);
+scene.fog = new THREE.Fog(0x9bb7ce, 28, 88);
 
 const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 100);
 camera.position.set(0, 7.6, 19.5);
-camera.lookAt(0, 1.25, 0);
+camera.lookAt(0, 3.4, 0);
 
 const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
