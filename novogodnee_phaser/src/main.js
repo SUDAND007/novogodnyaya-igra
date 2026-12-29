@@ -102,6 +102,15 @@ box(.72,1.92,.1,mat(0x40566a),0,1.2,.84,apartment);
 box(1.95,.52,.16,mat(0x6d3d86),0,2.75,.86,apartment);
 box(1.48,.12,.08,mat(0xf1d8a8),0,2.75,.97,apartment);
 for(let i=0;i<3;i++)sphere(apartment,.055,mat(0xffd58b),-.35+i*.35,2.76,1.04);
+// Readable parcel-point sign mounted on the central door.
+const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=128;
+const signCtx=signCanvas.getContext('2d');
+signCtx.fillStyle='#6d3d86';signCtx.fillRect(0,0,512,128);
+signCtx.fillStyle='#fff0d6';signCtx.font='bold 76px Arial';signCtx.textAlign='center';signCtx.fillText('WB',256,78);
+signCtx.font='bold 23px Arial';signCtx.fillText('ПУНКТ ВЫДАЧИ',256,111);
+const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
+const signMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.58,.4),new THREE.MeshBasicMaterial({map:signTexture}));
+signMesh.position.set(0,2.76,1.055);apartment.add(signMesh);
 // Broad diagonal stair flight: from the lower-right foreground up-left to the right entrance.
 for(let i=0;i<8;i++){
   const step=new THREE.Mesh(new THREE.BoxGeometry(1.12,.2,.7),mat(i%2?0xb7c9d5:0xd9e5eb));
