@@ -1159,7 +1159,7 @@ class WinterStory extends Phaser.Scene {
       this.menuContent.add(this.add.image(cx + 78, 548, 'sparkler').setScale(0.48));
     } else if (page === 'rules') {
       this.menuContent.add(heading('КАК ИГРАТЬ'));
-      const rules = '← → или A / D — передвижение\nПробел, W, ↑ или экранная кнопка — прыжок\n\nПолезные предметы приносят очки.\nСосульки и будильники уменьшают счёт.\nКактус временно замедляет героя.\nОпасные столкновения отнимают сердечко.\nУ тебя три сердечка — береги их!';
+      const rules = '← → или A / D — передвижение\nПробел, W, ↑ или экранная кнопка — прыжок\nПрыжок срабатывает даже чуть раньше приземления.\n\nПодарки, мандарины и бенгальские огни: +20.\nТри полезных предмета подряд дают ещё +10.\nСосульки и будильники: −20.\nКактус замедляет на 5 секунд.\nКупер: капли −10, лужи заставляют скользить.\nКабанчик отнимает 100 очков и сердечко.\nУ тебя три сердечка — береги их!';
       this.menuContent.add(paragraph(rules, 300, 18));
       this.menuContent.add(this.add.text(cx, 576, 'Цель — набрать 670 очков.', { fontFamily: 'Georgia', fontSize: '20px', fontStyle: 'bold', color: '#ffdfa2' }).setOrigin(0.5));
     } else if (page === 'settings') {
@@ -1215,6 +1215,27 @@ class WinterStory extends Phaser.Scene {
     this.createGameplayGroups();
     this.startSpawnLoops();
     this.showHint('СОБИРАЙ ПРАЗДНИЧНЫЕ ПРЕДМЕТЫ');
+  }
+
+  spawnJumpPuff() {
+    // A small snow burst makes the jump feel connected to the ground.
+    for (let i = 0; i < 6; i++) {
+      const puff = this.add.image(
+        this.hero.x + Phaser.Math.Between(-26, 26),
+        GROUND_Y - Phaser.Math.Between(1, 7),
+        'snow-dot'
+      ).setDepth(19).setScale(Phaser.Math.FloatBetween(0.35, 0.8)).setAlpha(0.72);
+      this.tweens.add({
+        targets: puff,
+        x: puff.x + Phaser.Math.Between(-30, 30),
+        y: puff.y - Phaser.Math.Between(8, 24),
+        alpha: 0,
+        scale: 0.05,
+        duration: Phaser.Math.Between(220, 390),
+        ease: 'Sine.easeOut',
+        onComplete: () => puff.destroy()
+      });
+    }
   }
 
   createHud() {
@@ -1394,31 +1415,37 @@ class WinterStory extends Phaser.Scene {
   }
 
   fireDrool() {
+    if (!this.started || this.paused || this.finalStarted || !this.cooper?.active) return;
     const drop = this.physics.add.image(this.cooper.x - 26, this.cooper.y - 7, 'drool').setDepth(19).setScale(0.9);
     drop.kind = 'drool';
+    drop.landed = false;
+    drop.hit = false;
     drop.body.setAllowGravity(true);
     drop.body.setGravityY(420);
     drop.body.setVelocity(-Phaser.Math.Between(285, 365), -Phaser.Math.Between(520, 610));
     this.drools.add(drop);
-    this.physics.add.collider(drop, this.ground, () => {
-      if (!drop.active) return;
-      const puddle = this.puddles.create(drop.x, GROUND_Y - 9, 'puddle').setDepth(14).setScale(0.8);
-      puddle.used = false;
-      puddle.refreshBody();
-      this.time.delayedCall(5600, () => { if (puddle.active) puddle.destroy(); });
-      drop.destroy();
-    });
+  }
+
+  landDrool(drop) {
+    if (!drop?.active || drop.landed || !this.started || this.paused || this.finalStarted) return;
+    drop.landed = true;
+    const puddle = this.puddles.create(drop.x, GROUND_Y - 9, 'puddle').setDepth(14).setScale(0.8);
+    puddle.used = false;
+    puddle.refreshBody();
+    this.time.delayedCall(5600, () => { if (puddle.active) puddle.destroy(); });
+    drop.destroy();
   }
 
   hitByDrool(drop) {
-    if (!drop.active || !this.started) return;
+    if (!drop?.active || drop.hit || !this.started || this.paused || this.finalStarted) return;
+    drop.hit = true;
     this.changeScore(-10);
     this.popText(this.hero.x, this.hero.y - 92, '−10', '#b9e8e6');
     drop.destroy();
   }
 
   slipOnPuddle(puddle) {
-    if (!puddle.active || puddle.used || !this.started) return;
+    if (!puddle?.active || puddle.used || !this.started || this.paused || this.finalStarted) return;
     puddle.used = true;
     this.slideUntil = this.time.now + 2000;
     this.hero.setVelocityX(-this.facing * 355);
@@ -1654,16 +1681,18 @@ class WinterStory extends Phaser.Scene {
     this.itemSpawner?.remove(false); this.windSpawner?.remove(false); this.hazardSpawner?.remove(false); this.cooperDroolTimer?.remove(false);
     this.boarAnim?.remove(false);
     this.fallingItems?.clear(true, true); this.drools?.clear(true, true); this.puddles?.clear(true, true);
+    this.boarGroup?.clear(true, true); this.poleGroup?.clear(true, true);
     this.controls?.setVisible(false); this.hud?.setVisible(false); this.heroShadow?.setVisible(false);
     this.tweens.killAll();
+    this.hero?.body && (this.hero.body.enable = false);
     this.physics.world.pause();
     const overlay = this.add.container(0, 0).setDepth(90);
     const shade = this.add.rectangle(W / 2, H / 2, W, H, 0x091727, 0.82);
-    const box = this.add.rectangle(W / 2, 350, 560, 310, 0x1b3249).setStrokeStyle(3, 0xcbb58b);
+    const box = this.add.rectangle(W / 2, 350, 560, 340, 0x1b3249).setStrokeStyle(3, 0xcbb58b);
     const title = this.add.text(W / 2, 278, 'ИСТОРИЯ ПРЕРВАЛАСЬ', { fontFamily: 'Georgia', fontSize: '30px', fontStyle: 'bold', color: '#f4dfbd' }).setOrigin(0.5);
     const body = this.add.text(W / 2, 340, `Собрано очков: ${this.score}\nСердечки закончились, но зима ещё не закончилась.`, { fontFamily: 'Georgia', fontSize: '18px', color: '#e5e5dc', align: 'center', lineSpacing: 8 }).setOrigin(0.5);
-    const retry = this.makeModalButton(W / 2, 430, 'НАЧАТЬ ЗАНОВО', () => { this.autoStartAfterRestart = true; this.scene.restart(); });
-    const menu = this.makeModalButton(W / 2, 495, 'В ГЛАВНОЕ МЕНЮ', () => { this.autoStartAfterRestart = false; this.scene.restart(); });
+    const retry = this.makeModalButton(W / 2, 425, 'НАЧАТЬ ЗАНОВО', () => { this.autoStartAfterRestart = true; this.scene.restart(); });
+    const menu = this.makeModalButton(W / 2, 490, 'В ГЛАВНОЕ МЕНЮ', () => { this.autoStartAfterRestart = false; this.scene.restart(); });
     overlay.add([shade, box, title, body, retry, menu]);
   }
 
@@ -1704,6 +1733,7 @@ class WinterStory extends Phaser.Scene {
         this.hero.setVelocityY(-545);
         this.jumpBufferUntil = 0;
         this.lastGroundedAt = -Infinity;
+        this.spawnJumpPuff();
       }
     } else {
       this.jumpBufferUntil = 0;
