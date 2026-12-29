@@ -998,3 +998,66 @@ class WinterStory extends Phaser.Scene {
   }
 
   update(_time, delta) {
+    if (!this.started || this.paused || !this.hero?.active || this.finalStarted) return;
+    const dt = Math.min(delta, 34);
+    const now = this.time.now;
+    const left = this.keys.left.isDown || this.keys.leftArrow.isDown || this.touch.left;
+    const right = this.keys.right.isDown || this.keys.rightArrow.isDown || this.touch.right;
+    const jumpPressed = Phaser.Input.Keyboard.JustDown(this.keys.jump) || Phaser.Input.Keyboard.JustDown(this.keys.jumpW) || Phaser.Input.Keyboard.JustDown(this.keys.up) || this.touch.jump;
+    const stunned = now < this.stunUntil;
+    const sliding = now < this.slideUntil;
+    const slowed = now < this.slowUntil;
+    const cfg = DIFFICULTIES[this.difficulty];
+    if (!stunned && !sliding) {
+      let dir = 0;
+      if (left) dir -= 1; if (right) dir += 1;
+      if (dir !== 0) { this.facing = dir; this.hero.setVelocityX(dir * cfg.speed * (slowed ? 0.53 : 1)); }
+      else this.hero.setVelocityX(0);
+      if (jumpPressed && this.hero.body.blocked.down) this.hero.setVelocityY(-545);
+    }
+    this.touch.jump = false;
+    if (this.hero.x < 52) this.hero.x = 52;
+    if (this.hero.x > W - 52) this.hero.x = W - 52;
+    // Character pose selection and facing.
+    if (now < this.stunUntil || (this.invulnerable && this.hero.body.velocity.y < -100)) {
+      this.hero.setTexture(`${this.heroName}-hurt`);
+    } else if (!this.hero.body.blocked.down && this.hero.body.velocity.y < -40) {
+      this.hero.setTexture(`${this.heroName}-jump`);
+    } else if (!this.hero.body.blocked.down && this.hero.body.velocity.y > 55) {
+      this.hero.setTexture(`${this.heroName}-fall`);
+    } else if (Math.abs(this.hero.body.velocity.x) > 25) {
+      this.hero.setTexture(`${this.heroName}-run-${Math.floor(now / 145) % 2}`);
+    } else {
+      this.hero.setTexture(`${this.heroName}-idle`);
+    }
+    this.hero.setFlipX(this.facing < 0);
+    if (this.cactusOnHero?.active) {
+      if (now >= this.slowUntil) { this.cactusOnHero.destroy(); this.cactusOnHero = null; }
+      else this.cactusOnHero.setPosition(this.hero.x + (this.facing > 0 ? 27 : -27), this.hero.y + 37);
+    }
+    // Gusts gently bend falling collectibles across the fixed scene.
+    this.fallingItems?.children.iterate(item => {
+      if (!item?.active) return;
+      item.body.setVelocityX(this.windPower + Math.sin(now / 410 + item.y / 70) * 13);
+      item.rotation += (item.kind === 'alarm' ? 0.009 : 0.003) * (this.windPower >= 0 ? 1 : -1);
+      if (item.y > H + 100 || item.x < -120 || item.x > W + 120) item.destroy();
+    });
+    this.drools?.children.iterate(drop => { if (drop?.active && (drop.y > H + 40 || drop.x < -50)) drop.destroy(); });
+    if (this.boar?.active && (this.boar.x < -150 || this.boar.x > W + 150)) {
+      this.boar.destroy(); this.boarActive = false; this.boarAnim?.remove(false);
+    }
+    if (this.poleGuy?.active && this.poleGuy.x < -200) { this.poleGuy.destroy(); this.poleActive = false; }
+  }
+}
+
+new Phaser.Game({
+  type: Phaser.AUTO,
+  parent: 'game',
+  width: W,
+  height: H,
+  backgroundColor: '#10243b',
+  physics: { default: 'arcade', arcade: { gravity: { y: 1180 }, debug: false } },
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  render: { antialias: true, roundPixels: false },
+  scene: [WinterStory]
+});
