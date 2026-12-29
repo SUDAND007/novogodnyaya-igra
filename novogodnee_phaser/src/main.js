@@ -128,13 +128,22 @@ function distantHouse(x, z, width, height, wallColor, roofColor) {
   }
   box(.55, 1.05, .07, mat(0x59483f), 0, .52, .83, g);
 }
-distantHouse(-19.0, -26.0, 3.0, 2.0, 0xb9a58f, 0x536b7d);
-distantHouse(-13.0, -26.8, 2.7, 1.85, 0x9caeaa, 0x465c70);
-distantHouse(-6.5, -27.0, 3.1, 2.1, 0xc3b29c, 0x536b7d);
-distantHouse(1.0, -26.6, 2.8, 1.9, 0xb9a58f, 0x536b7d);
-distantHouse(8.0, -27.1, 3.0, 2.0, 0x9caeaa, 0x465c70);
-distantHouse(15.0, -26.4, 3.1, 2.05, 0xc3b29c, 0x536b7d);
-distantHouse(20.0, -25.8, 2.7, 1.8, 0x9eaaa9, 0x465c70);
+// A continuous row of closely spaced detached houses fills the entire distant background.
+distantHouse(-22.8, -26.0, 2.8, 1.9, 0xb9a58f, 0x536b7d);
+distantHouse(-19.6, -26.5, 2.9, 2.0, 0x9caeaa, 0x465c70);
+distantHouse(-16.4, -26.1, 2.8, 1.85, 0xc3b29c, 0x536b7d);
+distantHouse(-13.2, -26.7, 2.9, 2.05, 0xb9a58f, 0x536b7d);
+distantHouse(-10.0, -26.2, 2.8, 1.9, 0x9caeaa, 0x465c70);
+distantHouse(-6.8, -26.6, 2.9, 2.0, 0xc3b29c, 0x536b7d);
+distantHouse(-3.6, -26.1, 2.8, 1.85, 0xb9a58f, 0x536b7d);
+distantHouse(-0.4, -26.7, 2.9, 2.05, 0x9caeaa, 0x465c70);
+distantHouse(2.8, -26.2, 2.8, 1.9, 0xc3b29c, 0x536b7d);
+distantHouse(6.0, -26.6, 2.9, 2.0, 0xb9a58f, 0x536b7d);
+distantHouse(9.2, -26.1, 2.8, 1.85, 0x9caeaa, 0x465c70);
+distantHouse(12.4, -26.7, 2.9, 2.05, 0xc3b29c, 0x536b7d);
+distantHouse(15.6, -26.2, 2.8, 1.9, 0xb9a58f, 0x536b7d);
+distantHouse(18.8, -26.6, 2.9, 2.0, 0x9caeaa, 0x465c70);
+distantHouse(22.0, -26.1, 2.8, 1.85, 0xc3b29c, 0x536b7d);
 for (const [x, z, scale] of [
   [-23, -29.5, 1.5], [-17, -31.0, 1.25], [-10, -30.5, 1.2],
   [-3, -31.8, 1.45], [5, -31.2, 1.35], [12, -31.6, 1.2],
