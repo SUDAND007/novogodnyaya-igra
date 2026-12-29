@@ -1276,7 +1276,9 @@ class WinterStory extends Phaser.Scene {
     this.heroShadow = this.add.ellipse(168, GROUND_Y + 4, 68, 15, 0x091827, 0.34)
       .setDepth(17);
     this.hero = this.physics.add.sprite(168, 548, `${this.heroName}-idle`).setDepth(18);
-    this.hero.setCollideWorldBounds(true).setMaxVelocity(400, 900).setDragX(1900);
+    // Horizontal acceleration is handled in update(); a small body drag keeps
+    // knockback and puddle slides from feeling endless without fighting the input smoothing.
+    this.hero.setCollideWorldBounds(true).setMaxVelocity(400, 900).setDragX(0);
     this.hero.body.setSize(49, 78).setOffset(39, 75);
     const ground = this.add.rectangle(W / 2, GROUND_Y + 45, W, 90, 0xffffff, 0).setDepth(2);
     this.physics.add.existing(ground, true);
@@ -1762,6 +1764,8 @@ class WinterStory extends Phaser.Scene {
         this.spawnJumpPuff();
       }
     } else {
+      const passiveResponse = 1 - Math.exp(-dt * (sliding ? 1.15 : 3.8));
+      this.hero.setVelocityX(Phaser.Math.Linear(this.hero.body.velocity.x, 0, passiveResponse));
       this.jumpBufferUntil = 0;
     }
 
