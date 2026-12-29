@@ -828,6 +828,20 @@ class WinterStory extends Phaser.Scene {
     this.add.image(0, 0, 'courtyard-backdrop').setOrigin(0, 0).setDepth(0);
     this.add.image(0, 0, 'courtyard-yard').setOrigin(0, 0).setDepth(4);
 
+    // Quiet, animated pools of warm light make the cold courtyard feel inhabited.
+    const entryGlow = this.add.circle(646, 493, 132, 0xffc575, 0.07)
+      .setBlendMode(Phaser.BlendModes.ADD).setDepth(3);
+    this.tweens.add({
+      targets: entryGlow, alpha: 0.12, scale: 1.1,
+      duration: 2600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut'
+    });
+    const lampGlow = this.add.circle(1180, 370, 76, 0xffcb7a, 0.07)
+      .setBlendMode(Phaser.BlendModes.ADD).setDepth(14);
+    this.tweens.add({
+      targets: lampGlow, alpha: 0.13, scale: 1.16,
+      duration: 2100, yoyo: true, repeat: -1, ease: 'Sine.easeInOut'
+    });
+
     // Every prop has its own silhouette, material highlights and contact shadow.
     // They remain behind the player at all times and are decorative, not platforms.
     this.midgroundProps = [
