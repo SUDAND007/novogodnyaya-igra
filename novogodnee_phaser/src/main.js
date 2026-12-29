@@ -75,13 +75,12 @@ function building(x,z,w,h,color) {
 }
 // One dominant five-storey apartment block and its entrance courtyard.
 const apartment=new THREE.Group(); apartment.position.set(0,0,-9.2); scene.add(apartment);
-box(33,9.5,1.25,mat(0x687b8c),0,4.75,0,apartment);
-box(33.35,.35,1.5,mat(0xcbd8df),0,9.62,0,apartment);
-box(33.1,.28,1.34,mat(0x3e5368),0,.18,.04,apartment);
+box(26.9,9.5,1.25,mat(0x687b8c),3.05,4.75,0,apartment);
+box(27.25,.35,1.5,mat(0xcbd8df),3.05,9.62,0,apartment);
+box(27.0,.28,1.34,mat(0x3e5368),3.05,.18,.04,apartment);
 for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(let col=0;col<13;col++){const x=-9.15+col*2.03; // Keep ground-floor window bays clear around all three entrances.
 if(floor<2&&[1,4,5,8].includes(col))continue;box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
-// Continue the window grid across the previously blank left end of the facade.
-for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(const x of [-15.24,-13.21,-11.18]){box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
+// The far-left wall bay and its added window columns are intentionally removed.
 // Three clearly readable entrances: right and left stairwells, plus a central parcel door.
 function entrance(x, baseY=0) {
   box(2.25,2.55,.18,mat(0x34485d),x,1.48+baseY,.69,apartment);
@@ -170,7 +169,7 @@ function parkedCar(x,z,color){
     hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);g.add(hub);
   }
 }
-parkedCar(-14.2,-1.25,0x456b82);
+parkedCar(-14.2,1.35,0x456b82);
 parkedCar(-7.4,-2.15,0x8c514e);
 parkedCar(10.2,7.15,0x536d82);
 // Slightly staggered parking positions and angles keep the cars close but not in a straight row.
@@ -191,15 +190,17 @@ const binLid=box(.68,.1,.68,mat(0x285238),12.35,.84,-2.0);
 // Matching green bench, bin and compacted path opposite the left entrance.
 const leftPathX=-12.64;
 box(1.9,.05,7.9,pathMat,leftPathX,.012,-3.6);
-const leftBench=new THREE.Group();leftBench.position.set(-12.95,0,-4.7);leftBench.rotation.y=-1.43;scene.add(leftBench);
+const leftBench=new THREE.Group();leftBench.position.set(-15.0,0,-4.2);leftBench.rotation.y=1.43;scene.add(leftBench);
 for(let i=0;i<4;i++)box(1.9,.12,.16,benchGreenMat,0,.55,-.03+i*.14,leftBench);
 for(const x of [-.72,.72]){box(.12,.52,.12,mat(0x35495b),x,.28,.05,leftBench);box(.12,.12,.72,mat(0x35495b),x,.08,.05,leftBench);}
 for(let i=0;i<3;i++)box(1.9,.13,.13,benchGreenMat,0,.82+i*.17,-.48,leftBench);
-const leftBin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),benchGreenMat);leftBin.position.set(-12.05,.4,-2.0);scene.add(leftBin);
-box(.68,.1,.68,mat(0x285238),-12.05,.84,-2.0);
+const leftBin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),benchGreenMat);leftBin.position.set(-14.0,.4,-2.65);scene.add(leftBin);
+const leftBinLid=box(.68,.1,.68,mat(0x285238),-14.0,.84,-2.65);
 // Shift the complete courtyard arrangement slightly left, keeping the road fixed.
 apartment.position.x=-6.09; // move the whole facade exactly three window bays left
 for(const obj of [stairFoundation,bench,leftBench]) obj.position.x-=.8;
+// Move the left bin and its lid together with the courtyard's initial shift.
+leftBin.position.x-=.8;leftBinLid.position.x-=.8;
 scene.children.filter(o=>o.isGroup && o!==apartment && o!==bench).forEach(o=>{});
 // Shift the stairs, path strips, cars and bin as one coordinated arrangement.
 for(const obj of scene.children){
@@ -220,7 +221,7 @@ stairFoundation.position.x-=5.29;
 scene.children.find(o=>o.isMesh && Math.abs(o.position.x-9.25)<.02 && Math.abs(o.position.z+3.6)<.02)?.position && (scene.children.find(o=>o.isMesh && Math.abs(o.position.x-9.25)<.02 && Math.abs(o.position.z+3.6)<.02).position.x-=5.29);
  // Removed the stray rectangular block in front of the staircase and the second row of chunky snow mounds.
 
-const lampGroup=new THREE.Group(); lampGroup.position.set(-5.4,0,1.4); scene.add(lampGroup);
+const lampGroup=new THREE.Group(); lampGroup.position.set(-5.4,0,6.15); scene.add(lampGroup);
 const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,4.1,8),mat(0x26394b));pole.position.y=2.05;pole.castShadow=true;lampGroup.add(pole);
 const lampHead=new THREE.Mesh(new THREE.BoxGeometry(.8,.48,.65),mat(0x293d50));lampHead.position.y=4.1;lampGroup.add(lampHead);
 const lampGlass=new THREE.Mesh(new THREE.BoxGeometry(.54,.28,.42),new THREE.MeshStandardMaterial({color:0xffd98e,emissive:0xffb94d,emissiveIntensity:2}));lampGlass.position.y=4.05;lampGroup.add(lampGlass);
