@@ -69,7 +69,8 @@ class WinterStory extends Phaser.Scene {
     this.cameras.main.setBounds(0, 0, W, H).setScroll(0, 0);
     this.difficulty = this.readDifficulty();
     this.makeArt();
-    if (!this.textures.exists('courtyard-painted')) this.createCourtyardArt();
+    // Build the environment as independent planes on every run. The painted plate remains in public/art as a visual reference, but is no longer stretched over the whole scene.
+    this.createCourtyardArt();
     this.paintWorld();
     this.makeSnow();
     this.keys = this.input.keyboard.addKeys({
@@ -826,40 +827,40 @@ class WinterStory extends Phaser.Scene {
   }
 
   paintWorld() {
-    // The real illustration is the environment, not a texture painted over geometric placeholders.
-    if (this.textures.exists('courtyard-painted')) {
-      this.add.image(0, 0, 'courtyard-painted')
-        .setOrigin(0, 0)
-        .setDisplaySize(W, H)
-        .setDepth(0);
+    // Layer stack: distant skyline/building, courtyard surface, separate props,
+    // the playable character, then the near snow lip and framing branches.
+    this.add.image(0, 0, 'courtyard-backdrop')
+      .setOrigin(0, 0)
+      .setDepth(0);
 
-      // Two cut-out shrubs sit on a separate near plane and frame the playable lane.
-      // Their placement stays at the screen edges, clear of the main running path.
-      if (this.textures.exists('snowy-shrub')) {
-        this.add.image(6, 720, 'snowy-shrub')
-          .setOrigin(0, 1)
-          .setDisplaySize(156, 114)
-          .setDepth(25)
-          .setAlpha(0.96);
-        this.add.image(W - 6, 720, 'snowy-shrub')
-          .setOrigin(1, 1)
-          .setFlipX(true)
-          .setDisplaySize(168, 123)
-          .setDepth(25)
-          .setAlpha(0.96);
-      }
-      return;
-    }
+    this.add.image(0, 0, 'courtyard-yard')
+      .setOrigin(0, 0)
+      .setDepth(5);
 
-    // Temporary fallback until the painted artwork file is present.
-    this.add.image(0, 0, 'courtyard-backdrop').setOrigin(0, 0).setDepth(0);
-    this.add.image(0, 0, 'courtyard-yard').setOrigin(0, 0).setDepth(4);
+    // Background silhouettes stay behind the character.
+    this.add.image(105, 620, 'courtyard-spruce')
+      .setOrigin(0.5, 1)
+      .setScale(0.92)
+      .setDepth(10);
+
+    this.add.image(360, 620, 'courtyard-shrub')
+      .setOrigin(0.5, 1)
+      .setDepth(12);
+
+    // Interactive-lane decorations occupy their own midground depth.
     this.midgroundProps = [
-      this.add.image(105, 620, 'courtyard-spruce').setOrigin(0.5, 1).setDepth(15),
-      this.add.image(360, 620, 'courtyard-shrub').setOrigin(0.5, 1).setDepth(15),
-      this.add.image(1010, 620, 'courtyard-bench').setOrigin(0.5, 1).setDepth(15),
-      this.add.image(1180, 620, 'courtyard-lamp').setOrigin(0.5, 1).setDepth(15)
+      this.add.image(1010, 620, 'courtyard-bench')
+        .setOrigin(0.5, 1)
+        .setDepth(15),
+      this.add.image(1180, 620, 'courtyard-lamp')
+        .setOrigin(0.5, 1)
+        .setDepth(15)
     ];
+
+    // Near-camera snow and fir branches frame the bottom and edges.
+    this.add.image(0, 0, 'courtyard-foreground')
+      .setOrigin(0, 0)
+      .setDepth(26);
   }
 
   drawDistantRoofline(b) {
