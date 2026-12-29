@@ -114,12 +114,12 @@ signMesh.position.set(0,2.76,1.055);apartment.add(signMesh);
 // Broad diagonal stair flight: from the lower-right foreground up-left to the right entrance.
 for(let i=0;i<8;i++){
   const step=new THREE.Mesh(new THREE.BoxGeometry(1.12,.2,.7),mat(i%2?0xb7c9d5:0xd9e5eb));
-  step.position.set(7.05-i*.53,.11+i*.2,-3.0-i*.53);
-  step.rotation.y=-Math.PI/4;step.castShadow=true;step.receiveShadow=true;scene.add(step);
+  step.position.set(7.5-i*.34,.11+i*.2,-2.7-i*.72);
+  step.castShadow=true;step.receiveShadow=true;scene.add(step);
 }
 for(const side of [-.48,.48]){
   const rail=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,5.7,8),mat(0x34495d));
-  rail.position.set(5.18+side,.9,-4.9);rail.rotation.z=-.34;rail.rotation.y=-Math.PI/4;rail.castShadow=true;scene.add(rail);
+  rail.position.set(6.3+side,.9,-5.2);rail.rotation.z=-.34;rail.rotation.y=-.25;rail.castShadow=true;scene.add(rail);
 }
 // A matching shorter stair and handrails serve the opposite entrance.
 for(let i=0;i<7;i++){
