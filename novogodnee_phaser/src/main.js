@@ -40,18 +40,13 @@ const wallMat = mat(0x34475c);
 const windowMat = new THREE.MeshStandardMaterial({color:0xffd18a,emissive:0xffa53d,emissiveIntensity:1.2});
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(34,34),snowMat);
 ground.rotation.x=-Math.PI/2; ground.position.y=-.12; ground.receiveShadow=true; scene.add(ground);
-// A clearly visible, bounded play lane keeps the player inside the scene.
-const lane = new THREE.Mesh(new THREE.PlaneGeometry(13.2,19),mat(0xd7e5ec));
-lane.rotation.x=-Math.PI/2; lane.position.set(0,-.105,2.1); lane.receiveShadow=true; scene.add(lane);
-for (const x of [-6.65,6.65]) {
-  const rail=box(.22,.42,19,mat(0xa9c5d5),x,.08,2.1);
-  rail.castShadow=true;
-  for(let z=-6.5;z<11;z+=2.2) box(.28,.62,.22,mat(0xeaf4f8),x,.22,z);
-}
-for (const x of [-4.4,0,4.4]) {
-  const stripe=new THREE.Mesh(new THREE.BoxGeometry(.035,.012,16),mat(0xc0d4df));
-  stripe.position.set(x,-.085,2.1); scene.add(stripe);
-}
+// Open snowy courtyard: a broad horizontal road is the playable ground, without fences.
+box(34,.12,3.1,mat(0xc5d5df),0,-.04,-1.55);
+box(34,.22,.22,mat(0x9eb4c3),0,.02,.15);
+const road=box(34,.12,5.3,mat(0x536273),0,-.055,3.0);
+box(34,.22,.22,mat(0x9eb4c3),0,.02,5.7);
+for(let x=-16;x<17;x+=4) box(2.1,.018,.12,mat(0xe8e5d7),x,-.0,3.0);
+for(let x=-15;x<=15;x+=2.5){const drift=new THREE.Mesh(new THREE.SphereGeometry(.55,10,7),snowMat);drift.position.set(x,.12,-4.0+(Math.sin(x)*.25));drift.scale.set(1.7,.35,.8);scene.add(drift);}
 
 function box(w,h,d,material,x,y,z, parent=scene) {
   const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
@@ -77,10 +72,22 @@ function building(x,z,w,h,color) {
   }
   return g;
 }
-building(-7.6, -8, 5.3, 10, 0x46596e);
-building(7.7, -9, 5.5, 11, 0x394f66);
-building(0,-13,7.5,8,0x53677a);
-tree(-10,1,1.35); tree(10,0,1.4); tree(-8,-5,.9); tree(8,-5,1.05);
+// One dominant five-storey apartment block and its entrance courtyard.
+const apartment=new THREE.Group(); apartment.position.set(0,0,-9.2); scene.add(apartment);
+box(16,9.5,1.25,mat(0x687b8c),0,4.75,0,apartment);
+box(16.35,.35,1.5,mat(0xcbd8df),0,9.62,0,apartment);
+box(16.1,.28,1.34,mat(0x3e5368),0,.18,.04,apartment);
+for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(let col=0;col<8;col++){const x=-6.85+col*1.95;if(floor===0&&(col===4||col===5))continue;box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
+box(2.25,2.55,.18,mat(0x34485d),2.15,1.48,.69,apartment);
+box(.88,2.12,.12,mat(0x26394d),1.68,1.34,.82,apartment);box(.88,2.12,.12,mat(0x314d64),2.62,1.34,.82,apartment);
+for(const x of [1.68,2.62])sphere(apartment,.045,mat(0xffd68a),x+.28,1.25,.9);
+box(3.0,.22,1.05,mat(0x3b5268),2.15,2.88,1.02,apartment);box(.78,.28,.08,windowMat,2.15,3.35,.78,apartment);
+// Side staircase climbs diagonally toward the lit entrance.
+for(let i=0;i<7;i++){const step=new THREE.Mesh(new THREE.BoxGeometry(1.05,.22,.78),mat(i%2?0xb7c9d5:0xd9e5eb));step.position.set(5.35-i*.48,.12+i*.22,-4.1-i*.48);step.rotation.y=-Math.PI/4;step.castShadow=true;step.receiveShadow=true;scene.add(step);}
+for(const side of [-.42,.42]){const rail=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,4.9,8),mat(0x34495d));rail.position.set(3.75+side,.95,-5.7);rail.rotation.z=-.42;rail.rotation.y=-Math.PI/4;rail.castShadow=true;scene.add(rail);}
+const bench=new THREE.Group();bench.position.set(-4.6,0,-2.5);scene.add(bench);for(let i=0;i<4;i++)box(2.0,.13,.16,woodMat,0,.62+i*.17,0,bench);for(const x of [-.72,.72]){box(.12,.72,.12,mat(0x35495b),x,.35,0,bench);box(.12,.12,.8,mat(0x35495b),x,.08,0,bench);}
+const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),mat(0x536a7b));bin.position.set(-7.1,.4,-1.9);scene.add(bin);box(.68,.1,.68,mat(0x34495d),-7.1,.84,-1.9);
+box(1.6,.55,1.0,mat(0x879ba9),7.4,.25,-2.7);tree(7.4,0,.8);tree(-10,-2.2,1.0);tree(10,-5.3,.85);
 for(let i=0;i<7;i++){const drift=new THREE.Mesh(new THREE.SphereGeometry(.055,7,7),snowMat);drift.position.set(-10+i*3.3,.04,4.2);drift.scale.set(1,.4,1.7);scene.add(drift);}
 
 const lampGroup=new THREE.Group(); lampGroup.position.set(-5.4,0,1.4); scene.add(lampGroup);
@@ -90,7 +97,7 @@ const lampGlass=new THREE.Mesh(new THREE.BoxGeometry(.54,.28,.42),new THREE.Mesh
 const lampLight=new THREE.PointLight(0xffc979,16,8,2);lampLight.position.set(0,3.8,0);lampGroup.add(lampLight);
 
 // Character: deliberately simple low-poly 3D winter adventurer, not a flat sprite.
-const hero=new THREE.Group(); hero.position.set(0,0,3.1); scene.add(hero);
+const hero=new THREE.Group(); hero.position.set(0,0,4.0); scene.add(hero);
 const coat=mat(0x315f89), coatLight=mat(0x477da8), skin=mat(0xc88f70), hair=mat(0x302a2b), scarf=mat(0xb84250), boots=mat(0x202a38), mitten=mat(0x743c45);
 function sphere(parent,r,material,x,y,z,sx=1,sy=1,sz=1){const m=new THREE.Mesh(new THREE.SphereGeometry(r,14,10),material);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;parent.add(m);return m;}
 function limb(parent,a,b,r,material){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),dir=new THREE.Vector3().subVectors(B,A);const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.78,r,dir.length(),9),material);m.position.copy(A).add(B).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());m.castShadow=true;parent.add(m);return m;}
@@ -119,7 +126,7 @@ for(const side of [-1,1]){
   limb(leg,[0,0,0],[side*.04,-.35,0],.15,mat(0x34465a));
   box(.31,.17,.48,boots,side*.04,-.38,.13,leg);legs.push(leg);
 }
-const shadow=new THREE.Mesh(new THREE.CircleGeometry(.72,24),new THREE.MeshBasicMaterial({color:0x23374a,transparent:true,opacity:.22}));shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.015,3.1);scene.add(shadow);
+const shadow=new THREE.Mesh(new THREE.CircleGeometry(.72,24),new THREE.MeshBasicMaterial({color:0x23374a,transparent:true,opacity:.22}));shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.015,4.0);scene.add(shadow);
 
 const items=[];
 const itemMaterials={gift:mat(0xb93f50),mandarin:mat(0xf28b2f),icicle:new THREE.MeshStandardMaterial({color:0x9fe5f5,roughness:.2,metalness:.12,transparent:true,opacity:.94})};
@@ -145,10 +152,18 @@ for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*27;snowPositi
 const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));
 const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.075,transparent:true,opacity:.82,depthWrite:false}));scene.add(snowPoints);
 
-const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-card"><span class="hud-label">ТВОИ ОЧКИ</span><strong class="hud-value" id="score">0</strong><span class="hud-note">🎁 +15　🍊 +10　🧊 −20</span></div><div class="hud-help"><b>← →</b> или <b>A / D</b> — ходить<br><b>ПРОБЕЛ</b> или <b>↑</b> — прыгать<br><span>Оставайся между снежными бортиками</span></div>';
+const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-card"><span class="hud-label">ТВОИ ОЧКИ</span><strong class="hud-value" id="score">0</strong><span class="hud-note">🎁 +15　🍊 +10　🧊 −20</span></div><div class="hud-actions"><div class="hud-help"><b>← →</b> или <b>A / D</b> — ходить<br><b>ПРОБЕЛ</b> или <b>↑</b> — прыгать</div><button class="touch-btn game-pause" id="pause-button">Ⅱ Пауза</button></div>';
 host.appendChild(hud);
+const overlay=document.createElement('div');overlay.className='game-overlay';overlay.innerHTML='<div class="overlay-panel"><div class="overlay-kicker">ЗИМНИЙ ДВОР</div><h1 id="overlay-title">Новогодняя история</h1><p id="overlay-text">Собирай подарки и мандарины, избегай сосулек.</p><button class="touch-btn primary-action" id="overlay-action">Играть</button></div></div>';
+host.appendChild(overlay);
 const controls=document.createElement('div');controls.id='controls';controls.innerHTML='<div class="control-side"><button class="touch-btn" data-key="left">←</button><button class="touch-btn" data-key="right">→</button></div><button class="touch-btn" data-key="jump">↑</button>';host.appendChild(controls);
 const scoreNode=hud.querySelector('#score');
+const pauseButton=hud.querySelector('#pause-button');
+const overlayTitle=overlay.querySelector('#overlay-title'),overlayText=overlay.querySelector('#overlay-text'),overlayAction=overlay.querySelector('#overlay-action');
+let gameState='ready';
+function setGameState(next){gameState=next;overlay.classList.toggle('visible',next!=='running');pauseButton.textContent=next==='paused'?'▶ Продолжить':'Ⅱ Пауза';if(next==='ready'){overlayTitle.textContent='Новогодняя история';overlayText.textContent='Собирай подарки и мандарины, избегай сосулек.';overlayAction.textContent='Играть';}if(next==='paused'){overlayTitle.textContent='Пауза';overlayText.textContent='Игра остановлена. Можно продолжить, когда будешь готов.';overlayAction.textContent='Продолжить';}}
+overlayAction.addEventListener('click',()=>setGameState('running'));
+pauseButton.addEventListener('click',()=>{if(gameState==='running')setGameState('paused');else if(gameState==='paused')setGameState('running');});
 let score=0, spawnClock=0, elapsed=0, jumpVelocity=0, heroY=0, move=0, stepClock=0;
 const footprints=[];
 const held={left:false,right:false};
@@ -163,7 +178,7 @@ controls.querySelectorAll('button').forEach(btn=>{
 });
 function spawn(){
   const types=['gift','mandarin','icicle'];const type=types[Math.floor(Math.random()*types.length)];
-  makeItem(type,THREE.MathUtils.randFloat(-5.45,5.45),THREE.MathUtils.randFloat(9,11),3.1);
+  makeItem(type,THREE.MathUtils.randFloat(-8.7,8.7),THREE.MathUtils.randFloat(8.7,10.2),4.0);
 }
 function resize(){
   const w=host.clientWidth,h=host.clientHeight;
@@ -175,10 +190,12 @@ window.addEventListener('resize',resize);new ResizeObserver(resize).observe(host
 const clock=new THREE.Clock();
 function animate(){
   requestAnimationFrame(animate);
-  const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;
+  const rawDt=clock.getDelta();
+  if(gameState!=='running'){renderer.render(scene,camera);return;}
+  const dt=Math.min(rawDt,.04);elapsed+=dt;
   const left=keys.ArrowLeft||keys.KeyA||held.left,right=keys.ArrowRight||keys.KeyD||held.right;
   move=(right?1:0)-(left?1:0);
-  hero.position.x=THREE.MathUtils.clamp(hero.position.x+move*5.2*dt,-5.75,5.75);
+  hero.position.x=THREE.MathUtils.clamp(hero.position.x+move*5.2*dt,-9.0,9.0);
   if((keys.Space||keys.ArrowUp||keys.KeyW)&&heroY<=.01)jumpVelocity=7.4;
   if(jumpVelocity!==0||heroY>0){heroY+=jumpVelocity*dt;jumpVelocity-=19*dt;if(heroY<0){heroY=0;jumpVelocity=0;}}
   hero.position.y=heroY;
@@ -191,7 +208,7 @@ function animate(){
   if(run){stepClock+=dt;if(stepClock>.24){stepClock=0;const side=footprints.length%2===0?-.2:.2;
     const mark=new THREE.Mesh(new THREE.CircleGeometry(.105,12),new THREE.MeshBasicMaterial({color:0x7895a8,transparent:true,opacity:.34,depthWrite:false}));
     mark.rotation.x=-Math.PI/2;mark.rotation.z=(Math.random()-.5)*.25;
-    mark.position.set(hero.position.x-move*.34+side,.002,3.1+side*.65);mark.scale.set(.72,1.35,1);scene.add(mark);footprints.push({mesh:mark,age:0});
+    mark.position.set(hero.position.x-move*.34+side,.002,4.0+side*.65);mark.scale.set(.72,1.35,1);scene.add(mark);footprints.push({mesh:mark,age:0});
     if(footprints.length>42){const old=footprints.shift();scene.remove(old.mesh);old.mesh.material.dispose();}
   }}
   for(let i=footprints.length-1;i>=0;i--){const fp=footprints[i];fp.age+=dt;fp.mesh.material.opacity=Math.max(0,.34-fp.age*.035);if(fp.age>8){scene.remove(fp.mesh);fp.mesh.material.dispose();footprints.splice(i,1);}}
@@ -211,6 +228,7 @@ function animate(){
   pos.needsUpdate=true;
   renderer.render(scene,camera);
 }
+setGameState('ready');
 spawn();spawn();animate();
 
 console.info('Winter 3D prototype ready: Three.js scene, player controls, falling collectibles and score.');
