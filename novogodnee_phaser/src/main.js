@@ -111,16 +111,28 @@ signCtx.font='bold 23px Arial';signCtx.fillText('ПУНКТ ВЫДАЧИ',256,11
 const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
 const signMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.58,.4),new THREE.MeshBasicMaterial({map:signTexture}));
 signMesh.position.set(0,2.76,1.055);apartment.add(signMesh);
-// Solid concrete ramp rises to the raised right entrance.
-const ramp=new THREE.Mesh(new THREE.BoxGeometry(3.0,.62,6.0),mat(0x9aa8b1));
-ramp.position.set(7.35,.43,-5.55);ramp.rotation.x=.145;ramp.castShadow=true;ramp.receiveShadow=true;scene.add(ramp);
-box(3.25,.48,1.25,mat(0x9aa8b1),7.35,.62,-8.25);
-for(const side of [-1,1]){const curb=box(.22,.62,6.0,mat(0x788b98),7.35+side*1.58,.48,-5.55);curb.rotation.x=.145;}
-// Snow-free compacted paths connect the road, WB and both entrances.
+// Concrete staircase climbs diagonally from the lower-right toward the upper-left entrance.
+const stairMat=mat(0x9aa8b1);
+for(let i=0;i<10;i++){
+  const step=new THREE.Mesh(new THREE.BoxGeometry(1.55,.22,.92),stairMat);
+  step.position.set(9.45-i*.23,.13+i*.105,-3.35-i*.52);
+  step.rotation.y=-.42;
+  step.castShadow=true;step.receiveShadow=true;scene.add(step);
+}
+// Raised landing meets the entrance threshold; low side curbs define the stair edges.
+box(2.0,.22,1.25,stairMat,7.15,1.12,-8.55);
+for(const side of [-1,1]){
+  const rail=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,5.55,8),mat(0x536879));
+  rail.position.set(8.95+side*.78,.76,-5.85);
+  rail.rotation.set(.12, -.42, -.1);rail.castShadow=true;scene.add(rail);
+}
+// Snow-free compacted paths connect the road, WB, left entrance and staircase foot.
 const pathMat=mat(0x8c969b);
 box(2.35,.045,9.0,pathMat,0,.005,-3.0);
 for(const x of [-7.35,0,7.35])box(2.0,.045,4.9,pathMat,x,.012,-8.45);
 box(16.0,.045,1.8,pathMat,0,.012,-8.65);
+// A separate branch runs from the foot of the right staircase all the way to the road.
+box(1.9,.05,6.2,pathMat,8.0,.012,-.15);
 // Cars are parked on the snowy strip to the left of the central path, clear of road and walkway.
 function parkedCar(x,z,color){
   const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
@@ -141,7 +153,7 @@ parkedCar(-4.9,-2.35,0x8c514e);
 parkedCar(-2.5,-2.35,0x536d82);
 const bench=new THREE.Group();bench.position.set(9.8,0,-4.9);scene.add(bench);for(let i=0;i<4;i++)box(2.0,.13,.16,woodMat,0,.62+i*.17,0,bench);for(const x of [-.72,.72]){box(.12,.72,.12,mat(0x35495b),x,.35,0,bench);box(.12,.12,.8,mat(0x35495b),x,.08,0,bench);}
 const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),mat(0x536a7b));bin.position.set(9.5,.4,-2.0);scene.add(bin);box(.68,.1,.68,mat(0x34495d),9.5,.84,-2.0);
-box(1.6,.55,1.0,mat(0x879ba9),7.4,.25,-2.7);tree(7.4,0,.8);tree(-10,-2.2,1.0);tree(10,-5.3,.85);
+box(1.6,.55,1.0,mat(0x879ba9),7.4,.25,-2.7);tree(-10,-2.2,1.0);
 for(let i=0;i<7;i++){const drift=new THREE.Mesh(new THREE.SphereGeometry(.055,7,7),snowMat);drift.position.set(-10+i*3.3,.04,4.2);drift.scale.set(1,.4,1.7);scene.add(drift);}
 
 const lampGroup=new THREE.Group(); lampGroup.position.set(-5.4,0,1.4); scene.add(lampGroup);
