@@ -78,13 +78,71 @@ box(16,9.5,1.25,mat(0x687b8c),0,4.75,0,apartment);
 box(16.35,.35,1.5,mat(0xcbd8df),0,9.62,0,apartment);
 box(16.1,.28,1.34,mat(0x3e5368),0,.18,.04,apartment);
 for(let floor=0;floor<5;floor++){const y=1.15+floor*1.72;for(let col=0;col<8;col++){const x=-6.85+col*1.95;if(floor===0&&(col===4||col===5))continue;box(.92,1.12,.075,windowMat,x,y,.67,apartment);box(1.04,.09,.11,mat(0x344a60),x,y-.62,.7,apartment);box(.07,1.17,.09,mat(0x435b70),x,y,.72,apartment);}}
-box(2.25,2.55,.18,mat(0x34485d),2.15,1.48,.69,apartment);
-box(.88,2.12,.12,mat(0x26394d),1.68,1.34,.82,apartment);box(.88,2.12,.12,mat(0x314d64),2.62,1.34,.82,apartment);
-for(const x of [1.68,2.62])sphere(apartment,.045,mat(0xffd68a),x+.28,1.25,.9);
-box(3.0,.22,1.05,mat(0x3b5268),2.15,2.88,1.02,apartment);box(.78,.28,.08,windowMat,2.15,3.35,.78,apartment);
-// Side staircase climbs diagonally toward the lit entrance.
-for(let i=0;i<7;i++){const step=new THREE.Mesh(new THREE.BoxGeometry(1.05,.22,.78),mat(i%2?0xb7c9d5:0xd9e5eb));step.position.set(5.35-i*.48,.12+i*.22,-4.1-i*.48);step.rotation.y=-Math.PI/4;step.castShadow=true;step.receiveShadow=true;scene.add(step);}
-for(const side of [-.42,.42]){const rail=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,4.9,8),mat(0x34495d));rail.position.set(3.75+side,.95,-5.7);rail.rotation.z=-.42;rail.rotation.y=-Math.PI/4;rail.castShadow=true;scene.add(rail);}
+// Three clearly readable entrances: right and left stairwells, plus a central parcel door.
+function entrance(x, label='') {
+  box(2.25,2.55,.18,mat(0x34485d),x,1.48,.69,apartment);
+  box(.88,2.12,.12,mat(0x26394d),x-.47,1.34,.82,apartment);
+  box(.88,2.12,.12,mat(0x314d64),x+.47,1.34,.82,apartment);
+  for(const dx of [-.47,.47]) sphere(apartment,.045,mat(0xffd68a),x+dx+.28,1.25,.9);
+  box(3.0,.22,1.05,mat(0x3b5268),x,2.88,1.02,apartment);
+  box(.78,.28,.08,windowMat,x,3.35,.78,apartment);
+  // CCTV camera and warm wall light beside the entrance.
+  const cameraBody=box(.34,.2,.26,mat(0x1b2938),x+1.12,2.62,.92,apartment);
+  const lens=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.08,12),mat(0x83b8d2,.25,.35));
+  lens.rotation.x=Math.PI/2;lens.position.set(x+1.12,2.62,1.08);apartment.add(lens);
+  box(.22,.38,.12,mat(0x293d50),x-1.12,2.35,.9,apartment);
+  const glow=new THREE.Mesh(new THREE.BoxGeometry(.14,.25,.08),new THREE.MeshStandardMaterial({color:0xffd58b,emissive:0xffa93d,emissiveIntensity:1.7}));
+  glow.position.set(x-1.12,2.35,.99);apartment.add(glow);
+}
+entrance(5.15);
+entrance(-5.15);
+ // Central parcel pickup door with a purple Wildberries-style sign.
+box(1.7,2.25,.16,mat(0x26394d),0,1.28,.72,apartment);
+box(.72,1.92,.1,mat(0x40566a),0,1.2,.84,apartment);
+box(1.95,.52,.16,mat(0x6d3d86),0,2.75,.86,apartment);
+box(1.48,.12,.08,mat(0xf1d8a8),0,2.75,.97,apartment);
+for(let i=0;i<3;i++)sphere(apartment,.055,mat(0xffd58b),-.35+i*.35,2.76,1.04);
+// Broad diagonal stair flight: from the lower-right foreground up-left to the right entrance.
+for(let i=0;i<8;i++){
+  const step=new THREE.Mesh(new THREE.BoxGeometry(1.12,.2,.7),mat(i%2?0xb7c9d5:0xd9e5eb));
+  step.position.set(7.05-i*.53,.11+i*.2,-3.0-i*.53);
+  step.rotation.y=-Math.PI/4;step.castShadow=true;step.receiveShadow=true;scene.add(step);
+}
+for(const side of [-.48,.48]){
+  const rail=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,5.7,8),mat(0x34495d));
+  rail.position.set(5.18+side,.9,-4.9);rail.rotation.z=-.34;rail.rotation.y=-Math.PI/4;rail.castShadow=true;scene.add(rail);
+}
+// A matching shorter stair and handrails serve the opposite entrance.
+for(let i=0;i<7;i++){
+  const step=new THREE.Mesh(new THREE.BoxGeometry(1.0,.19,.68),mat(0xc5d5df));
+  step.position.set(-7.0+i*.3,.1+i*.17,-4.1-i*.3);
+  step.rotation.y=Math.PI/4;step.castShadow=true;step.receiveShadow=true;scene.add(step);
+}
+// Stone walkway joins the road to all three doors.
+for(let row=0;row<8;row++){
+  const z=1.35-row*.92;
+  for(const x of [-1.25,0,1.25]){
+    const paver=new THREE.Mesh(new THREE.BoxGeometry(.82,.09,.68),mat(row%2?0xb8cbd7:0xd5e1e8));
+    paver.position.set(x,.015,z);paver.castShadow=true;paver.receiveShadow=true;scene.add(paver);
+  }
+}
+// Parked compact cars between the road and the walkway, clear of the playable lane.
+function parkedCar(x,z,color){
+  const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+  box(2.65,.62,1.25,mat(color,.55),0,.62,0,g);
+  box(1.45,.62,1.08,mat(0x34495d,.45),-.08,1.18,-.02,g);
+  box(1.25,.42,.035,mat(0x9fc8dc,.25),-.08,1.2,.54,g);
+  box(.13,.22,.08,mat(0xffd58b),1.28,.68,.55,g);
+  box(.13,.22,.08,mat(0xfff0d0),-1.28,.68,.55,g);
+  for(const wx of [-.88,.9]){
+    const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.18,12),mat(0x202a34));
+    wheel.rotation.z=Math.PI/2;wheel.position.set(wx,.3,.53);wheel.castShadow=true;g.add(wheel);
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.19,10),mat(0x9aaab5,.35,.55));
+    hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);g.add(hub);
+  }
+}
+parkedCar(-6.1,.35,0x456b82);
+parkedCar(6.0,.0,0x8c514e);
 const bench=new THREE.Group();bench.position.set(-4.6,0,-2.5);scene.add(bench);for(let i=0;i<4;i++)box(2.0,.13,.16,woodMat,0,.62+i*.17,0,bench);for(const x of [-.72,.72]){box(.12,.72,.12,mat(0x35495b),x,.35,0,bench);box(.12,.12,.8,mat(0x35495b),x,.08,0,bench);}
 const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),mat(0x536a7b));bin.position.set(-7.1,.4,-1.9);scene.add(bin);box(.68,.1,.68,mat(0x34495d),-7.1,.84,-1.9);
 box(1.6,.55,1.0,mat(0x879ba9),7.4,.25,-2.7);tree(7.4,0,.8);tree(-10,-2.2,1.0);tree(10,-5.3,.85);
@@ -217,7 +275,12 @@ function animate(){
   spawnClock+=dt;if(spawnClock>1.45){spawnClock=0;spawn();}
   for(let i=items.length-1;i>=0;i--){
     const item=items[i];item.position.y-=(item.userData.type==='icicle'?2.15:2.45)*dt;item.rotation.y+=dt*.72;item.rotation.z=Math.sin(elapsed*2+item.userData.phase)*.12;
-    if(item.position.distanceTo(new THREE.Vector3(hero.position.x,heroY+1.05,hero.position.z))<.95){
+    // Whole-character pickup volume: includes boots, coat, arms and hat, not just the torso centre.
+    const dx=Math.abs(item.position.x-hero.position.x);
+    const dy=item.position.y-(heroY+1.45);
+    const dz=Math.abs(item.position.z-hero.position.z);
+    const itemRadius=item.userData.type==='icicle'?.48:.43;
+    if(dx<.9+itemRadius && dz<.72+itemRadius && dy>-1.45-itemRadius && dy<1.95+itemRadius){
       const points=item.userData.type==='gift'?15:item.userData.type==='mandarin'?10:-20;
       score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);scene.remove(item);items.splice(i,1);continue;
     }
