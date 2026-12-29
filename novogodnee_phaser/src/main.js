@@ -83,16 +83,16 @@ if(floor<2&&[1,4,5,8].includes(col))continue;box(.92,1.12,.075,windowMat,x,y,.67
 // The far-left wall bay and its added window columns are intentionally removed.
 // Distant mountain backdrop: straight outer edges and a broad, level ridge for the road.
 const mountainShape = new THREE.Shape();
-mountainShape.moveTo(-24, 0);
-mountainShape.lineTo(-24, 5.35);
+mountainShape.moveTo(-42, 0);
+mountainShape.lineTo(-42, 5.35);
 mountainShape.lineTo(-15, 5.35);
 mountainShape.lineTo(-10, 7.15);
 mountainShape.lineTo(-5, 8.35);
 mountainShape.lineTo(5, 8.35);
 mountainShape.lineTo(10, 7.15);
 mountainShape.lineTo(15, 5.35);
-mountainShape.lineTo(24, 5.35);
-mountainShape.lineTo(24, 0);
+mountainShape.lineTo(42, 5.35);
+mountainShape.lineTo(42, 0);
 mountainShape.closePath();
 const mountain = new THREE.Mesh(
   new THREE.ExtrudeGeometry(mountainShape, { depth: 2.2, bevelEnabled: false }),
@@ -102,10 +102,10 @@ mountain.position.set(0, 0, -31.5);
 mountain.receiveShadow = true;
 scene.add(mountain);
 // The road is a continuous horizontal strip across the raised mountain ridge.
-box(42, .2, 2.0, mat(0x536273), 0, 5.38, -22.7);
-box(42, .12, .16, mat(0xc7d5dc), 0, 5.51, -21.68);
-box(42, .12, .16, mat(0xc7d5dc), 0, 5.51, -23.72);
-for (let x = -20; x < 21; x += 4.5) {
+box(84, .2, 2.0, mat(0x536273), 0, 5.38, -22.7);
+box(84, .12, .16, mat(0xc7d5dc), 0, 5.51, -21.68);
+box(84, .12, .16, mat(0xc7d5dc), 0, 5.51, -23.72);
+for (let x = -40; x < 41; x += 4.5) {
   box(2.2, .025, .09, mat(0xe8e5d7), x, 5.49, -22.7);
 }
 // Detached houses stand beyond the road, with the forest farther behind them.
@@ -128,22 +128,18 @@ function distantHouse(x, z, width, height, wallColor, roofColor) {
   }
   box(.55, 1.05, .07, mat(0x59483f), 0, .52, .83, g);
 }
-// A continuous row of closely spaced detached houses fills the entire distant background.
-distantHouse(-22.8, -26.0, 2.8, 1.9, 0xb9a58f, 0x536b7d);
-distantHouse(-19.6, -26.5, 2.9, 2.0, 0x9caeaa, 0x465c70);
-distantHouse(-16.4, -26.1, 2.8, 1.85, 0xc3b29c, 0x536b7d);
-distantHouse(-13.2, -26.7, 2.9, 2.05, 0xb9a58f, 0x536b7d);
-distantHouse(-10.0, -26.2, 2.8, 1.9, 0x9caeaa, 0x465c70);
-distantHouse(-6.8, -26.6, 2.9, 2.0, 0xc3b29c, 0x536b7d);
-distantHouse(-3.6, -26.1, 2.8, 1.85, 0xb9a58f, 0x536b7d);
-distantHouse(-0.4, -26.7, 2.9, 2.05, 0x9caeaa, 0x465c70);
-distantHouse(2.8, -26.2, 2.8, 1.9, 0xc3b29c, 0x536b7d);
-distantHouse(6.0, -26.6, 2.9, 2.0, 0xb9a58f, 0x536b7d);
-distantHouse(9.2, -26.1, 2.8, 1.85, 0x9caeaa, 0x465c70);
-distantHouse(12.4, -26.7, 2.9, 2.05, 0xc3b29c, 0x536b7d);
-distantHouse(15.6, -26.2, 2.8, 1.9, 0xb9a58f, 0x536b7d);
-distantHouse(18.8, -26.6, 2.9, 2.0, 0x9caeaa, 0x465c70);
-distantHouse(22.0, -26.1, 2.8, 1.85, 0xc3b29c, 0x536b7d);
+// Extend the residential street well beyond both visible map edges.
+const housePalette = [
+  [0xb9a58f, 0x536b7d], [0x9caeaa, 0x465c70],
+  [0xc3b29c, 0x536b7d], [0xaeb9a8, 0x5b6878]
+];
+for (let i = 0, x = -40; x <= 40; i++, x += 3.2) {
+  const [wallColor, roofColor] = housePalette[i % housePalette.length];
+  const depth = -26.0 - (i % 3) * .32;
+  const width = 2.9 + (i % 2) * .12;
+  const height = 1.85 + (i % 4) * .07;
+  distantHouse(x, depth, width, height, wallColor, roofColor);
+}
 for (const [x, z, scale] of [
   [-23, -29.5, 1.5], [-17, -31.0, 1.25], [-10, -30.5, 1.2],
   [-3, -31.8, 1.45], [5, -31.2, 1.35], [12, -31.6, 1.2],
