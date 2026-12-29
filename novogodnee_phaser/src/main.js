@@ -186,7 +186,7 @@ for(let i=0;i<3;i++)box(1.9,.13,.13,benchGreenMat,0,.82+i*.17,-.48,bench);
 // Bin stands beside the bench, farther along toward the road.
 const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),benchGreenMat);bin.position.set(12.35,.4,-2.0);scene.add(bin);box(.68,.1,.68,mat(0x285238),12.35,.84,-2.0);
 // Matching green bench, bin and compacted path opposite the left entrance.
-const leftPathX=-13.44;
+const leftPathX=-12.64;
 box(1.9,.05,7.9,pathMat,leftPathX,.012,-3.6);
 const leftBench=new THREE.Group();leftBench.position.set(-12.95,0,-4.7);leftBench.rotation.y=-1.43;scene.add(leftBench);
 for(let i=0;i<4;i++)box(1.9,.12,.16,benchGreenMat,0,.55,-.03+i*.14,leftBench);
@@ -195,7 +195,7 @@ for(let i=0;i<3;i++)box(1.9,.13,.13,benchGreenMat,0,.82+i*.17,-.48,leftBench);
 const leftBin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),benchGreenMat);leftBin.position.set(-12.05,.4,-2.0);scene.add(leftBin);
 box(.68,.1,.68,mat(0x285238),-12.05,.84,-2.0);
 // Shift the complete courtyard arrangement slightly left, keeping the road fixed.
-apartment.position.x=-6.89; // move the whole facade three window bays left
+apartment.position.x=-6.09; // move the whole facade exactly three window bays left
 for(const obj of [stairFoundation,bench,leftBench]) obj.position.x-=.8;
 scene.children.filter(o=>o.isGroup && o!==apartment && o!==bench).forEach(o=>{});
 // Shift the stairs, path strips, cars and bin as one coordinated arrangement.
