@@ -298,9 +298,7 @@ class WinterStory extends Phaser.Scene {
 
   drawPoleTrickster(g) {
     g.clear();
-    g.fillStyle(0x142438, 0.3); g.fillEllipse(47, 127, 65, 10);
-    g.lineStyle(11, 0x2f2c36, 1); g.lineBetween(48, 35, 53, 121);
-    g.lineStyle(6, 0x80654e, 1); g.lineBetween(48, 35, 53, 121);
+    // Performer is separate from the shaft so the pole can remain vertical while he spins.
     g.fillStyle(0x3a2932); g.fillRoundedRect(24, 45, 50, 49, 12);
     g.fillStyle(0x345f7e); g.fillRoundedRect(27, 43, 44, 43, 11);
     g.fillStyle(0xb74450); g.fillRoundedRect(25, 57, 48, 10, 4);
@@ -1600,29 +1598,51 @@ class WinterStory extends Phaser.Scene {
     if (!this.started || this.poleActive) return;
     this.poleTriggered = true;
     this.poleActive = true;
-    this.showHint('ПАРЕНЬ НА ШЕСТЕ — ПРЫГАЙ!');
-    const pole = this.physics.add.sprite(1290, 555, 'pole-guy').setDepth(23).setScale(0.72);
-    pole.body.setAllowGravity(false); pole.body.setSize(47, 104).setOffset(27, 22);
-    this.poleGuy = pole;
-    this.poleGroup.add(pole);
-    this.tweens.add({ targets: pole, x: 896, duration: 620, ease: 'Cubic.easeOut', onComplete: () => {
-      if (!pole.active) return;
-      this.time.delayedCall(1150, () => {
+    const warning = this.add.container(640, 145).setDepth(34);
+    const board = this.add.rectangle(0, 0, 470, 66, 0x392b37, 0.96).setStrokeStyle(3, 0xe7c991);
+    const warningText = this.add.text(0, 0, '⚠ ВНИМАНИЕ! ПАРЕНЬ НА ШЕСТЕ!', {
+      fontFamily: 'Georgia', fontSize: '22px', fontStyle: 'bold', color: '#ffe5ae'
+    }).setOrigin(0.5);
+    warning.add([board, warningText]);
+    this.showHint('ПАРЕНЬ НА ШЕСТЕ — ГОТОВЬСЯ ПРЫГАТЬ!');
+    this.tweens.add({ targets: warning, scale: 1.07, yoyo: true, repeat: 2, duration: 300, ease: 'Sine.easeInOut' });
+    this.time.delayedCall(1900, () => {
+      warning.destroy();
+      if (!this.started || this.paused || this.finalStarted) { this.poleActive = false; return; }
+      // The wooden shaft is independent: only the performer rotates.
+      const shaft = this.add.rectangle(1290, 555, 12, 270, 0x795b43).setStrokeStyle(3, 0x342b2d).setDepth(22);
+      const pole = this.physics.add.sprite(1290, 555, 'pole-guy').setDepth(23).setScale(0.72);
+      pole.body.setAllowGravity(false);
+      pole.body.setSize(48, 104).setOffset(26, 20);
+      this.poleShaft = shaft;
+      this.poleGuy = pole;
+      this.poleGroup.add(pole);
+      this.tweens.add({ targets: [pole, shaft], x: 896, duration: 850, ease: 'Cubic.easeOut', onComplete: () => {
         if (!pole.active) return;
-        this.tweens.add({ targets: pole, x: -180, duration: 750, onComplete: () => { pole.destroy(); this.poleActive = false; } });
-      });
-    } });
+        this.poleSpin = this.tweens.add({ targets: pole, angle: 360, duration: 520, repeat: 3, ease: 'Linear' });
+        this.time.delayedCall(2200, () => {
+          if (!pole.active) return;
+          this.tweens.add({ targets: [pole, shaft], x: -180, duration: 900, ease: 'Cubic.easeIn', onComplete: () => {
+            pole.destroy(); shaft.destroy(); this.poleShaft = null; this.poleActive = false;
+          } });
+        });
+      } });
+    });
   }
 
   hitByPole(pole = this.poleGuy) {
     if (!pole?.active) return;
-    if (this.invulnerable) { pole.destroy(); this.poleActive = false; return; }
+    if (this.invulnerable) { pole.destroy(); this.poleShaft?.destroy(); this.poleShaft = null; this.poleActive = false; return; }
     this.damage('pole');
-    this.hero.setVelocity(-this.facing * 250, -560);
-    this.stunUntil = this.time.now + 3000;
-    pole.destroy(); this.poleActive = false;
-    this.cameras.main.shake(260, 0.007);
-    this.showHint('ОГЛУШЁН — ПЕРЕДОХНИ!');
+    // The performer enters from the right and travels left: the hero is thrown the same way.
+    this.stunUntil = this.time.now + 4200;
+    this.hero.setVelocity(0, 0);
+    this.hero.setAngle(90);
+    this.tweens.add({ targets: this.hero, x: 72, duration: 720, ease: 'Cubic.easeOut' });
+    pole.destroy(); this.poleShaft?.destroy(); this.poleShaft = null; this.poleActive = false;
+    this.poleSpin?.stop();
+    this.cameras.main.shake(300, 0.008);
+    this.showHint('СБИЛ С НОГ — ПРИДЁТСЯ ПОЛЕЖАТЬ!');
   }
 
   damage(source = 'normal') {
@@ -1824,6 +1844,7 @@ class WinterStory extends Phaser.Scene {
       this.jumpBufferUntil = 0;
     }
 
+    if (now >= this.stunUntil && this.hero.angle !== 0) this.hero.setAngle(0);
     if (this.hero.x < 52) { this.hero.x = 52; this.hero.setVelocityX(Math.max(0, this.hero.body.velocity.x)); }
     if (this.hero.x > W - 52) { this.hero.x = W - 52; this.hero.setVelocityX(Math.min(0, this.hero.body.velocity.x)); }
 
@@ -1877,6 +1898,7 @@ class WinterStory extends Phaser.Scene {
     }
     if (this.poleGuy?.active && this.poleGuy.x < -200) {
       this.poleGuy.destroy();
+      this.poleShaft?.destroy(); this.poleShaft = null;
       this.poleActive = false;
     }
   }
