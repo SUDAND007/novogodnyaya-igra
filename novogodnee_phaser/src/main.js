@@ -167,19 +167,28 @@ for (const [x, z, scale] of [
     pine.add(snowCap);
   }
 }
-// Snow-covered terrain fills the gaps and continues beyond the outermost houses.
+// Raised snowy terrain supports the distant houses and fills the gaps between them.
 const distantSnow = new THREE.Mesh(
-  new THREE.BoxGeometry(86, .16, 5.8),
+  new THREE.BoxGeometry(104, .2, 10.5),
   snowMat
 );
-distantSnow.position.set(0, 5.39, -27.9);
+distantSnow.position.set(0, 5.45, -28.0);
 distantSnow.receiveShadow = true;
 scene.add(distantSnow);
+// Snow-covered side extensions close the exposed map edges to the left and right.
+for (const side of [-1, 1]) {
+  const sideSnow = new THREE.Mesh(
+    new THREE.BoxGeometry(12, .2, 13.5),
+    snowMat
+  );
+  sideSnow.position.set(side * 52, 5.45, -27.7);
+  sideSnow.receiveShadow = true;
+  scene.add(sideSnow);
+}
 // A continuous band of snow-dusted fir trees rises behind the houses across the full width.
-for (let i = 0, x = -43; x <= 43; i++, x += 2.35) {
-  const scale = 0.9 + (i % 4) * 0.13;
+function addDistantPine(x, z, scale = 1) {
   const pine = new THREE.Group();
-  pine.position.set(x, 5.47, -29.15 - (i % 3) * 0.12);
+  pine.position.set(x, 5.55, z);
   pine.scale.setScalar(scale);
   scene.add(pine);
   const trunk = new THREE.Mesh(
@@ -204,6 +213,15 @@ for (let i = 0, x = -43; x <= 43; i++, x += 2.35) {
     );
     cap.position.y = 1.28 + tier * .62;
     pine.add(cap);
+  }
+}
+for (let i = 0, x = -43; x <= 43; i++, x += 2.35) {
+  addDistantPine(x, -29.15 - (i % 3) * .12, 0.9 + (i % 4) * 0.13);
+}
+// Trees continue along both side edges, framing the houses and covering the map boundary.
+for (const side of [-1, 1]) {
+  for (let i = 0, z = -22.5; z >= -33.5; i++, z -= 2.0) {
+    addDistantPine(side * (46.5 + (i % 2) * 1.0), z, 0.95 + (i % 3) * 0.12);
   }
 }
 // Three clearly readable entrances: right and left stairwells, plus a central parcel door.
