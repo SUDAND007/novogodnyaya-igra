@@ -20,25 +20,25 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.45));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1.38;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.22;
 host.appendChild(renderer.domElement);
 // Subtle cinematic finish: restrained bloom on lamps/windows plus a soft edge vignette.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .12, .24, .94);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .2, .34, .88);
 composer.addPass(bloomPass);
 const vignettePass = new ShaderPass(VignetteShader);
 vignettePass.uniforms.offset.value = .96;
-vignettePass.uniforms.darkness.value = .015;
+vignettePass.uniforms.darkness.value = .075;
 composer.addPass(vignettePass);
 // Multisampled composer buffers soften the hard edges without an extra full-screen shader pass.
 if(renderer.capabilities.isWebGL2){composer.renderTarget1.samples=2;composer.renderTarget2.samples=2;}
 
-const hemi = new THREE.HemisphereLight(0xf0f7ff, 0x91a3b2, 2.8);
+const hemi = new THREE.HemisphereLight(0xf0f7ff, 0x91a3b2, 2.35);
 scene.add(hemi);
-scene.add(new THREE.AmbientLight(0xeaf4ff,.52));
-const sun = new THREE.DirectionalLight(0xfff0d9, 2.65);
+scene.add(new THREE.AmbientLight(0xeaf4ff,.38));
+const sun = new THREE.DirectionalLight(0xfff0d9, 3.0);
 sun.position.set(-5, 12, 7);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024,1024);
@@ -47,7 +47,7 @@ sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
 sun.shadow.radius = 4.5;
 sun.shadow.bias = -0.00025;
 scene.add(sun);
-const fill = new THREE.DirectionalLight(0xd9edff, 1.9);
+const fill = new THREE.DirectionalLight(0xd9edff, 1.55);
 fill.position.set(7,5,-8); scene.add(fill);
 
 const mat = (color, roughness=.8, metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
@@ -985,9 +985,10 @@ function sphere(parent,r,material,x,y,z,sx=1,sy=1,sz=1){
 }
 function limb(parent,a,b,r,material){
   const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),dir=new THREE.Vector3().subVectors(B,A);
-  const m=new THREE.Mesh(new THREE.CylinderGeometry(r*.9,r,dir.length(),14,1),material);
-  m.position.copy(A).add(B).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
-  m.castShadow=true;parent.add(m);sphere(parent,r*.92,material,...a);sphere(parent,r*.84,material,...b);return m;
+  const m=new THREE.Mesh(new THREE.CapsuleGeometry(r*.88,Math.max(.02,dir.length()-r*1.76),6,12),material);
+  m.position.copy(A).add(B).multiplyScalar(.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
+  m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
 }
 function createCharacter(kind){
   const girl=kind==='milanka',root=new THREE.Group();root.position.set(0,0,4);scene.add(root);
@@ -998,7 +999,15 @@ function createCharacter(kind){
   const shoes=girl?mat(0xf4f3ef,.66):mat(0x20232b,.66);
   const torso=new THREE.Group();torso.position.y=1.12;root.add(torso);
   let tieMesh=null;
-  sphere(torso,.53,top,0,0,0,.84,1.12,.66);
+  const bodyShape=new THREE.Shape();
+  bodyShape.moveTo(-.30,.48);bodyShape.quadraticCurveTo(-.43,.44,-.45,.27);
+  bodyShape.lineTo(-.36,-.28);bodyShape.quadraticCurveTo(-.34,-.43,-.22,-.46);
+  bodyShape.lineTo(.22,-.46);bodyShape.quadraticCurveTo(.34,-.43,.36,-.28);
+  bodyShape.lineTo(.45,.27);bodyShape.quadraticCurveTo(.43,.44,.30,.48);
+  bodyShape.quadraticCurveTo(0,.56,-.30,.48);
+  const bodyGeo=new THREE.ExtrudeGeometry(bodyShape,{depth:.42,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.075,bevelThickness:.065,curveSegments:12});
+  bodyGeo.translate(0,0,-.21);
+  const bodyMesh=new THREE.Mesh(bodyGeo,top);bodyMesh.castShadow=true;bodyMesh.receiveShadow=true;torso.add(bodyMesh);
   const skirt=[];
   if(girl){
     sphere(torso,.40,mat(0xfff9ef,.92),0,.02,.245,.78,.92,.3);
@@ -1044,7 +1053,14 @@ function createCharacter(kind){
   }
   const neck=new THREE.Mesh(new THREE.CylinderGeometry(.15,.17,.26,20),skin);neck.position.y=.54;torso.add(neck);
   const head=new THREE.Group();head.position.set(0,2.18,0);root.add(head);
-  sphere(head,.455,skin,0,0,0,.88,1.02,.82);
+  const faceShape=new THREE.Shape();
+  faceShape.moveTo(-.30,.31);faceShape.quadraticCurveTo(-.43,.17,-.39,-.13);
+  faceShape.quadraticCurveTo(-.34,-.43,-.12,-.49);faceShape.quadraticCurveTo(0,-.53,.12,-.49);
+  faceShape.quadraticCurveTo(.34,-.43,.39,-.13);faceShape.quadraticCurveTo(.43,.17,.30,.31);
+  faceShape.quadraticCurveTo(0,.48,-.30,.31);
+  const faceGeo=new THREE.ExtrudeGeometry(faceShape,{depth:.48,bevelEnabled:true,bevelSegments:4,steps:1,bevelSize:.095,bevelThickness:.085,curveSegments:16});
+  faceGeo.translate(0,0,-.24);
+  const faceMesh=new THREE.Mesh(faceGeo,skin);faceMesh.castShadow=true;head.add(faceMesh);
   sphere(head,.08,skin,-.405,-.04,0);sphere(head,.08,skin,.405,-.04,0);
   sphere(head,.465,hair,0,.285,-.035,1.02,.56,.94);
   if(girl){
