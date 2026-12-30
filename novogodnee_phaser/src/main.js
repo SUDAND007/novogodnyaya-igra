@@ -1115,13 +1115,13 @@ const characters={nikitka:createCharacter('nikitka'),milanka:createCharacter('mi
 characters.milanka.root.visible=false;
 let selectedCharacter='nikitka',activeCharacter=characters.nikitka;
 let hero=activeCharacter.root,torso=activeCharacter.torso,head=activeCharacter.head;
-let arms=activeCharacter.arms,legs=activeCharacter.legs;
+let arms=activeCharacter.arms,legs=activeCharacter.legs,face=activeCharacter.face,skirt=activeCharacter.skirt;
 function selectCharacter(which){
   if(!characters[which])return;
   characters[selectedCharacter].root.visible=false;
   selectedCharacter=which;activeCharacter=characters[which];
   hero=activeCharacter.root;torso=activeCharacter.torso;head=activeCharacter.head;
-  arms=activeCharacter.arms;legs=activeCharacter.legs;
+  arms=activeCharacter.arms;legs=activeCharacter.legs;face=activeCharacter.face;skirt=activeCharacter.skirt;
   hero.position.set(0,typeof heroY==='number'?heroY:0,4);
   hero.visible=true;
 }
@@ -1130,7 +1130,7 @@ shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.015,4);scene.add(shadow);
 
 const items=[];
 const itemMaterials={gift:mat(0xc83e50,.42,.06),mandarin:mat(0xff8a20,.62),icicle:new THREE.MeshPhysicalMaterial({color:0x9fe5f5,roughness:.12,metalness:.08,transparent:true,opacity:.9,transmission:.22,clearcoat:1})};
-const activeEffects=[];let reactionTimer=0;
+const activeEffects=[];let reactionTimer=0,reactionKind='';
 function makeItem(type,x,y,z){
  const g=new THREE.Group();g.position.set(x,y,z);g.userData={type,phase:Math.random()*6,trailClock:0};
  if(type==='gift'){
@@ -1163,11 +1163,24 @@ function burstEffect(type,x,y,z){
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.35,.035,7,24),new THREE.MeshBasicMaterial({color:colors[0],transparent:true,opacity:.85}));ring.rotation.x=Math.PI/2;group.add(ring);
  activeEffects.push({group,age:0,duration:.55});
 }
+function setFaceExpression(kind='neutral'){
+  const happy=kind==='happy',surprised=kind==='surprised',pleased=kind==='pleased';
+  face.mouthLine.visible=!surprised;face.mouthOpen.visible=surprised;face.lowerLip.visible=surprised;
+  face.mouthLine.scale.set(happy?1.38:pleased?1.18:1,happy?1.35:1,1);
+  face.mouthOpen.scale.set(surprised?1.0:.82,surprised?1.25:1,.24);
+  face.lowerLip.position.y=surprised?-.255:-.235;
+  face.brows.forEach((b,i)=>{
+    b.position.y=surprised?.19:happy?.17:.15;
+    b.rotation.z=(i===0?-1:1)*(surprised?.3:happy?.02:.12);
+  });
+  face.eyes.forEach(e=>e.scale.y=surprised?1.25:happy?1.08:1);
+  face.cheeks.forEach(c=>c.material.opacity=happy||pleased?.28:.12);
+}
 function reactToPickup(type){
- reactionTimer=.48;
- if(type==='gift'){torso.scale.set(1.1,1.12,1.1);arms[0].rotation.z=-.8;arms[1].rotation.z=.8;head.rotation.z=0;}
- else if(type==='mandarin'){torso.scale.set(1.04,1.05,1.04);arms[0].rotation.z=-.3;arms[1].rotation.z=.3;}
- else{torso.scale.set(.92,.9,.92);arms[0].rotation.z=.55;arms[1].rotation.z=-.55;head.rotation.z=.12;}
+  reactionTimer=.88;reactionKind=type;
+  if(type==='gift'){setFaceExpression('happy');torso.scale.set(1.08,1.12,1.08);}
+  else if(type==='mandarin'){setFaceExpression('pleased');torso.scale.set(1.045,1.06,1.045);}
+  else{setFaceExpression('surprised');torso.scale.set(.94,.91,.94);}
 }
 const snowCount=520, snowPositions=new Float32Array(snowCount*3);
 for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*27;snowPositions[i*3+1]=Math.random()*15;snowPositions[i*3+2]=(Math.random()-.5)*25;}
