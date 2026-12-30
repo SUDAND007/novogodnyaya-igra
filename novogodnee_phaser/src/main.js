@@ -1011,9 +1011,9 @@ function makeLoftY(sections, material, segments=40, closed=true){
     const bottom=vertices.length/3;vertices.push(0,sections[0][0],0);
     const top=vertices.length/3;vertices.push(0,sections[sections.length-1][0],0);
     for(let i=0;i<segments;i++){
-      indices.push(bottom,(i+1)%segments,i);
+      indices.push(bottom,i,(i+1)%segments);
       const base=(sections.length-1)*segments;
-      indices.push(top,base+i,base+(i+1)%segments);
+      indices.push(top,base+(i+1)%segments,base+i);
     }
   }
   const geo=new THREE.BufferGeometry();
@@ -1039,7 +1039,7 @@ function makeSweptTube(points,radius,material,radial=12){
   }
   for(let i=0;i<steps;i++)for(let j=0;j<radial;j++){
     const a=i*radial+j,b=i*radial+(j+1)%radial,d=(i+1)*radial+j,e=(i+1)*radial+(j+1)%radial;
-    indices.push(a,d,b,b,d,e);
+    indices.push(a,b,d,b,e,d);
   }
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
   geo.setIndex(indices);geo.computeVertexNormals();
@@ -1146,7 +1146,7 @@ function createCharacter(kind){
     head.add(makeSweptTube([[-.24,.16,.01],[-.25,-.02,.025],[-.23,-.16,.02]],.055,materials.hair,10));
     head.add(makeSweptTube([[.24,.16,.01],[.25,-.02,.025],[.23,-.16,.02]],.055,materials.hair,10));
   }
-  const face={eyes:[],brows:[],cheeks:[]};
+  const face={eyes:[],brows:[],cheeks:[],mouthLine:null,mouthOpen:null,lowerLip:null};
   for(const x of [-.13,.13]){
     const eye=new THREE.Group();eye.position.set(x,.045,.19);head.add(eye);
     const sclera=new THREE.Mesh(new THREE.SphereGeometry(.058,24,16),materials.eyeWhite);sclera.scale.set(1,.78,.34);eye.add(sclera);
@@ -1162,11 +1162,11 @@ function createCharacter(kind){
   head.add(makeSweptTube([[0,.03,.19],[0,-.025,.215],[0,-.075,.22]],.022,materials.skinShade,10));
   const noseTip=new THREE.Mesh(new THREE.SphereGeometry(.032,18,12),materials.skin);noseTip.position.set(0,-.075,.225);noseTip.scale.set(1,.72,.72);head.add(noseTip);
   const mouthLine=new THREE.Group();mouthLine.name='MouthSmile';mouthLine.position.set(0,-.205,.195);
-  mouthLine.add(makeSweptTube([[-.065,0,0],[-.032,-.014,.008],[0,-.018,.01],[.032,-.014,.008],[.065,0,0]],.009,materials.lip,8));head.add(mouthLine);
+  mouthLine.add(makeSweptTube([[-.065,0,0],[-.032,-.014,.008],[0,-.018,.01],[.032,-.014,.008],[.065,0,0]],.009,materials.lip,8));head.add(mouthLine);face.mouthLine=mouthLine;
   const mouthOpen=new THREE.Mesh(new THREE.SphereGeometry(.042,20,14),materials.mouth);mouthOpen.name='MouthOpen';
-  mouthOpen.position.set(0,-.205,.198);mouthOpen.scale.set(.9,1.15,.2);mouthOpen.visible=false;head.add(mouthOpen);
+  mouthOpen.position.set(0,-.205,.198);mouthOpen.scale.set(.9,1.15,.2);mouthOpen.visible=false;head.add(mouthOpen);face.mouthOpen=mouthOpen;
   const lowerLip=new THREE.Group();lowerLip.name='LowerLip';lowerLip.position.set(0,-.253,.2);
-  lowerLip.add(makeSweptTube([[-.04,0,0],[0,-.006,.004],[.04,0,0]],.009,materials.lip,8));lowerLip.visible=false;head.add(lowerLip);
+  lowerLip.add(makeSweptTube([[-.04,0,0],[0,-.006,.004],[.04,0,0]],.009,materials.lip,8));lowerLip.visible=false;head.add(lowerLip);face.lowerLip=lowerLip;
   if(girl){
     const frameMat=materials.glasses;
     for(const x of [-.13,.13]){
@@ -1295,7 +1295,7 @@ for(let row=0;row<5;row++){
 
 const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-card"><span class="hud-label">ТВОИ ОЧКИ</span><strong class="hud-value" id="score">0</strong><span class="hud-note">🎁 +15　🍊 +10　🧊 −20</span></div><div class="hud-actions"><div class="hud-help"><b>← →</b> или <b>A / D</b> — ходить<br><b>ПРОБЕЛ</b> или <b>↑</b> — прыгать</div><button class="touch-btn game-pause" id="pause-button">Ⅱ Пауза</button></div>';
 host.appendChild(hud);
-const overlay=document.createElement('div');overlay.className='game-overlay';overlay.innerHTML='<div class="overlay-panel"><div class="overlay-kicker">ЗИМНИЙ ДВОР</div><h1 id="overlay-title">Новогодняя история</h1><p id="overlay-text">Выбери персонажа и отправляйся собирать подарки!</p><div class="character-picker" id="character-picker" hidden><button class="character-choice selected" data-character="nikitka"><span class="character-preview nikitka-preview">Н</span><strong>Никитка</strong><small>Белая рубашка и лента выпускника</small></button><button class="character-choice" data-character="milanka"><span class="character-preview milanka-preview">М</span><strong>Миланка</strong><small>Розовый кардиган, очки и светлая юбка</small></button></div><button class="touch-btn secondary-action" id="choose-character">Выбор персонажа</button><button class="touch-btn primary-action" id="overlay-action">Играть</button></div></div>';
+const overlay=document.createElement('div');overlay.className='game-overlay';overlay.innerHTML='<div class="overlay-panel"><div class="overlay-kicker">ЗИМНИЙ ДВОР</div><h1 id="overlay-title">Новогодняя история</h1><p id="overlay-text">Выбери персонажа и отправляйся собирать подарки!</p><div class="character-picker" id="character-picker" hidden><button class="character-choice selected" data-character="nikitka"><span class="character-preview nikitka-preview">Н</span><strong>Никитка</strong><small>Белая рубашка, галстук и чёрные брюки</small></button><button class="character-choice" data-character="milanka"><span class="character-preview milanka-preview">М</span><strong>Миланка</strong><small>Розовый кардиган, очки и светлая юбка</small></button></div><button class="touch-btn secondary-action" id="choose-character">Выбор персонажа</button><button class="touch-btn primary-action" id="overlay-action">Играть</button></div></div>';
 host.appendChild(overlay);
 const controls=document.createElement('div');controls.id='controls';controls.innerHTML='<div class="control-side"><button class="touch-btn" data-key="left">←</button><button class="touch-btn" data-key="right">→</button></div><button class="touch-btn" data-key="jump">↑</button>';host.appendChild(controls);
 const scoreNode=hud.querySelector('#score');
