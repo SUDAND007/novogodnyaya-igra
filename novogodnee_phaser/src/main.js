@@ -175,13 +175,13 @@ const distantSnow = new THREE.Mesh(
 distantSnow.position.set(0, 5.45, -28.0);
 distantSnow.receiveShadow = true;
 scene.add(distantSnow);
-// Snow-covered side extensions close the exposed map edges to the left and right.
+// Wide snow-covered wings continue the terrain well beyond both ends of the mountain.
 for (const side of [-1, 1]) {
   const sideSnow = new THREE.Mesh(
-    new THREE.BoxGeometry(12, .2, 13.5),
+    new THREE.BoxGeometry(34, .24, 19),
     snowMat
   );
-  sideSnow.position.set(side * 52, 5.45, -27.7);
+  sideSnow.position.set(side * 58, 5.43, -28.0);
   sideSnow.receiveShadow = true;
   scene.add(sideSnow);
 }
@@ -222,6 +222,18 @@ for (let i = 0, x = -43; x <= 43; i++, x += 2.35) {
 for (const side of [-1, 1]) {
   for (let i = 0, z = -22.5; z >= -33.5; i++, z -= 2.0) {
     addDistantPine(side * (46.5 + (i % 2) * 1.0), z, 0.95 + (i % 3) * 0.12);
+  }
+}
+// Dense side groves stand on the new snow wings, in front of the exposed mountain ends.
+// Two staggered rows make the left and right background read as a continuous snowy forest.
+for (const side of [-1, 1]) {
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 7; i++) {
+      const x = side * (44.5 + i * 3.0);
+      const z = -26.4 - row * 2.55 - (i % 2) * 0.55;
+      const scale = 1.0 + ((i + row) % 3) * 0.13;
+      addDistantPine(x, z, scale);
+    }
   }
 }
 // Three clearly readable entrances: right and left stairwells, plus a central parcel door.
