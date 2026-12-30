@@ -990,147 +990,220 @@ function limb(parent,a,b,r,material){
   m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
   m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
 }
+// Custom full-body character meshes: shaped loft surfaces, swept fabric and independent rig pivots.
+function makeLoftY(sections, material, segments=40, closed=true){
+  const vertices=[],indices=[];
+  for(const section of sections){
+    const [y,rx,rz,cx=0,cz=0]=section;
+    for(let i=0;i<segments;i++){
+      const angle=i/segments*Math.PI*2;
+      vertices.push(cx+Math.cos(angle)*rx,y,cz+Math.sin(angle)*rz);
+    }
+  }
+  for(let row=0;row<sections.length-1;row++){
+    for(let i=0;i<segments;i++){
+      const a=row*segments+i,b=row*segments+(i+1)%segments;
+      const d=(row+1)*segments+i,e=(row+1)*segments+(i+1)%segments;
+      indices.push(a,d,b,b,d,e);
+    }
+  }
+  if(closed){
+    const bottom=vertices.length/3;vertices.push(0,sections[0][0],0);
+    const top=vertices.length/3;vertices.push(0,sections[sections.length-1][0],0);
+    for(let i=0;i<segments;i++){
+      indices.push(bottom,(i+1)%segments,i);
+      const base=(sections.length-1)*segments;
+      indices.push(top,base+i,base+(i+1)%segments);
+    }
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,material);mesh.castShadow=true;mesh.receiveShadow=true;
+  return mesh;
+}
+function makeSweptTube(points,radius,material,radial=12){
+  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+  const steps=Math.max(16,points.length*7),vertices=[],indices=[];
+  for(let i=0;i<=steps;i++){
+    const t=i/steps,p=curve.getPointAt(t),tangent=curve.getTangentAt(t).normalize();
+    const reference=Math.abs(tangent.z)<.88?new THREE.Vector3(0,0,1):new THREE.Vector3(0,1,0);
+    const u=new THREE.Vector3().crossVectors(tangent,reference).normalize();
+    const v=new THREE.Vector3().crossVectors(tangent,u).normalize();
+    const taper=.82+.18*Math.sin(Math.PI*t);
+    for(let j=0;j<radial;j++){
+      const angle=j/radial*Math.PI*2;
+      const offset=u.clone().multiplyScalar(Math.cos(angle)*radius*taper).add(v.clone().multiplyScalar(Math.sin(angle)*radius*taper));
+      vertices.push(p.x+offset.x,p.y+offset.y,p.z+offset.z);
+    }
+  }
+  for(let i=0;i<steps;i++)for(let j=0;j<radial;j++){
+    const a=i*radial+j,b=i*radial+(j+1)%radial,d=(i+1)*radial+j,e=(i+1)*radial+(j+1)%radial;
+    indices.push(a,d,b,b,d,e);
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,material);mesh.castShadow=true;mesh.receiveShadow=true;return mesh;
+}
+function makeShoe(material){
+  const geo=new THREE.SphereGeometry(1,28,18);
+  geo.scale(.135,.085,.245);
+  const mesh=new THREE.Mesh(geo,material);mesh.position.set(0,-.73,.11);mesh.castShadow=true;return mesh;
+}
 function createCharacter(kind){
-  const girl=kind==='milanka',root=new THREE.Group();root.position.set(0,0,4);scene.add(root);
-  const skin=girl?mat(0xe0b092,.82):skinMat;
-  const hair=new THREE.MeshStandardMaterial({color:girl?0xb58a55:0x9a805d,roughness:.92});
-  const top=girl?mat(0xeab4c7,.82):shirtWhite;
-  const trousers=girl?mat(0xf3efe7,.9):mat(0x20232b,.86);
-  const shoes=girl?mat(0xf4f3ef,.66):mat(0x20232b,.66);
-  const torso=new THREE.Group();torso.position.y=1.12;root.add(torso);
-  let tieMesh=null;
-  const bodyShape=new THREE.Shape();
-  bodyShape.moveTo(-.23,.48);bodyShape.quadraticCurveTo(-.32,.44,-.33,.27);
-  bodyShape.lineTo(-.28,-.28);bodyShape.quadraticCurveTo(-.25,-.43,-.16,-.46);
-  bodyShape.lineTo(.16,-.46);bodyShape.quadraticCurveTo(.25,-.43,.28,-.28);
-  bodyShape.lineTo(.33,.27);bodyShape.quadraticCurveTo(.32,.44,.23,.48);
-  bodyShape.quadraticCurveTo(0,.53,-.23,.48);
-  const bodyGeo=new THREE.ExtrudeGeometry(bodyShape,{depth:.29,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.028,bevelThickness:.025,curveSegments:16});
-  bodyGeo.translate(0,0,-.21);
-  const bodyMesh=new THREE.Mesh(bodyGeo,top);bodyMesh.castShadow=true;bodyMesh.receiveShadow=true;torso.add(bodyMesh);
-  const skirt=[];
-  if(girl){
-    sphere(torso,.40,mat(0xfff9ef,.92),0,.02,.245,.78,.92,.3);
-    box(.16,.76,.07,top,-.23,.02,.34,torso);box(.16,.76,.07,top,.23,.02,.34,torso);
-    const collarA=new THREE.Mesh(new THREE.CapsuleGeometry(.04,.18,4,8),mat(0xf8e5e8));
-    collarA.position.set(-.12,.41,.37);collarA.rotation.z=-.35;torso.add(collarA);
-    const collarB=collarA.clone();collarB.position.x=.12;collarB.rotation.z=.35;torso.add(collarB);
-    for(const y of [-.18,.02,.22,.38])sphere(torso,.028,mat(0xd8c2a9,.45,.2),.13,y,.39);
-    for(const side of [-1,1]){
-      const cuff=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.12,4,8),mat(0xe9a9c2));
-      cuff.position.set(side*.28,-.31,.1);cuff.rotation.z=side*.15;torso.add(cuff);
+  const girl=kind==='milanka',root=new THREE.Group();root.name=girl?'MilankaRoot':'NikitkaRoot';
+  root.position.set(0,0,4);scene.add(root);
+  const M=(color,rough=.82,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+  const materials={
+    skin:M(girl?0xe0b092:0xd9a17f,.9),skinShade:M(0xb77b61,.9),
+    hair:M(girl?0xb58a55:0x9a805d,.9),shirt:M(0xf7f6f1,.85),shirtShade:M(0xdce1e2,.9),
+    tie:M(0x171b22,.72),pants:M(0x20232b,.9),shoe:M(girl?0xf7f7f2:0x20232b,.58),
+    pink:M(0xe9b0c5,.88),pinkLight:M(0xf5dce4,.9),ivory:M(0xfff9ef,.93),
+    skirt:M(0xf5f1e9,.9),skirtShade:M(0xdedbd2,.94),
+    eyeWhite:M(0xfbfaf6,.35),iris:M(0x705b49,.28),pupil:M(0x20232a,.2),white:M(0xffffff,.2),
+    brow:M(girl?0x9a714c:0x80664c,.9),blush:M(0xe4a2a3,.95),
+    mouth:M(0x713b40,.88),lip:M(0xc77f7b,.9),glasses:M(0xe1b8c8,.35,.15),pearl:M(0xf8f0db,.25,.12)
+  };
+  const torso=new THREE.Group();torso.name='TorsoPivot';torso.position.y=1.18;root.add(torso);
+  // Lean anatomical silhouette under the clothing, tapering at the waist.
+  torso.add(makeLoftY([[-.56,.18,.115],[-.48,.215,.14],[-.28,.232,.145],[0,.255,.155],[.24,.295,.16],[.42,.315,.145],[.51,.255,.12]],materials.skin,48));
+  const shirtSections=[[-.55,.205,.135],[-.47,.235,.15],[-.24,.25,.162],[0,.27,.17],[.24,.315,.17],[.42,.33,.15],[.50,.27,.125]];
+  if(!girl){
+    torso.add(makeLoftY(shirtSections,materials.shirt,52));
+    const placket=makeLoftY([[-.38,.014,.009,0,.174],[.35,.014,.009,0,.174]],materials.shirtShade,18);
+    torso.add(placket);
+    for(const y of [-.27,-.08,.11,.30]){
+      const button=new THREE.Mesh(new THREE.SphereGeometry(.013,12,8),materials.shirtShade);
+      button.position.set(0,y,.19);torso.add(button);
     }
-    const skirtMat=new THREE.MeshStandardMaterial({color:0xf6f2e9,roughness:.88,side:THREE.DoubleSide});
-    for(let i=0;i<3;i++){
-      const layer=new THREE.Mesh(new THREE.CylinderGeometry(.31+i*.045,.48+i*.055,.22,32,3,true),skirtMat);
-      layer.position.y=.48-i*.14;layer.castShadow=true;root.add(layer);skirt.push(layer);
-      const hem=new THREE.Mesh(new THREE.TorusGeometry(.48+i*.055,.014,6,40),shirtWhite);
-      hem.rotation.x=Math.PI/2;hem.position.y=.365-i*.14;root.add(hem);
-      for(let k=0;k<12;k++){
-        const angle=k*Math.PI/6;
-        const pleat=new THREE.Mesh(new THREE.CylinderGeometry(.006,.012,.16,5),mat(0xd8d7d0,.92));
-        pleat.position.set(Math.sin(angle)*(.39+i*.05),.48-i*.14,Math.cos(angle)*(.39+i*.05));
-        pleat.rotation.z=Math.sin(angle)*.12;root.add(pleat);
-      }
-    }
+    torso.add(makeSweptTube([[-.13,.45,.15],[-.18,.34,.19],[-.085,.20,.205]],.042,materials.shirt,12));
+    torso.add(makeSweptTube([[.13,.45,.15],[.18,.34,.19],[.085,.20,.205]],.042,materials.shirt,12));
+    const tieShape=new THREE.Shape();tieShape.moveTo(-.035,.36);tieShape.lineTo(.035,.36);tieShape.lineTo(.075,-.30);tieShape.lineTo(0,-.40);tieShape.lineTo(-.075,-.30);tieShape.closePath();
+    const tie=new THREE.Mesh(new THREE.ShapeGeometry(tieShape),materials.tie);tie.name='BlackTie';tie.position.set(0,.015,.193);tie.material.side=THREE.DoubleSide;torso.add(tie);
+    const tieKnot=new THREE.Mesh(new THREE.SphereGeometry(.045,16,12),materials.tie);tieKnot.position.set(0,.40,.205);tieKnot.scale.set(1,.8,.42);torso.add(tieKnot);
+    const pocketShape=new THREE.Shape();pocketShape.moveTo(.18,.12);pocketShape.lineTo(.30,.12);pocketShape.lineTo(.30,-.04);pocketShape.lineTo(.18,-.04);pocketShape.closePath();
+    const pocket=new THREE.Mesh(new THREE.ShapeGeometry(pocketShape),materials.shirtShade);
+    pocket.position.z=.174;pocket.material.side=THREE.DoubleSide;torso.add(pocket);
+    for(const side of [-1,1])torso.add(makeSweptTube([[side*.47,-.15,.02],[side*.48,-.22,.025]],.085,materials.shirtShade,10));
   }else{
-    // Nikitka's white formal shirt, black tie, collar, cuffs and breast pocket.
-    box(.16,.74,.05,shirtWhite,0,.02,.34,torso);
-    const collar=mat(0xffffff,.8);
-    const c1=new THREE.Mesh(new THREE.BoxGeometry(.18,.2,.07),collar);c1.position.set(-.12,.43,.33);c1.rotation.z=-.34;torso.add(c1);
-    const c2=c1.clone();c2.position.x=.12;c2.rotation.z=.34;torso.add(c2);
-    const tieShape=new THREE.Shape();tieShape.moveTo(-.055,.43);tieShape.lineTo(.055,.43);tieShape.lineTo(.09,-.34);tieShape.lineTo(0,-.48);tieShape.lineTo(-.09,-.34);tieShape.closePath();
-    tieMesh=new THREE.Mesh(new THREE.ShapeGeometry(tieShape),mat(0x171b22,.72));tieMesh.position.set(0,.1,.39);torso.add(tieMesh);
-    const knot=new THREE.Mesh(new THREE.BoxGeometry(.105,.12,.045),mat(0x22262b,.7));knot.position.set(0,.43,.4);torso.add(knot);
-    box(.28,.2,.025,shirtWhite,.27,-.02,.345,torso);
-    box(.27,.018,.025,mat(0xd8dfe3),.27,-.12,.36,torso);
-    for(const y of [-.25,-.05,.15])sphere(torso,.018,mat(0xb8c0c5,.5,.18),-.11,y,.39);
+    torso.add(makeLoftY(shirtSections,materials.pink,52));
+    const blouse=makeLoftY([[-.43,.105,.018,0,.16],[-.25,.115,.02,0,.17],[.02,.12,.02,0,.18],[.30,.135,.02,0,.16]],materials.ivory,32);
+    torso.add(blouse);
     for(const side of [-1,1]){
-      const cuff=new THREE.Mesh(new THREE.CapsuleGeometry(.07,.16,4,8),shirtWhite);
-      cuff.position.set(side*.48,-.17,.04);cuff.rotation.z=side*.2;torso.add(cuff);
+      torso.add(makeSweptTube([[side*.18,.42,.13],[side*.13,.30,.195],[side*.12,.04,.205],[side*.17,-.37,.17]],.055,materials.pinkLight,12));
+      torso.add(makeSweptTube([[side*.28,-.35,.04],[side*.30,-.43,.045],[side*.32,-.49,.04]],.075,materials.pinkLight,12));
     }
-    // No graduation sash: shirt and tie remain fully visible.
+    for(const y of [-.24,-.05,.14,.32]){
+      const button=new THREE.Mesh(new THREE.SphereGeometry(.018,12,8),materials.pearl);
+      button.position.set(.19,y,.21);torso.add(button);
+    }
+    for(let i=0;i<15;i++){
+      const angle=Math.PI+i*Math.PI/14;
+      const bead=new THREE.Mesh(new THREE.SphereGeometry(.019,12,8),materials.pearl);
+      bead.position.set(Math.cos(angle)*.235,.43+Math.sin(angle)*.085,.17);torso.add(bead);
+    }
   }
-  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.15,.17,.26,20),skin);neck.position.y=.54;torso.add(neck);
-  const head=new THREE.Group();head.position.set(0,2.18,0);root.add(head);
-  const faceShape=new THREE.Shape();
-  faceShape.moveTo(-.22,.31);faceShape.quadraticCurveTo(-.32,.17,-.29,-.13);
-  faceShape.quadraticCurveTo(-.25,-.39,-.09,-.44);faceShape.quadraticCurveTo(0,-.47,.09,-.44);
-  faceShape.quadraticCurveTo(.25,-.39,.29,-.13);faceShape.quadraticCurveTo(.32,.17,.22,.31);
-  faceShape.quadraticCurveTo(0,.42,-.22,.31);
-  const faceGeo=new THREE.ExtrudeGeometry(faceShape,{depth:.30,bevelEnabled:true,bevelSegments:4,steps:1,bevelSize:.035,bevelThickness:.025,curveSegments:18});
-  faceGeo.translate(0,0,-.24);
-  const faceMesh=new THREE.Mesh(faceGeo,skin);faceMesh.castShadow=true;head.add(faceMesh);
-  sphere(head,.065,skin,-.30,-.04,0);sphere(head,.065,skin,.30,-.04,0);
-  sphere(head,.36,hair,0,.285,-.035,1.02,.56,.94);
-  if(girl){
-    sphere(head,.18,hair,-.35,.04,.05,.8,1.5,.9);sphere(head,.18,hair,.37,.02,.02,.8,1.6,.88);
-    for(let i=0;i<8;i++){
-      const lock=sphere(head,.13-i*.006,hair,.30+i*.03,-.28-i*.13,.035+i*.009,.86,1.65,.88);
-      lock.rotation.z=-.16;
-    }
-    sphere(head,.16,hair,.34,-.88,-.02,.85,1.4,.85);
-    for(let i=0;i<5;i++){
-      const curl=sphere(head,.095,hair,.37+i*.025,-.91-i*.085,.01,.95,1.3,.92);
-      curl.rotation.z=-.3;
-    }
-  }else{
-    for(let i=0;i<11;i++){
-      const x=-.38+i*.076;
-      const lock=sphere(head,.098,hair,x,.28+Math.sin(i*.42)*.045,.22,.98,.82,.86);
-      lock.rotation.z=(i-5)*.035;
-    }
-    sphere(head,.12,hair,-.39,.02,.01,.75,1.4,.85);sphere(head,.12,hair,.39,.02,.01,.75,1.4,.85);
-  }
-  const eyes=[],brows=[],cheeks=[];
-  for(const x of [-.15,.15]){
-    const eye=new THREE.Group();eye.position.set(x,.045,.36);head.add(eye);
-    sphere(eye,.046,shirtWhite,0,0,0,1,.84,.42);
-    sphere(eye,.023,eyeMat,0,-.002,.035,1,1,.55);
-    sphere(eye,.009,shirtWhite,-.006,.009,.047,1,1,.5);
-    eyes.push(eye);
-    const brow=new THREE.Group();brow.position.set(x,.15,.365);head.add(brow);
-    const browMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.019,.105,4,8),hair);
-    browMesh.rotation.z=x<0?-.12:.12;brow.add(browMesh);brows.push(brow);
-    const cheek=sphere(head,.07,mat(girl?0xe9a4a8:0xd9a18b,.95),x*.95,-.13,.345,1.25,.58,.25);
-    cheek.material.transparent=true;cheek.material.opacity=.18;cheeks.push(cheek);
-  }
-  sphere(head,.043,skinShade,0,-.085,.385,.75,.9,.65);
-  const mouthLine=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-.085,-.19,.354),new THREE.Vector3(0,-.22,.375),new THREE.Vector3(.085,-.19,.354)
-  ]),12,.012,6,false),mat(0x8e5148));
-  head.add(mouthLine);
-  const mouthOpen=sphere(head,.075,mat(0x713f43,.9),0,-.195,.372,.82,1.05,.24);mouthOpen.visible=false;
-  const lowerLip=sphere(head,.065,mat(0xc77f7b,.9),0,-.235,.374,1,.22,.2);lowerLip.visible=false;
-  if(girl){
-    const frame=mat(0xe5bdca,.32,.12);
-    for(const x of [-.155,.155]){
-      const ring=new THREE.Mesh(new THREE.TorusGeometry(.145,.018,8,28),frame);ring.position.set(x,.035,.414);head.add(ring);
-    }
-    box(.12,.025,.025,frame,0,.045,.425,head);
-    for(const x of [-.21,.21])box(.065,.018,.02,frame,x,.055,.39,head);
-    for(let i=0;i<13;i++){const angle=Math.PI+i/12*Math.PI;sphere(torso,.023,shirtWhite,Math.cos(angle)*.3,.47+Math.sin(angle)*.1,.28);}
-  }
-  const arms=[],legs=[];
+  const neck=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.18,6,14),materials.skin);
+  neck.position.set(0,.53,0);torso.add(neck);
+  const arms=[];
   for(const side of [-1,1]){
-    const arm=new THREE.Group();arm.position.set(side*.43,.33,.02);torso.add(arm);
-    limb(arm,[0,0,0],[side*.21,-.46,.06],.135,top);
-    sphere(arm,.14,skin,side*.21,-.47,.08);
-    for(let finger=0;finger<3;finger++){
-      const fingertip=sphere(arm,.045,skin,side*.21+(finger-1)*.052,-.565,.12,.78,1.35,.78);
-      fingertip.rotation.z=(finger-1)*-.18;
+    const label=side<0?'Left':'Right',arm=new THREE.Group();arm.name=label+'ArmPivot';
+    arm.position.set(side*.32,.34,0);torso.add(arm);
+    arm.add(makeSweptTube([[0,0,0],[side*.025,-.18,.005],[side*.045,-.40,.02],[side*.065,-.58,.025]],.105,girl?materials.pink:materials.shirt,16));
+    arm.add(makeSweptTube([[side*.055,-.52,.025],[side*.06,-.61,.03]],.095,girl?materials.pinkLight:materials.shirtShade,12));
+    const hand=new THREE.Group();hand.position.set(side*.07,-.64,.04);hand.name=label+'HandPivot';arm.add(hand);
+    hand.add(makeLoftY([[-.09,.055,.04],[-.04,.073,.052],[.045,.065,.045]],materials.skin,28));
+    for(let i=0;i<4;i++){
+      const x=(i-1.5)*.032;
+      hand.add(makeSweptTube([[x,-.01,.035],[x+.005,-.065,.044],[x-.003,-.105,.038]],.014,materials.skin,8));
     }
+    hand.add(makeSweptTube([[side*.055,.015,.02],[side*.095,-.025,.035],[side*.085,-.075,.04]],.022,materials.skin,9));
     arms.push(arm);
   }
+  const head=new THREE.Group();head.name='HeadPivot';head.position.set(0,2.38,0);root.add(head);
+  head.add(makeLoftY([[-.45,.115,.13],[-.38,.17,.16],[-.22,.22,.185],[0,.245,.195],[.21,.235,.185],[.37,.19,.15],[.44,.125,.11]],materials.skin,56));
   for(const side of [-1,1]){
-    const leg=new THREE.Group();leg.position.set(side*.22,.47,0);root.add(leg);
-    limb(leg,[0,0,0],[side*.035,-.35,0],.15,trousers);
-    box(.32,.16,.49,shoes,side*.035,-.39,.12,leg);
-    if(girl)box(.27,.045,.26,shirtWhite,side*.035,-.31,.17,leg);
+    const ear=new THREE.Mesh(new THREE.SphereGeometry(.065,20,14),materials.skin);
+    ear.position.set(side*.244,-.04,.005);ear.scale.set(.64,1,.62);head.add(ear);
+    const inner=new THREE.Mesh(new THREE.SphereGeometry(.027,16,10),materials.skinShade);
+    inner.position.set(side*.26,-.04,.045);inner.scale.set(.65,1,.4);head.add(inner);
+  }
+  head.add(makeLoftY([[.13,.245,.19],[.23,.27,.205],[.34,.235,.175],[.43,.16,.12],[.50,.075,.05],[.52,.008,.008]],materials.hair,52));
+  if(girl){
+    head.add(makeSweptTube([[-.21,.31,.06],[-.28,.06,.08],[-.29,-.25,.05],[-.31,-.50,0]],.072,materials.hair,14));
+    head.add(makeSweptTube([[.22,.32,.06],[.28,.08,.08],[.30,-.18,.09],[.32,-.39,.06]],.072,materials.hair,14));
+    head.add(makeSweptTube([[.22,.28,-.08],[.28,0,-.10],[.32,-.34,-.08],[.37,-.66,-.02],[.32,-.88,-.06]],.095,materials.hair,16));
+    head.add(makeSweptTube([[.18,.16,.08],[.32,-.08,.13],[.39,-.32,.15],[.49,-.48,.16],[.46,-.62,.13],[.34,-.68,.10]],.09,materials.hair,16));
+    for(let i=0;i<6;i++){
+      const x=-.19+i*.075;
+      head.add(makeSweptTube([[x,.40,.09],[x+.015,.30,.17],[x+.035,.18,.19]],.027,materials.hair,9));
+    }
+  }else{
+    for(let i=0;i<9;i++){
+      const x=-.25+i*.062;
+      head.add(makeSweptTube([[x,.40,.075],[x+.008,.32,.17],[x+.018,.22,.19]],.033,materials.hair,10));
+    }
+    head.add(makeSweptTube([[-.24,.16,.01],[-.25,-.02,.025],[-.23,-.16,.02]],.055,materials.hair,10));
+    head.add(makeSweptTube([[.24,.16,.01],[.25,-.02,.025],[.23,-.16,.02]],.055,materials.hair,10));
+  }
+  const face={eyes:[],brows:[],cheeks:[]};
+  for(const x of [-.13,.13]){
+    const eye=new THREE.Group();eye.position.set(x,.045,.19);head.add(eye);
+    const sclera=new THREE.Mesh(new THREE.SphereGeometry(.058,24,16),materials.eyeWhite);sclera.scale.set(1,.78,.34);eye.add(sclera);
+    const iris=new THREE.Mesh(new THREE.SphereGeometry(.025,20,14),materials.iris);iris.position.set(0,-.002,.019);iris.scale.set(1,1,.55);eye.add(iris);
+    const pupil=new THREE.Mesh(new THREE.SphereGeometry(.013,16,12),materials.pupil);pupil.position.set(0,-.002,.032);pupil.scale.z=.5;eye.add(pupil);
+    const sparkle=new THREE.Mesh(new THREE.SphereGeometry(.007,10,8),materials.white);sparkle.position.set(-.007,.01,.04);eye.add(sparkle);
+    face.eyes.push(eye);
+    const brow=new THREE.Group();brow.position.set(0,.148,.194);head.add(brow);
+    brow.add(makeSweptTube([[-.055,0,0],[0,.014,.008],[.055,0,0]],.013,materials.hair,8));face.brows.push(brow);
+    const cheek=new THREE.Mesh(new THREE.SphereGeometry(.055,18,12),materials.blush);
+    cheek.position.set(x*1.12,-.14,.183);cheek.scale.set(1.25,.52,.16);cheek.material.transparent=true;cheek.material.opacity=.12;head.add(cheek);face.cheeks.push(cheek);
+  }
+  head.add(makeSweptTube([[0,.03,.19],[0,-.025,.215],[0,-.075,.22]],.022,materials.skinShade,10));
+  const noseTip=new THREE.Mesh(new THREE.SphereGeometry(.032,18,12),materials.skin);noseTip.position.set(0,-.075,.225);noseTip.scale.set(1,.72,.72);head.add(noseTip);
+  const mouthLine=new THREE.Group();mouthLine.name='MouthSmile';mouthLine.position.set(0,-.205,.195);
+  mouthLine.add(makeSweptTube([[-.065,0,0],[-.032,-.014,.008],[0,-.018,.01],[.032,-.014,.008],[.065,0,0]],.009,materials.lip,8));head.add(mouthLine);
+  const mouthOpen=new THREE.Mesh(new THREE.SphereGeometry(.042,20,14),materials.mouth);mouthOpen.name='MouthOpen';
+  mouthOpen.position.set(0,-.205,.198);mouthOpen.scale.set(.9,1.15,.2);mouthOpen.visible=false;head.add(mouthOpen);
+  const lowerLip=new THREE.Group();lowerLip.name='LowerLip';lowerLip.position.set(0,-.253,.2);
+  lowerLip.add(makeSweptTube([[-.04,0,0],[0,-.006,.004],[.04,0,0]],.009,materials.lip,8));lowerLip.visible=false;head.add(lowerLip);
+  if(girl){
+    const frameMat=materials.glasses;
+    for(const x of [-.13,.13]){
+      const frame=new THREE.Mesh(new THREE.TorusGeometry(.074,.008,8,32),frameMat);frame.position.set(x,.045,.228);head.add(frame);
+      head.add(makeSweptTube([[x<0?-.2:.2,.045,.21],[x<0?-.27:.27,.04,.15],[x<0?-.30:.30,.025,.02]],.007,frameMat,8));
+    }
+    head.add(makeSweptTube([[-.055,.045,.23],[0,.052,.24],[.055,.045,.23]],.007,frameMat,8));
+  }
+  const legs=[];
+  for(const side of [-1,1]){
+    const label=side<0?'Left':'Right',leg=new THREE.Group();leg.name=label+'LegPivot';
+    leg.position.set(side*.16,.78,0);root.add(leg);
+    if(girl){
+      leg.add(makeLoftY([[-.68,.07,.07],[-.58,.078,.073],[-.34,.09,.08],[-.12,.105,.09],[.02,.10,.09]],materials.skin,36));
+      leg.add(makeShoe(materials.shoe));
+      leg.add(makeSweptTube([[-.07,-.69,.2],[0,-.68,.25],[.07,-.69,.2]],.009,materials.shirtShade,8));
+    }else{
+      leg.add(makeLoftY([[-.74,.095,.105],[-.68,.105,.115],[-.42,.12,.13],[-.18,.14,.14],[.04,.15,.145]],materials.pants,40));
+      leg.add(makeSweptTube([[side*.015,-.15,.13],[side*.015,-.38,.125],[side*.01,-.68,.11]],.007,materials.shirtShade,8));
+      leg.add(makeShoe(materials.shoe));
+    }
     legs.push(leg);
   }
-  const face={eyes,brows,cheeks,mouthLine,mouthOpen,lowerLip};
-  return {root,torso,head,arms,legs,face,skirt,tie:girl?null:tieMesh};
+  const skirt=[];
+  if(girl){
+    const skirtPivot=new THREE.Group();skirtPivot.name='SkirtPivot';skirtPivot.position.set(0,.91,0);root.add(skirtPivot);
+    for(let tier=0;tier<3;tier++){
+      const upper=.235-tier*.04,lower=.34+tier*.065,y=-tier*.15;
+      const layer=makeLoftY([[y,upper,upper*.62],[y-.09,lower*.9,lower*.58],[y-.18,lower,lower*.62]],materials.skirt,56,false);
+      layer.name='SkirtLayer'+tier;skirtPivot.add(layer);
+      const hem=new THREE.Mesh(new THREE.TorusGeometry(lower,.009,6,42),materials.skirtShade);
+      hem.rotation.x=Math.PI/2;hem.position.y=y-.18;skirtPivot.add(hem);
+    }
+    skirt.push(skirtPivot);
+  }
+  const tie=girl?null:torso.getObjectByName('BlackTie');
+  return {root,torso,head,arms,legs,face,skirt,tie};
 }
 const characters={nikitka:createCharacter('nikitka'),milanka:createCharacter('milanka')};
 characters.milanka.root.visible=false;
