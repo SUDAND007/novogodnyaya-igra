@@ -196,6 +196,42 @@ snowyHill.position.x = -120;
 snowyHill.receiveShadow = true;
 snowyHill.castShadow = true;
 scene.add(snowyHill);
+// Two compacted diagonal footpaths climb the hill from the lower courtyard
+// toward the raised houses: one branches left, the other right.
+const hillPathMat = mat(0x89969d);
+function addHillPath(xTop, xBottom) {
+  const zTop = -20.35;
+  const zBottom = -12.25;
+  const yOnHill = z => 5.43 + (z + 20.5) * (5.55 / 8.5) + .055;
+  const segments = 12;
+  for (let i = 0; i < segments; i++) {
+    const t0 = i / segments;
+    const t1 = (i + 1) / segments;
+    const x0 = THREE.MathUtils.lerp(xTop, xBottom, t0);
+    const x1 = THREE.MathUtils.lerp(xTop, xBottom, t1);
+    const z0 = THREE.MathUtils.lerp(zTop, zBottom, t0);
+    const z1 = THREE.MathUtils.lerp(zTop, zBottom, t1);
+    const y0 = yOnHill(z0);
+    const y1 = yOnHill(z1);
+    const start = new THREE.Vector3(x0, y0, z0);
+    const end = new THREE.Vector3(x1, y1, z1);
+    const delta = new THREE.Vector3().subVectors(end, start);
+    const pathSegment = new THREE.Mesh(
+      new THREE.BoxGeometry(1.65, .055, delta.length() + .035),
+      hillPathMat
+    );
+    pathSegment.position.copy(start).add(end).multiplyScalar(.5);
+    pathSegment.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 0, 1),
+      delta.normalize()
+    );
+    pathSegment.receiveShadow = true;
+    pathSegment.castShadow = true;
+    scene.add(pathSegment);
+  }
+}
+addHillPath(-8.5, -18.0);
+addHillPath(3.0, 15.5);
 // Wide snow-covered wings continue the terrain well beyond both ends of the mountain.
 for (const side of [-1, 1]) {
   const sideSnow = new THREE.Mesh(
