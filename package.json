@@ -1,0 +1,17 @@
+{
+  "name": "novogodnyaya-istoriya",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite novogodnee_phaser --host 0.0.0.0",
+    "build": "vite build novogodnee_phaser",
+    "preview": "vite preview novogodnee_phaser --host 0.0.0.0"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "vite": "^6.1.0"
+  }
+}
