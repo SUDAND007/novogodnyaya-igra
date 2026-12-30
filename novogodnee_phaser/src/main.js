@@ -169,10 +169,10 @@ for (const [x, z, scale] of [
 }
 // Raised snowy terrain supports the distant houses and fills the gaps between them.
 const distantSnow = new THREE.Mesh(
-  new THREE.BoxGeometry(104, .2, 10.5),
+  new THREE.BoxGeometry(184, .2, 12.0),
   snowMat
 );
-distantSnow.position.set(0, 5.45, -28.0);
+distantSnow.position.set(0, 5.45, -29.0);
 distantSnow.receiveShadow = true;
 scene.add(distantSnow);
 // Wide snow-covered wings continue the terrain well beyond both ends of the mountain.
@@ -228,9 +228,9 @@ for (const side of [-1, 1]) {
 // Two staggered rows make the left and right background read as a continuous snowy forest.
 for (const side of [-1, 1]) {
   for (let row = 0; row < 2; row++) {
-    for (let i = 0; i < 7; i++) {
-      const x = side * (44.5 + i * 3.0);
-      const z = -26.4 - row * 2.55 - (i % 2) * 0.55;
+    for (let i = 0; i < 15; i++) {
+      const x = side * (43.5 + i * 3.0);
+      const z = -27.0 - row * 2.55 - (i % 2) * 0.55;
       const scale = 1.0 + ((i + row) % 3) * 0.13;
       addDistantPine(x, z, scale);
     }
