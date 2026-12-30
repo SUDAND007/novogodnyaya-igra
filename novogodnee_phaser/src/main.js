@@ -304,7 +304,7 @@ for(let floor=0;floor<5;floor++){
     const x=-9.15+col*2.03;
     // Keep only the ground-floor window bays beside all three entrances clear.
     if(floor<2&&[1,4,5,8].includes(col))continue;
-    const pattern=(floor*13+col*7+3)%13;
+    const pattern=(floor*5+col*7+3)%13;
     const paneMat=pattern<2?windowOffMat:pattern<5?windowCoolMat:pattern===5?windowPinkMat:pattern===6?windowGreenMat:pattern===7?windowAmberMat:windowMat;
     box(.92,1.12,.075,paneMat,x,y,.67,apartment);
     // A few windows carry tiny indoor holiday lights rather than a uniform flat glow.
