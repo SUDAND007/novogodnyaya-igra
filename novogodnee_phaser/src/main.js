@@ -11,8 +11,8 @@ const host = document.querySelector('#game');
 if (!host) throw new Error('В index.html не найден контейнер #game.');
 host.dataset.bootState = 'module-loaded';
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xa8cfdf);
-scene.fog = new THREE.Fog(0xc2dce6, 48, 126);
+scene.background = new THREE.Color(0x82c9f2);
+scene.fog = new THREE.Fog(0xa9d9f4, 72, 175);
 
 const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 100);
 camera.position.set(0, 7.6, 19.5);
@@ -25,55 +25,55 @@ try {
   console.warn('Не удалось создать WebGL-контекст с высокопроизводительными настройками; пробую безопасный режим.', primaryError);
   renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'default', failIfMajorPerformanceCaveat:false });
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.45));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.28;
+renderer.toneMappingExposure = 1.18;
 host.appendChild(renderer.domElement);
 host.dataset.bootState = 'renderer-created';
 // Subtle cinematic finish: restrained bloom on lamps/windows plus a soft edge vignette.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .2, .34, .88);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .075, .2, .96);
 composer.addPass(bloomPass);
 const vignettePass = new ShaderPass(VignetteShader);
 vignettePass.uniforms.offset.value = .96;
-vignettePass.uniforms.darkness.value = .075;
+vignettePass.uniforms.darkness.value = .025;
 composer.addPass(vignettePass);
 // Multisampled composer buffers soften the hard edges without an extra full-screen shader pass.
-if(renderer.capabilities.isWebGL2){composer.renderTarget1.samples=2;composer.renderTarget2.samples=2;}
+if(renderer.capabilities.isWebGL2){composer.renderTarget1.samples=4;composer.renderTarget2.samples=4;}
 
-const hemi = new THREE.HemisphereLight(0xf5fbff, 0x718995, 2.35);
+const hemi = new THREE.HemisphereLight(0xf4fbff, 0x8097a4, 2.7);
 scene.add(hemi);
-scene.add(new THREE.AmbientLight(0xffffff,.5));
-const sun = new THREE.DirectionalLight(0xfff0d9, 2.9);
+scene.add(new THREE.AmbientLight(0xffffff,.68));
+const sun = new THREE.DirectionalLight(0xfff3df, 2.65);
 sun.position.set(-5, 12, 7);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024,1024);
+sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left = -26; sun.shadow.camera.right = 26;
 sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
-sun.shadow.radius = 4.5;
+sun.shadow.radius = 2.2;
 sun.shadow.bias = -0.00025;
 scene.add(sun);
-const fill = new THREE.DirectionalLight(0xd9edf4, 1.35);
+const fill = new THREE.DirectionalLight(0xc8eaff, 1.65);
 fill.position.set(7,5,-8); scene.add(fill);
 
 const mat = (color, roughness=.8, metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
-const snowMat = mat(0xeaf1f2);
-const darkSnowMat = mat(0xc9d9df);
+const snowMat = mat(0xf5f9ff);
+const darkSnowMat = mat(0xd4e7f2);
 const woodMat = mat(0x8b6d52);
-const benchGreenMat = mat(0x3b8054);
-const wallMat = mat(0x536c78);
+const benchGreenMat = mat(0x28a45d);
+const wallMat = mat(0x31566e);
 const windowMat = new THREE.MeshStandardMaterial({color:0xffd99b,emissive:0xffa53d,emissiveIntensity:1.15});
-const windowOffMat=mat(0x536d78,.32,.12);
-const windowCoolMat=new THREE.MeshStandardMaterial({color:0xb6d9eb,emissive:0x4c8eb5,emissiveIntensity:.75});
-const windowPinkMat=new THREE.MeshStandardMaterial({color:0xf2b4c8,emissive:0xb84f78,emissiveIntensity:.62});
-const windowGreenMat=new THREE.MeshStandardMaterial({color:0xc2e3b2,emissive:0x5b9b52,emissiveIntensity:.58});
-const windowAmberMat=new THREE.MeshStandardMaterial({color:0xffd08a,emissive:0xe58a2c,emissiveIntensity:.95});
+const windowOffMat=mat(0x29465c,.32,.12);
+const windowCoolMat=new THREE.MeshStandardMaterial({color:0x9be5ff,emissive:0x267ca8,emissiveIntensity:.42});
+const windowPinkMat=new THREE.MeshStandardMaterial({color:0xff9fbd,emissive:0xb83c68,emissiveIntensity:.38});
+const windowGreenMat=new THREE.MeshStandardMaterial({color:0xb4ee9a,emissive:0x3d8b47,emissiveIntensity:.38});
+const windowAmberMat=new THREE.MeshStandardMaterial({color:0xffd36b,emissive:0xc87518,emissiveIntensity:.52});
 const windowChoices=[windowOffMat,windowMat,windowCoolMat,windowPinkMat,windowGreenMat,windowAmberMat];
-const facadeTrimMat = mat(0x718892,.62,.12);
+const facadeTrimMat = mat(0x416b7d,.62,.08);
 // A subtle procedural snow grain keeps large white planes from looking like blank plastic.
 const snowCanvas = document.createElement('canvas');
 snowCanvas.width = snowCanvas.height = 512;
@@ -97,10 +97,10 @@ const groundSnowMat=snowMat.clone();
 groundSnowMat.map=snowTexture;groundSnowMat.bumpMap=snowTexture;groundSnowMat.bumpScale=.025;groundSnowMat.needsUpdate=true;
 // Fine asphalt grain for the broad courtyard road.
 const asphaltCanvas=document.createElement('canvas');asphaltCanvas.width=asphaltCanvas.height=512;
-const asphaltCtx=asphaltCanvas.getContext('2d');asphaltCtx.fillStyle='#9aaab1';asphaltCtx.fillRect(0,0,512,512);
+const asphaltCtx=asphaltCanvas.getContext('2d');asphaltCtx.fillStyle='#718da3';asphaltCtx.fillRect(0,0,512,512);
 for(let i=0;i<23000;i++){
-  const shade=118+Math.floor(Math.random()*38);
-  asphaltCtx.fillStyle=`rgba(${shade},${shade+8},${shade+13},${.06+Math.random()*.12})`;
+  const shade=92+Math.floor(Math.random()*48);
+  asphaltCtx.fillStyle=`rgba(${shade},${shade+12},${shade+20},${.09+Math.random()*.14})`;
   asphaltCtx.fillRect(Math.random()*512,Math.random()*512,Math.random()*2.2+.3,Math.random()*2.2+.3);
 }
 const asphaltTexture=new THREE.CanvasTexture(asphaltCanvas);
@@ -111,11 +111,11 @@ const roadSurfaceMat=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltT
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(240,160),groundSnowMat);
 ground.rotation.x=-Math.PI/2; ground.position.set(0,-.12,-24); ground.receiveShadow=true; scene.add(ground);
 // Open snowy courtyard: a broad horizontal road is the playable ground, without fences.
-box(34,.12,3.1,mat(0xd5e1e4),0,-.04,-1.55);
-box(34,.22,.22,mat(0xb8c9cf),0,.02,.15);
+box(34,.12,3.1,mat(0xe5f2f8),0,-.04,-1.55);
+box(34,.22,.22,mat(0x416b83),0,.02,.15);
 const road=box(34,.12,5.3,roadSurfaceMat,0,-.055,3.0);
-box(34,.22,.22,mat(0xb8c9cf),0,.02,5.7);
-for(let x=-16;x<17;x+=4) box(2.1,.018,.12,mat(0xf4efdf),x,-.0,3.0);
+box(34,.22,.22,mat(0x416b83),0,.02,5.7);
+for(let x=-16;x<17;x+=4) box(2.1,.018,.12,mat(0xffe6a3),x,-.0,3.0);
 // Removed the artificial row of chunky snow mounds across the courtyard.
 
 function box(w,h,d,material,x,y,z, parent=scene) {
@@ -174,7 +174,7 @@ for(const [x,z,rx,rz,h] of [
 ]) snowDrift(x,z,rx,rz,h);
 // Detailed public-space furniture: slatted benches, cast-iron feet and lidded street bins.
 function detailBench(group){
-  const green=new THREE.MeshStandardMaterial({color:0x3b8054,roughness:.58,metalness:.06});
+  const green=new THREE.MeshStandardMaterial({color:0x28a45d,roughness:.58,metalness:.04});
   const edge=new THREE.MeshStandardMaterial({color:0x294b3b,roughness:.55,metalness:.16});
   const snowDust=new THREE.MeshStandardMaterial({color:0xe7f0f3,roughness:.98});
   // Five evenly aligned, softly rounded seat boards; no duplicate slabs or bright seam stripes.
@@ -212,8 +212,8 @@ function detailBench(group){
 }
 function detailedBin(x,z){
   const group=new THREE.Group();group.position.set(x,0,z);scene.add(group);
-  const green=new THREE.MeshStandardMaterial({color:0x36794f,metalness:.12,roughness:.52});
-  const dark=mat(0x244a38,.65,.18),steel=mat(0x9aaeb4,.4,.42);
+  const green=new THREE.MeshStandardMaterial({color:0x239653,metalness:.06,roughness:.52});
+  const dark=mat(0x174d37,.65,.12),steel=mat(0x9aaeb4,.4,.32);
   const body=new THREE.Mesh(new THREE.CylinderGeometry(.32,.37,.82,24,1),green);
   body.position.y=.43;body.castShadow=true;body.receiveShadow=true;group.add(body);
   for(let i=0;i<16;i++){
@@ -310,9 +310,9 @@ function distantGazebo(x,z){
 distantGazebo(35.5,-28.4);
 // One dominant five-storey apartment block and its entrance courtyard.
 const apartment=new THREE.Group(); apartment.position.set(0,0,-9.2); scene.add(apartment);
-box(26.9,9.5,1.25,mat(0xd3d0c5,.92),3.05,4.75,0,apartment);
-box(27.25,.35,1.5,mat(0xf0e9dc),3.05,9.62,0,apartment);
-box(27.0,.28,1.34,mat(0x9bafb5),3.05,.18,.04,apartment);
+box(26.9,9.5,1.25,mat(0xf0c69d,.92),3.05,4.75,0,apartment);
+box(27.25,.35,1.5,mat(0xffe5bd),3.05,9.62,0,apartment);
+box(27.0,.28,1.34,mat(0x426b80),3.05,.18,.04,apartment);
 for(let floor=0;floor<5;floor++){
   const y=1.15+floor*1.72;
   for(let col=0;col<13;col++){
@@ -339,9 +339,9 @@ for(let floor=0;floor<5;floor++){
     box(.045,1.2,.085,facadeTrimMat,x-.49,y,.725,apartment);
     box(.045,1.2,.085,facadeTrimMat,x+.49,y,.725,apartment);
     box(1.02,.045,.085,facadeTrimMat,x,y+.585,.725,apartment);
-    box(1.08,.085,.13,mat(0x607781,.62,.1),x,y-.62,.735,apartment);
-    box(.035,1.04,.045,mat(0x8da1a7,.5,.1),x,y,.765,apartment);
-    box(1.0,.045,.045,mat(0x8da1a7,.5,.1),x,y-.02,.765,apartment);
+    box(1.08,.085,.13,mat(0x355d72,.62,.08),x,y-.62,.735,apartment);
+    box(.035,1.04,.045,mat(0x426b80,.5,.08),x,y,.765,apartment);
+    box(1.0,.045,.045,mat(0x426b80,.5,.08),x,y-.02,.765,apartment);
   }
 }
 // Subtle horizontal floor bands and vertical corner pilasters break up the large flat facade.
@@ -678,9 +678,9 @@ function stairRail(x1,y1,z,x2,y2){
 stairRail(10.55,.55,-8.18,7.85,1.55,-8.18);
 stairRail(10.55,.55,-6.92,7.85,1.55,-6.92);
 // Snow-free compacted paths connect the road, WB, left entrance and staircase foot.
-const pathMat=new THREE.MeshStandardMaterial({color:0xc0cdd0,roughness:.98});
+const pathMat=new THREE.MeshStandardMaterial({color:0xe4eff5,roughness:.98});
 const pathEdgeMat=mat(0xdce6eb,.98);
-const footprintMat=new THREE.MeshBasicMaterial({color:0x879da5,transparent:true,opacity:.2,depthWrite:false});
+const footprintMat=new THREE.MeshBasicMaterial({color:0x6c93aa,transparent:true,opacity:.17,depthWrite:false});
 function makePathRibbon(cx,cz,width,length,axis='z'){
   const group=new THREE.Group();group.position.set(cx,.018,cz);scene.add(group);
   const half=length/2, steps=22, left=[],right=[];
