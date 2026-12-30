@@ -85,7 +85,7 @@ function edgeFir(x,z,scale=1){
     snowCap.position.y=1.62+tier*.7;treeGroup.add(snowCap);
   }
 }
-edgeFir(-15.4,-9.1,1.25);
+edgeFir(-20.7,-9.1,1.25);
 edgeFir(18.6,-9.1,1.2);
 // One dominant five-storey apartment block and its entrance courtyard.
 const apartment=new THREE.Group(); apartment.position.set(0,0,-9.2); scene.add(apartment);
@@ -492,7 +492,7 @@ function chevroletNexia(x,z){
   }
   return g;
 }
-chevroletNexia(15.6,-4.65);
+chevroletNexia(10.3,-4.65);
 // Bin stands beside the bench, farther along toward the road.
 const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),benchGreenMat);bin.position.set(12.35,.4,-2.0);scene.add(bin);
 const binLid=box(.68,.1,.68,mat(0x285238),12.35,.84,-2.0);
