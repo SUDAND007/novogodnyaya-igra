@@ -997,6 +997,7 @@ function createCharacter(kind){
   const trousers=girl?mat(0xf3efe7,.9):mat(0x20232b,.86);
   const shoes=girl?mat(0xf4f3ef,.66):mat(0x20232b,.66);
   const torso=new THREE.Group();torso.position.y=1.12;root.add(torso);
+  let tieMesh=null;
   sphere(torso,.53,top,0,0,0,.84,1.12,.66);
   const skirt=[];
   if(girl){
@@ -1030,7 +1031,7 @@ function createCharacter(kind){
     const c1=new THREE.Mesh(new THREE.BoxGeometry(.18,.2,.07),collar);c1.position.set(-.12,.43,.33);c1.rotation.z=-.34;torso.add(c1);
     const c2=c1.clone();c2.position.x=.12;c2.rotation.z=.34;torso.add(c2);
     const tieShape=new THREE.Shape();tieShape.moveTo(-.055,.43);tieShape.lineTo(.055,.43);tieShape.lineTo(.09,-.34);tieShape.lineTo(0,-.48);tieShape.lineTo(-.09,-.34);tieShape.closePath();
-    const tieMesh=new THREE.Mesh(new THREE.ShapeGeometry(tieShape),mat(0x171b22,.72));tieMesh.position.set(0,.1,.39);torso.add(tieMesh);
+    tieMesh=new THREE.Mesh(new THREE.ShapeGeometry(tieShape),mat(0x171b22,.72));tieMesh.position.set(0,.1,.39);torso.add(tieMesh);
     const knot=new THREE.Mesh(new THREE.BoxGeometry(.105,.12,.045),mat(0x22262b,.7));knot.position.set(0,.43,.4);torso.add(knot);
     box(.28,.2,.025,shirtWhite,.27,-.02,.345,torso);
     box(.27,.018,.025,mat(0xd8dfe3),.27,-.12,.36,torso);
