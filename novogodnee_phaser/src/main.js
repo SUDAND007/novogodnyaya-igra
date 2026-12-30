@@ -1000,12 +1000,12 @@ function createCharacter(kind){
   const torso=new THREE.Group();torso.position.y=1.12;root.add(torso);
   let tieMesh=null;
   const bodyShape=new THREE.Shape();
-  bodyShape.moveTo(-.30,.48);bodyShape.quadraticCurveTo(-.43,.44,-.45,.27);
-  bodyShape.lineTo(-.36,-.28);bodyShape.quadraticCurveTo(-.34,-.43,-.22,-.46);
-  bodyShape.lineTo(.22,-.46);bodyShape.quadraticCurveTo(.34,-.43,.36,-.28);
-  bodyShape.lineTo(.45,.27);bodyShape.quadraticCurveTo(.43,.44,.30,.48);
-  bodyShape.quadraticCurveTo(0,.56,-.30,.48);
-  const bodyGeo=new THREE.ExtrudeGeometry(bodyShape,{depth:.42,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.075,bevelThickness:.065,curveSegments:12});
+  bodyShape.moveTo(-.23,.48);bodyShape.quadraticCurveTo(-.32,.44,-.33,.27);
+  bodyShape.lineTo(-.28,-.28);bodyShape.quadraticCurveTo(-.25,-.43,-.16,-.46);
+  bodyShape.lineTo(.16,-.46);bodyShape.quadraticCurveTo(.25,-.43,.28,-.28);
+  bodyShape.lineTo(.33,.27);bodyShape.quadraticCurveTo(.32,.44,.23,.48);
+  bodyShape.quadraticCurveTo(0,.53,-.23,.48);
+  const bodyGeo=new THREE.ExtrudeGeometry(bodyShape,{depth:.29,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.028,bevelThickness:.025,curveSegments:16});
   bodyGeo.translate(0,0,-.21);
   const bodyMesh=new THREE.Mesh(bodyGeo,top);bodyMesh.castShadow=true;bodyMesh.receiveShadow=true;torso.add(bodyMesh);
   const skirt=[];
@@ -1054,15 +1054,15 @@ function createCharacter(kind){
   const neck=new THREE.Mesh(new THREE.CylinderGeometry(.15,.17,.26,20),skin);neck.position.y=.54;torso.add(neck);
   const head=new THREE.Group();head.position.set(0,2.18,0);root.add(head);
   const faceShape=new THREE.Shape();
-  faceShape.moveTo(-.30,.31);faceShape.quadraticCurveTo(-.43,.17,-.39,-.13);
-  faceShape.quadraticCurveTo(-.34,-.43,-.12,-.49);faceShape.quadraticCurveTo(0,-.53,.12,-.49);
-  faceShape.quadraticCurveTo(.34,-.43,.39,-.13);faceShape.quadraticCurveTo(.43,.17,.30,.31);
-  faceShape.quadraticCurveTo(0,.48,-.30,.31);
-  const faceGeo=new THREE.ExtrudeGeometry(faceShape,{depth:.48,bevelEnabled:true,bevelSegments:4,steps:1,bevelSize:.095,bevelThickness:.085,curveSegments:16});
+  faceShape.moveTo(-.22,.31);faceShape.quadraticCurveTo(-.32,.17,-.29,-.13);
+  faceShape.quadraticCurveTo(-.25,-.39,-.09,-.44);faceShape.quadraticCurveTo(0,-.47,.09,-.44);
+  faceShape.quadraticCurveTo(.25,-.39,.29,-.13);faceShape.quadraticCurveTo(.32,.17,.22,.31);
+  faceShape.quadraticCurveTo(0,.42,-.22,.31);
+  const faceGeo=new THREE.ExtrudeGeometry(faceShape,{depth:.30,bevelEnabled:true,bevelSegments:4,steps:1,bevelSize:.035,bevelThickness:.025,curveSegments:18});
   faceGeo.translate(0,0,-.24);
   const faceMesh=new THREE.Mesh(faceGeo,skin);faceMesh.castShadow=true;head.add(faceMesh);
-  sphere(head,.08,skin,-.405,-.04,0);sphere(head,.08,skin,.405,-.04,0);
-  sphere(head,.465,hair,0,.285,-.035,1.02,.56,.94);
+  sphere(head,.065,skin,-.30,-.04,0);sphere(head,.065,skin,.30,-.04,0);
+  sphere(head,.36,hair,0,.285,-.035,1.02,.56,.94);
   if(girl){
     sphere(head,.18,hair,-.35,.04,.05,.8,1.5,.9);sphere(head,.18,hair,.37,.02,.02,.8,1.6,.88);
     for(let i=0;i<8;i++){
