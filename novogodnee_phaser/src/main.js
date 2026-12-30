@@ -1030,7 +1030,7 @@ function createCharacter(kind){
     const c1=new THREE.Mesh(new THREE.BoxGeometry(.18,.2,.07),collar);c1.position.set(-.12,.43,.33);c1.rotation.z=-.34;torso.add(c1);
     const c2=c1.clone();c2.position.x=.12;c2.rotation.z=.34;torso.add(c2);
     const tieShape=new THREE.Shape();tieShape.moveTo(-.055,.43);tieShape.lineTo(.055,.43);tieShape.lineTo(.09,-.34);tieShape.lineTo(0,-.48);tieShape.lineTo(-.09,-.34);tieShape.closePath();
-    const tie=new THREE.Mesh(new THREE.ShapeGeometry(tieShape),mat(0x171b22,.72));tie.position.set(0,.1,.39);torso.add(tie);
+    const tieMesh=new THREE.Mesh(new THREE.ShapeGeometry(tieShape),mat(0x171b22,.72));tieMesh.position.set(0,.1,.39);torso.add(tieMesh);
     const knot=new THREE.Mesh(new THREE.BoxGeometry(.105,.12,.045),mat(0x22262b,.7));knot.position.set(0,.43,.4);torso.add(knot);
     box(.28,.2,.025,shirtWhite,.27,-.02,.345,torso);
     box(.27,.018,.025,mat(0xd8dfe3),.27,-.12,.36,torso);
@@ -1099,6 +1099,10 @@ function createCharacter(kind){
     const arm=new THREE.Group();arm.position.set(side*.43,.33,.02);torso.add(arm);
     limb(arm,[0,0,0],[side*.21,-.46,.06],.135,top);
     sphere(arm,.14,skin,side*.21,-.47,.08);
+    for(let finger=0;finger<3;finger++){
+      const fingertip=sphere(arm,.045,skin,side*.21+(finger-1)*.052,-.565,.12,.78,1.35,.78);
+      fingertip.rotation.z=(finger-1)*-.18;
+    }
     arms.push(arm);
   }
   for(const side of [-1,1]){
@@ -1109,19 +1113,19 @@ function createCharacter(kind){
     legs.push(leg);
   }
   const face={eyes,brows,cheeks,mouthLine,mouthOpen,lowerLip};
-  return {root,torso,head,arms,legs,face,skirt};
+  return {root,torso,head,arms,legs,face,skirt,tie:girl?null:tieMesh};
 }
 const characters={nikitka:createCharacter('nikitka'),milanka:createCharacter('milanka')};
 characters.milanka.root.visible=false;
 let selectedCharacter='nikitka',activeCharacter=characters.nikitka;
 let hero=activeCharacter.root,torso=activeCharacter.torso,head=activeCharacter.head;
-let arms=activeCharacter.arms,legs=activeCharacter.legs,face=activeCharacter.face,skirt=activeCharacter.skirt;
+let arms=activeCharacter.arms,legs=activeCharacter.legs,face=activeCharacter.face,skirt=activeCharacter.skirt,tie=activeCharacter.tie;
 function selectCharacter(which){
   if(!characters[which])return;
   characters[selectedCharacter].root.visible=false;
   selectedCharacter=which;activeCharacter=characters[which];
   hero=activeCharacter.root;torso=activeCharacter.torso;head=activeCharacter.head;
-  arms=activeCharacter.arms;legs=activeCharacter.legs;face=activeCharacter.face;skirt=activeCharacter.skirt;
+  arms=activeCharacter.arms;legs=activeCharacter.legs;face=activeCharacter.face;skirt=activeCharacter.skirt;tie=activeCharacter.tie;
   hero.position.set(0,typeof heroY==='number'?heroY:0,4);
   hero.visible=true;
 }
@@ -1173,7 +1177,7 @@ function setFaceExpression(kind='neutral'){
     b.position.y=surprised?.19:happy?.17:.15;
     b.rotation.z=(i===0?-1:1)*(surprised?.3:happy?.02:.12);
   });
-  face.eyes.forEach(e=>e.scale.y=surprised?1.25:happy?1.08:1);
+  face.eyes.forEach(e=>{e.userData.openScale=surprised?1.25:happy?1.08:1;e.scale.y=e.userData.openScale;});
   face.cheeks.forEach(c=>c.material.opacity=happy||pleased?.28:.12);
 }
 function reactToPickup(type){
@@ -1336,6 +1340,7 @@ function animate(){
     });
   }
   hero.rotation.z=THREE.MathUtils.lerp(hero.rotation.z,-move*.12,Math.min(1,dt*8));
+  if(tie)tie.rotation.z=Math.sin(elapsed*8.5)*.018+(run?stride*.025:0);
   // Alternating soft footprints are left on the snow while walking.
   if(run){stepClock+=dt;if(stepClock>.32){stepClock=0;const side=footprints.length%2===0?-.2:.2;
     const mark=new THREE.Mesh(new THREE.CircleGeometry(.105,12),new THREE.MeshBasicMaterial({color:0x7895a8,transparent:true,opacity:.34,depthWrite:false}));
