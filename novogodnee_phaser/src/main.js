@@ -164,7 +164,7 @@ function detailBench(group){
   const snowDust=new THREE.MeshStandardMaterial({color:0xe7f0f3,roughness:.98});
   // Five evenly aligned, softly rounded seat boards; no duplicate slabs or bright seam stripes.
   for(let i=0;i<5;i++){
-    const board=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.82,4,8),green);
+    const board=new THREE.Mesh(new THREE.CapsuleGeometry(.075,1.72,4,8),green);
     board.rotation.z=Math.PI/2;
     board.position.set(0,.57,-.25+i*.125);
     board.scale.set(1,1,1);
@@ -185,7 +185,7 @@ function detailBench(group){
   support.rotation.z=Math.PI/2;support.position.set(0,.34,.02);group.add(support);
   // Three clean backrest rails, slightly tilted back as on a park bench.
   for(let i=0;i<3;i++){
-    const board=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.82,4,8),green);
+    const board=new THREE.Mesh(new THREE.CapsuleGeometry(.065,1.72,4,8),green);
     board.rotation.z=Math.PI/2;board.position.set(0,.91+i*.17,-.49);
     board.castShadow=true;group.add(board);
   }
@@ -952,6 +952,8 @@ binLid.position.x-=5.29;
 // the staircase/entrance offsets. This leaves a clear gap behind the right-hand bench.
 nexia.position.set(10.4,0,-6.4);
 // stairFoundation was already shifted with the staircase in the alignment loop above.
+// Keep the shaped approach ribbon aligned with the shifted staircase foot.
+rightApproach.position.x-=5.29;
 // The right staircase approach follows the shifted stair foot instead of remaining by the old position.
 scene.children.find(o=>o.isMesh && Math.abs(o.position.x-9.25)<.02 && Math.abs(o.position.z+3.6)<.02)?.position && (scene.children.find(o=>o.isMesh && Math.abs(o.position.x-9.25)<.02 && Math.abs(o.position.z+3.6)<.02).position.x-=5.29);
  // Removed the stray rectangular block in front of the staircase and the second row of chunky snow mounds.
