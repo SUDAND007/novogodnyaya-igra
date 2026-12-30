@@ -1249,22 +1249,93 @@ function resize(){
 window.addEventListener('resize',resize);new ResizeObserver(resize).observe(host);resize();
 
 const clock=new THREE.Clock();
+let landingTimer=0,jumpPoseTimer=0,jumpWasDown=false;
 function animate(){
   requestAnimationFrame(animate);
   const rawDt=clock.getDelta();
   if(gameState!=='running'){composer.render();return;}
   const dt=Math.min(rawDt,.04);elapsed+=dt;
-  const left=keys.ArrowLeft||keys.KeyA||held.left,right=keys.ArrowRight||keys.KeyD||held.right;
+  const left=keys.ArrowLeft||keys.KeyA||held.left;
+  const right=keys.ArrowRight||keys.KeyD||held.right;
+  const jumpDown=keys.Space||keys.ArrowUp||keys.KeyW;
   move=(right?1:0)-(left?1:0);
   hero.position.x=THREE.MathUtils.clamp(hero.position.x+move*5.2*dt,-9.0,9.0);
-  if((keys.Space||keys.ArrowUp||keys.KeyW)&&heroY<=.01)jumpVelocity=7.4;
-  if(jumpVelocity!==0||heroY>0){heroY+=jumpVelocity*dt;jumpVelocity-=19*dt;if(heroY<0){heroY=0;jumpVelocity=0;}}
+  if(jumpDown&&!jumpWasDown&&heroY<=.01&&jumpVelocity===0){jumpVelocity=7.4;jumpPoseTimer=.22;}
+  jumpWasDown=!!jumpDown;
+  const wasAirborne=heroY>.02;
+  if(jumpVelocity!==0||heroY>0){
+    heroY+=jumpVelocity*dt;jumpVelocity-=19*dt;
+    if(heroY<0){heroY=0;jumpVelocity=0;}
+  }
+  if(wasAirborne&&heroY===0)landingTimer=.24;
+  landingTimer=Math.max(0,landingTimer-dt);
+  jumpPoseTimer=Math.max(0,jumpPoseTimer-dt);
   hero.position.y=heroY;
-  const run=Math.abs(move)>.1 && heroY<.03;
-  legs[0].rotation.x=run?Math.sin(elapsed*10)*.58:THREE.MathUtils.lerp(legs[0].rotation.x,0,.18);
-  legs[1].rotation.x=run?-Math.sin(elapsed*10)*.58:THREE.MathUtils.lerp(legs[1].rotation.x,0,.18);
-  arms[0].rotation.x=run?-Math.sin(elapsed*10)*.28:Math.sin(elapsed*2)*.025;
-  arms[1].rotation.x=run?Math.sin(elapsed*10)*.28:Math.sin(elapsed*2)*.025;
+  const run=Math.abs(move)>.1&&heroY<.03;
+  const gait=run?elapsed*10.2:elapsed*1.65;
+  const stride=run?Math.sin(gait):0;
+  // A soft bouncy walk cycle with counter-swinging arms and relaxed idle breathing.
+  legs[0].rotation.x=THREE.MathUtils.lerp(legs[0].rotation.x,run?stride*.48:0,Math.min(1,dt*11));
+  legs[1].rotation.x=THREE.MathUtils.lerp(legs[1].rotation.x,run?-stride*.48:0,Math.min(1,dt*11));
+  arms[0].rotation.x=THREE.MathUtils.lerp(arms[0].rotation.x,run?-stride*.26:0,Math.min(1,dt*9));
+  arms[1].rotation.x=THREE.MathUtils.lerp(arms[1].rotation.x,run?stride*.26:0,Math.min(1,dt*9));
+  torso.position.y=1.12+(run?Math.abs(Math.sin(gait*2))*.045:Math.sin(gait)*.012);
+  torso.rotation.x=THREE.MathUtils.lerp(torso.rotation.x,run?-.025:0,Math.min(1,dt*6));
+  head.rotation.x=THREE.MathUtils.lerp(head.rotation.x,run?-.025:0,Math.min(1,dt*5));
+  head.rotation.y=THREE.MathUtils.lerp(head.rotation.y,move*.035,Math.min(1,dt*5));
+  // Jump pose: arms rise, knees tuck; on landing the body briefly compresses and rebounds.
+  if(heroY>.02||jumpPoseTimer>0){
+    const lift=heroY>.02?1:jumpPoseTimer/.22;
+    arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,-.46*lift,Math.min(1,dt*12));
+    arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,.46*lift,Math.min(1,dt*12));
+    legs[0].rotation.x=THREE.MathUtils.lerp(legs[0].rotation.x,-.42*lift,Math.min(1,dt*10));
+    legs[1].rotation.x=THREE.MathUtils.lerp(legs[1].rotation.x,-.42*lift,Math.min(1,dt*10));
+    torso.rotation.x=THREE.MathUtils.lerp(torso.rotation.x,.08*lift,Math.min(1,dt*10));
+  }else if(landingTimer>0){
+    const squash=Math.sin((landingTimer/.24)*Math.PI);
+    torso.scale.y=1-.12*squash;torso.scale.x=1+.07*squash;torso.scale.z=1+.07*squash;
+  }
+  // Type-specific pickup choreography and facial expression hold briefly, then return to idle.
+  if(reactionTimer>0){
+    reactionTimer=Math.max(0,reactionTimer-dt);
+    const pulse=Math.sin(((.88-reactionTimer)/.88)*Math.PI);
+    if(reactionKind==='gift'){
+      arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,-.78-pulse*.12,Math.min(1,dt*10));
+      arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,.78+pulse*.12,Math.min(1,dt*10));
+      torso.scale.y=1+.08*pulse;head.rotation.z=Math.sin(elapsed*8)*.04;
+    }else if(reactionKind==='mandarin'){
+      arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,-.38,Math.min(1,dt*9));
+      arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,.2,Math.min(1,dt*9));
+      head.rotation.z=THREE.MathUtils.lerp(head.rotation.z,-.12,Math.min(1,dt*7));
+      torso.scale.y=1+.035*pulse;
+    }else{
+      arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,.56,Math.min(1,dt*11));
+      arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,-.56,Math.min(1,dt*11));
+      head.rotation.z=THREE.MathUtils.lerp(head.rotation.z,.16,Math.min(1,dt*9));
+      torso.scale.y=1-.07*pulse;
+    }
+  }else{
+    setFaceExpression('neutral');
+    torso.scale.lerp(new THREE.Vector3(1,1,1),Math.min(1,dt*7));
+    arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,0,Math.min(1,dt*8));
+    arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,0,Math.min(1,dt*8));
+    head.rotation.z=THREE.MathUtils.lerp(head.rotation.z,0,Math.min(1,dt*7));
+  }
+  // Natural blinks at irregular intervals and tiny eye tracking toward movement.
+  const blinkCycle=(elapsed+(selectedCharacter==='milanka'?.7:0))%4.2;
+  const blink=blinkCycle<.16?Math.sin((blinkCycle/.16)*Math.PI):0;
+  face.eyes.forEach((eye,i)=>{
+    eye.scale.y=(eye.userData.openScale||1)*(1-.9*blink);
+    eye.position.x=(i===0?-.15:.15)+move*.012;
+  });
+  // Skirt layers sway subtly while Milanka walks, jumps or lands.
+  if(skirt.length){
+    skirt.forEach((layer,i)=>{
+      layer.rotation.z=THREE.MathUtils.lerp(layer.rotation.z,run?stride*.035*(i+1):0,Math.min(1,dt*7));
+      layer.rotation.x=THREE.MathUtils.lerp(layer.rotation.x,heroY>.02?-.045:0,Math.min(1,dt*6));
+    });
+  }
+  hero.rotation.z=THREE.MathUtils.lerp(hero.rotation.z,-move*.12,Math.min(1,dt*8));
   // Alternating soft footprints are left on the snow while walking.
   if(run){stepClock+=dt;if(stepClock>.32){stepClock=0;const side=footprints.length%2===0?-.2:.2;
     const mark=new THREE.Mesh(new THREE.CircleGeometry(.105,12),new THREE.MeshBasicMaterial({color:0x7895a8,transparent:true,opacity:.34,depthWrite:false}));
@@ -1272,29 +1343,48 @@ function animate(){
     mark.position.set(hero.position.x-move*.34+side,.002,4.0+side*.65);mark.scale.set(.72,1.35,1);scene.add(mark);footprints.push({mesh:mark,age:0});
     if(footprints.length>24){const old=footprints.shift();scene.remove(old.mesh);old.mesh.material.dispose();}
   }}
-  for(let i=footprints.length-1;i>=0;i--){const fp=footprints[i];fp.age+=dt;fp.mesh.material.opacity=Math.max(0,.34-fp.age*.035);if(fp.age>6){scene.remove(fp.mesh);fp.mesh.material.dispose();footprints.splice(i,1);}}
-  if(reactionTimer>0){reactionTimer=Math.max(0,reactionTimer-dt);torso.scale.lerp(new THREE.Vector3(1,1,1),.14);if(reactionTimer===0){arms[0].rotation.z=0;arms[1].rotation.z=0;head.rotation.z=0;}}
-  else{torso.scale.lerp(new THREE.Vector3(1,1,1),.18);arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,0,.18);arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,0,.18);head.rotation.z=THREE.MathUtils.lerp(head.rotation.z,0,.18);}
-  hero.rotation.z=THREE.MathUtils.lerp(hero.rotation.z,-move*.12,.12);
+  for(let i=footprints.length-1;i>=0;i--){
+    const fp=footprints[i];fp.age+=dt;fp.mesh.material.opacity=Math.max(0,.34-fp.age*.035);
+    if(fp.age>6){scene.remove(fp.mesh);fp.mesh.material.dispose();footprints.splice(i,1);}
+  }
   shadow.position.x=hero.position.x;shadow.scale.setScalar(1-heroY*.045);
+  shadow.material.opacity=.2/(1+heroY*.18);
   spawnClock+=dt;if(spawnClock>1.45){spawnClock=0;spawn();}
   for(let i=items.length-1;i>=0;i--){
-    const item=items[i];item.position.y-=(item.userData.type==='icicle'?2.15:2.45)*dt;item.rotation.y+=dt*(item.userData.type==='icicle'?.95:1.35);item.rotation.z=Math.sin(elapsed*2+item.userData.phase)*.12;
-    // Lightweight streak meshes attached to the item provide motion trails without spawning new objects every frame.
-    // Whole-character pickup volume: includes boots, coat, arms and hat, not just the torso centre.
+    const item=items[i];item.position.y-=(item.userData.type==='icicle'?2.15:2.45)*dt;
+    item.rotation.y+=dt*(item.userData.type==='icicle'?.95:1.35);
+    item.rotation.z=Math.sin(elapsed*2+item.userData.phase)*.12;
     const dx=Math.abs(item.position.x-hero.position.x);
     const dy=item.position.y-(heroY+1.45);
     const dz=Math.abs(item.position.z-hero.position.z);
     const itemRadius=item.userData.type==='icicle'?.48:.43;
-    if(dx<.9+itemRadius && dz<.72+itemRadius && dy>-1.45-itemRadius && dy<1.95+itemRadius){
+    if(dx<.9+itemRadius&&dz<.72+itemRadius&&dy>-1.45-itemRadius&&dy<1.95+itemRadius){
       const points=item.userData.type==='gift'?15:item.userData.type==='mandarin'?10:-20;
-      score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);burstEffect(item.userData.type,item.position.x,item.position.y,item.position.z);reactToPickup(item.userData.type);scene.remove(item);items.splice(i,1);continue;
+      score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);
+      burstEffect(item.userData.type,item.position.x,item.position.y,item.position.z);
+      reactToPickup(item.userData.type);scene.remove(item);items.splice(i,1);continue;
     }
     if(item.position.y<-.3){scene.remove(item);items.splice(i,1);}
   }
-  for(let i=activeEffects.length-1;i>=0;i--){const fx=activeEffects[i];fx.age+=dt;const t=fx.age/fx.duration;if(fx.simple){fx.group.material.opacity=Math.max(0,.55*(1-t));fx.group.scale.setScalar(1+t*.8);}else{fx.group.children.forEach(p=>{if(p.userData.velocity){p.position.addScaledVector(p.userData.velocity,dt);p.userData.velocity.y-=3.4*dt;p.material.opacity=Math.max(0,1-t);}else{p.scale.setScalar(1+t*1.7);p.material.opacity=Math.max(0,.85*(1-t));}});}if(fx.age>=fx.duration){scene.remove(fx.group);if(fx.simple)fx.group.material.dispose();else fx.group.traverse(o=>{if(o.material)o.material.dispose();if(o.geometry)o.geometry.dispose();});activeEffects.splice(i,1);}}
+  for(let i=activeEffects.length-1;i>=0;i--){
+    const fx=activeEffects[i];fx.age+=dt;const t=fx.age/fx.duration;
+    if(fx.simple){fx.group.material.opacity=Math.max(0,.55*(1-t));fx.group.scale.setScalar(1+t*.8);}
+    else{fx.group.children.forEach(p=>{
+      if(p.userData.velocity){p.position.addScaledVector(p.userData.velocity,dt);p.userData.velocity.y-=3.4*dt;p.material.opacity=Math.max(0,1-t);}
+      else{p.scale.setScalar(1+t*1.7);p.material.opacity=Math.max(0,.85*(1-t));}
+    });}
+    if(fx.age>=fx.duration){
+      scene.remove(fx.group);
+      if(fx.simple)fx.group.material.dispose();
+      else fx.group.traverse(o=>{if(o.material)o.material.dispose();if(o.geometry)o.geometry.dispose();});
+      activeEffects.splice(i,1);
+    }
+  }
   const pos=snowGeo.attributes.position;
-  for(let i=0;i<snowCount;i++){let y=pos.array[i*3+1]-dt*(1.4+(i%5)*.16);if(y<0)y=14;pos.array[i*3+1]=y;pos.array[i*3]+=Math.sin(elapsed+i)*dt*.12;}
+  for(let i=0;i<snowCount;i++){
+    let y=pos.array[i*3+1]-dt*(1.4+(i%5)*.16);if(y<0)y=14;
+    pos.array[i*3+1]=y;pos.array[i*3]+=Math.sin(elapsed+i)*dt*.12;
+  }
   pos.needsUpdate=true;
   composer.render();
 }
