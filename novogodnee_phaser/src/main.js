@@ -1224,7 +1224,7 @@ function animate(){
   spawnClock+=dt;if(spawnClock>1.45){spawnClock=0;spawn();}
   for(let i=items.length-1;i>=0;i--){
     const item=items[i];item.position.y-=(item.userData.type==='icicle'?2.15:2.45)*dt;item.rotation.y+=dt*(item.userData.type==='icicle'?.95:1.35);item.rotation.z=Math.sin(elapsed*2+item.userData.phase)*.12;
-    item.userData.trailClock+=dt;if(item.userData.trailClock>.2){item.userData.trailClock=0;const glint=new THREE.Mesh(new THREE.SphereGeometry(.035,6,5),new THREE.MeshBasicMaterial({color:item.userData.type==='gift'?0xffe3a2:item.userData.type==='mandarin'?0xffa34a:0xcaf4ff,transparent:true,opacity:.55}));glint.position.copy(item.position);glint.position.y+=.38;glint.position.x+=(Math.random()-.5)*.24;scene.add(glint);activeEffects.push({group:glint,age:0,duration:.28,simple:true});}
+    // Lightweight streak meshes attached to the item provide motion trails without spawning new objects every frame.
     // Whole-character pickup volume: includes boots, coat, arms and hat, not just the torso centre.
     const dx=Math.abs(item.position.x-hero.position.x);
     const dy=item.position.y-(heroY+1.45);
