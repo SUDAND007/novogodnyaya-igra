@@ -16,7 +16,7 @@ camera.position.set(0, 7.6, 19.5);
 camera.lookAt(0, 3.4, 0);
 
 const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.45));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -32,13 +32,15 @@ const vignettePass = new ShaderPass(VignetteShader);
 vignettePass.uniforms.offset.value = .96;
 vignettePass.uniforms.darkness.value = .07;
 composer.addPass(vignettePass);
+// Multisampled composer buffers soften the hard edges without an extra full-screen shader pass.
+if(renderer.capabilities.isWebGL2){composer.renderTarget1.samples=2;composer.renderTarget2.samples=2;}
 
 const hemi = new THREE.HemisphereLight(0xe6f3ff, 0x718397, 2.35);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe8cb, 3.05);
 sun.position.set(-5, 12, 7);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048,2048);
+sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.left = -26; sun.shadow.camera.right = 26;
 sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
 sun.shadow.radius = 3.5;
@@ -107,7 +109,7 @@ for(let x=-16;x<17;x+=4) box(2.1,.018,.12,mat(0xe8e5d7),x,-.0,3.0);
 
 function box(w,h,d,material,x,y,z, parent=scene) {
   const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
-  mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
+  mesh.position.set(x,y,z); mesh.castShadow=(w*h*d)>.28; mesh.receiveShadow=true; parent.add(mesh); return mesh;
 }
 function tree(x,z,scale=1) {
   const group=new THREE.Group(); group.position.set(x,0,z); group.scale.setScalar(scale); scene.add(group);
@@ -1045,7 +1047,7 @@ function reactToPickup(type){
  else if(type==='mandarin'){torso.scale.set(1.04,1.05,1.04);arms[0].rotation.z=-.3;arms[1].rotation.z=.3;}
  else{torso.scale.set(.92,.9,.92);arms[0].rotation.z=.55;arms[1].rotation.z=-.55;head.rotation.z=.12;}
 }
-const snowCount=950, snowPositions=new Float32Array(snowCount*3);
+const snowCount=520, snowPositions=new Float32Array(snowCount*3);
 for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*27;snowPositions[i*3+1]=Math.random()*15;snowPositions[i*3+2]=(Math.random()-.5)*25;}
 const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));
 const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.075,transparent:true,opacity:.82,depthWrite:false}));scene.add(snowPoints);
@@ -1064,15 +1066,29 @@ for(let row=0;row<5;row++){
 
 const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-card"><span class="hud-label">ТВОИ ОЧКИ</span><strong class="hud-value" id="score">0</strong><span class="hud-note">🎁 +15　🍊 +10　🧊 −20</span></div><div class="hud-actions"><div class="hud-help"><b>← →</b> или <b>A / D</b> — ходить<br><b>ПРОБЕЛ</b> или <b>↑</b> — прыгать</div><button class="touch-btn game-pause" id="pause-button">Ⅱ Пауза</button></div>';
 host.appendChild(hud);
-const overlay=document.createElement('div');overlay.className='game-overlay';overlay.innerHTML='<div class="overlay-panel"><div class="overlay-kicker">ЗИМНИЙ ДВОР</div><h1 id="overlay-title">Новогодняя история</h1><p id="overlay-text">Собирай подарки и мандарины, избегай сосулек.</p><button class="touch-btn primary-action" id="overlay-action">Играть</button></div></div>';
+const overlay=document.createElement('div');overlay.className='game-overlay';overlay.innerHTML='<div class="overlay-panel"><div class="overlay-kicker">ЗИМНИЙ ДВОР</div><h1 id="overlay-title">Новогодняя история</h1><p id="overlay-text">Выбери персонажа и отправляйся собирать подарки!</p><div class="character-picker" id="character-picker" hidden><button class="character-choice selected" data-character="nikitka"><span class="character-preview nikitka-preview">Н</span><strong>Никитка</strong><small>Белая рубашка и лента выпускника</small></button><button class="character-choice" data-character="milanka"><span class="character-preview milanka-preview">М</span><strong>Миланка</strong><small>Розовый кардиган, очки и светлая юбка</small></button></div><button class="touch-btn secondary-action" id="choose-character">Выбор персонажа</button><button class="touch-btn primary-action" id="overlay-action">Играть</button></div></div>';
 host.appendChild(overlay);
 const controls=document.createElement('div');controls.id='controls';controls.innerHTML='<div class="control-side"><button class="touch-btn" data-key="left">←</button><button class="touch-btn" data-key="right">→</button></div><button class="touch-btn" data-key="jump">↑</button>';host.appendChild(controls);
 const scoreNode=hud.querySelector('#score');
 const pauseButton=hud.querySelector('#pause-button');
 const overlayTitle=overlay.querySelector('#overlay-title'),overlayText=overlay.querySelector('#overlay-text'),overlayAction=overlay.querySelector('#overlay-action');
+const characterPicker=overlay.querySelector('#character-picker');
+const chooseCharacterButton=overlay.querySelector('#choose-character');
+chooseCharacterButton.addEventListener('click',()=>{
+  characterPicker.hidden=!characterPicker.hidden;
+  chooseCharacterButton.textContent=characterPicker.hidden?'Выбор персонажа':'Скрыть выбор';
+});
+characterPicker.querySelectorAll('[data-character]').forEach(button=>{
+  button.addEventListener('click',()=>{
+    selectCharacter(button.dataset.character);
+    characterPicker.querySelectorAll('[data-character]').forEach(item=>item.classList.toggle('selected',item===button));
+    overlayText.textContent=button.dataset.character==='nikitka'?'Выбран Никитка. Готов к зимнему приключению!':'Выбрана Миланка. Готова к зимнему приключению!';
+    characterPicker.hidden=true;chooseCharacterButton.textContent='Выбор персонажа';
+  });
+});
 let gameState='ready';
 function setGameState(next){gameState=next;overlay.classList.toggle('visible',next!=='running');pauseButton.textContent=next==='paused'?'▶ Продолжить':'Ⅱ Пауза';if(next==='ready'){overlayTitle.textContent='Новогодняя история';overlayText.textContent='Собирай подарки и мандарины, избегай сосулек.';overlayAction.textContent='Играть';}if(next==='paused'){overlayTitle.textContent='Пауза';overlayText.textContent='Игра остановлена. Можно продолжить, когда будешь готов.';overlayAction.textContent='Продолжить';}}
-overlayAction.addEventListener('click',()=>setGameState('running'));
+overlayAction.addEventListener('click',()=>{characterPicker.hidden=true;chooseCharacterButton.textContent='Выбор персонажа';setGameState('running');});
 pauseButton.addEventListener('click',()=>{if(gameState==='running')setGameState('paused');else if(gameState==='paused')setGameState('running');});
 let score=0, spawnClock=0, elapsed=0, jumpVelocity=0, heroY=0, move=0, stepClock=0;
 const footprints=[];
@@ -1115,13 +1131,13 @@ function animate(){
   arms[0].rotation.x=run?-Math.sin(elapsed*10)*.28:Math.sin(elapsed*2)*.025;
   arms[1].rotation.x=run?Math.sin(elapsed*10)*.28:Math.sin(elapsed*2)*.025;
   // Alternating soft footprints are left on the snow while walking.
-  if(run){stepClock+=dt;if(stepClock>.24){stepClock=0;const side=footprints.length%2===0?-.2:.2;
+  if(run){stepClock+=dt;if(stepClock>.32){stepClock=0;const side=footprints.length%2===0?-.2:.2;
     const mark=new THREE.Mesh(new THREE.CircleGeometry(.105,12),new THREE.MeshBasicMaterial({color:0x7895a8,transparent:true,opacity:.34,depthWrite:false}));
     mark.rotation.x=-Math.PI/2;mark.rotation.z=(Math.random()-.5)*.25;
     mark.position.set(hero.position.x-move*.34+side,.002,4.0+side*.65);mark.scale.set(.72,1.35,1);scene.add(mark);footprints.push({mesh:mark,age:0});
-    if(footprints.length>42){const old=footprints.shift();scene.remove(old.mesh);old.mesh.material.dispose();}
+    if(footprints.length>24){const old=footprints.shift();scene.remove(old.mesh);old.mesh.material.dispose();}
   }}
-  for(let i=footprints.length-1;i>=0;i--){const fp=footprints[i];fp.age+=dt;fp.mesh.material.opacity=Math.max(0,.34-fp.age*.035);if(fp.age>8){scene.remove(fp.mesh);fp.mesh.material.dispose();footprints.splice(i,1);}}
+  for(let i=footprints.length-1;i>=0;i--){const fp=footprints[i];fp.age+=dt;fp.mesh.material.opacity=Math.max(0,.34-fp.age*.035);if(fp.age>6){scene.remove(fp.mesh);fp.mesh.material.dispose();footprints.splice(i,1);}}
   if(reactionTimer>0){reactionTimer=Math.max(0,reactionTimer-dt);torso.scale.lerp(new THREE.Vector3(1,1,1),.14);if(reactionTimer===0){arms[0].rotation.z=0;arms[1].rotation.z=0;head.rotation.z=0;}}
   else{torso.scale.lerp(new THREE.Vector3(1,1,1),.18);arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,0,.18);arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,0,.18);head.rotation.z=THREE.MathUtils.lerp(head.rotation.z,0,.18);}
   hero.rotation.z=THREE.MathUtils.lerp(hero.rotation.z,-move*.12,.12);
@@ -1129,7 +1145,7 @@ function animate(){
   spawnClock+=dt;if(spawnClock>1.45){spawnClock=0;spawn();}
   for(let i=items.length-1;i>=0;i--){
     const item=items[i];item.position.y-=(item.userData.type==='icicle'?2.15:2.45)*dt;item.rotation.y+=dt*(item.userData.type==='icicle'?.95:1.35);item.rotation.z=Math.sin(elapsed*2+item.userData.phase)*.12;
-    item.userData.trailClock+=dt;if(item.userData.trailClock>.13){item.userData.trailClock=0;const glint=new THREE.Mesh(new THREE.SphereGeometry(.035,6,5),new THREE.MeshBasicMaterial({color:item.userData.type==='gift'?0xffe3a2:item.userData.type==='mandarin'?0xffa34a:0xcaf4ff,transparent:true,opacity:.55}));glint.position.copy(item.position);glint.position.y+=.38;glint.position.x+=(Math.random()-.5)*.24;scene.add(glint);activeEffects.push({group:glint,age:0,duration:.28,simple:true});}
+    item.userData.trailClock+=dt;if(item.userData.trailClock>.2){item.userData.trailClock=0;const glint=new THREE.Mesh(new THREE.SphereGeometry(.035,6,5),new THREE.MeshBasicMaterial({color:item.userData.type==='gift'?0xffe3a2:item.userData.type==='mandarin'?0xffa34a:0xcaf4ff,transparent:true,opacity:.55}));glint.position.copy(item.position);glint.position.y+=.38;glint.position.x+=(Math.random()-.5)*.24;scene.add(glint);activeEffects.push({group:glint,age:0,duration:.28,simple:true});}
     // Whole-character pickup volume: includes boots, coat, arms and hat, not just the torso centre.
     const dx=Math.abs(item.position.x-hero.position.x);
     const dy=item.position.y-(heroY+1.45);
