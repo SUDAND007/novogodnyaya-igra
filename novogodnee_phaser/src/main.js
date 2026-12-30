@@ -179,8 +179,6 @@ function detailBench(group){
     cap.scale.set(2.4,.22,.48);cap.position.set(x,1.33,-.49);group.add(cap);
   }
 }
-detailBench(bench);
-detailBench(leftBench);
 function detailedBin(x,z){
   const group=new THREE.Group();group.position.set(x,0,z);scene.add(group);
   const green=new THREE.MeshStandardMaterial({color:0x286443,metalness:.2,roughness:.48});
@@ -198,8 +196,6 @@ function detailedBin(x,z){
   const foot=new THREE.Mesh(new THREE.CylinderGeometry(.24,.27,.09,20),dark);foot.position.y=.055;group.add(foot);
   return group;
 }
-detailedBin(12.35-5.29,-2.0);
-detailedBin(-14.0-.8,-2.65);
 // Patchy snow: crusted drifts, exposed dark stones, thawed slush, twigs and low shrubs.
 const stoneMat=new THREE.MeshStandardMaterial({color:0x68747a,roughness:.96});
 const wetSnowMat=new THREE.MeshStandardMaterial({color:0x9caeb7,roughness:.24,metalness:.04,transparent:true,opacity:.78});
@@ -260,8 +256,8 @@ function oldClothesRack(x,z,angle=0){
     const hem=new THREE.Mesh(new THREE.BoxGeometry(.37,.055,.14),wood);hem.position.set(hx,1.0,.08);rack.add(hem);
   }
 }
-oldClothesRack(25.5,-17.8,-.12);
-oldClothesRack(28.0,-19.2,.08);
+oldClothesRack(25.5,-29.4,-.12);
+oldClothesRack(28.0,-30.6,.08);
 // Small wooden gazebo at the far-right map edge, partially screened by the trees.
 function distantGazebo(x,z){
   const gazebo=new THREE.Group();gazebo.position.set(x,5.55,z);scene.add(gazebo);
@@ -856,6 +852,13 @@ for(const x of [-.72,.72]){box(.12,.52,.12,mat(0x35495b),x,.28,.05,leftBench);bo
 for(let i=0;i<3;i++)box(1.9,.13,.13,benchGreenMat,0,.82+i*.17,-.48,leftBench);
 const leftBin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),benchGreenMat);leftBin.position.set(-14.0,.4,-2.65);scene.add(leftBin);
 const leftBinLid=box(.68,.1,.68,mat(0x285238),-14.0,.84,-2.65);
+detailBench(bench);
+detailBench(leftBench);
+// Replace the old simple bin meshes and lids with the detailed ribbed versions.
+scene.remove(bin);scene.remove(binLid);scene.remove(leftBin);scene.remove(leftBinLid);
+detailedBin(12.35-5.29,-2.0);
+detailedBin(-14.0-.8,-2.65);
+
 // Shift the complete courtyard arrangement slightly left, keeping the road fixed.
 apartment.position.x=-6.09; // move the whole facade exactly three window bays left
 for(const obj of [stairFoundation,bench,leftBench]) obj.position.x-=.8;
