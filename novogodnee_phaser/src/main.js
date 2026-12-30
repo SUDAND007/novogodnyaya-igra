@@ -87,7 +87,7 @@ for(let i=0;i<23000;i++){
 const asphaltTexture=new THREE.CanvasTexture(asphaltCanvas);
 asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
 asphaltTexture.repeat.set(7,2);asphaltTexture.colorSpace=THREE.SRGBColorSpace;
-const roadSurfaceMat=new THREE.MeshStandardMaterial({color:0x89949d,map:asphaltTexture,roughness:.92});
+const roadSurfaceMat=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltTexture,roughness:.92});
 // Continuous lower snow floor: the playable courtyard and all space beyond its former edges.
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(240,160),groundSnowMat);
 ground.rotation.x=-Math.PI/2; ground.position.set(0,-.12,-24); ground.receiveShadow=true; scene.add(ground);
@@ -494,25 +494,66 @@ box(1.9,.05,7.9,pathMat,10.05,.012,-3.6);
 // Cars are parked on the snowy strip to the left of the central path, clear of road and walkway.
 function parkedCar(x,z,color){
   const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
-  box(2.65,.62,1.25,mat(color,.55),0,.62,0,g);
-  box(1.45,.62,1.08,mat(0x34495d,.45),-.08,1.18,-.02,g);
-  box(1.25,.42,.035,mat(0x9fc8dc,.25),-.08,1.2,.54,g);
-  box(.13,.22,.08,mat(0xffd58b),1.28,.68,.55,g);
-  box(.13,.22,.08,mat(0xfff0d0),-1.28,.68,.55,g);
-  for(const wx of [-.88,.9]){
-    const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.18,12),mat(0x202a34));
-    wheel.rotation.z=Math.PI/2;wheel.position.set(wx,.3,.53);wheel.castShadow=true;g.add(wheel);
-    const hub=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.19,10),mat(0x9aaab5,.35,.55));
-    hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);g.add(hub);
+  const paint=new THREE.MeshStandardMaterial({color,metalness:.28,roughness:.38});
+  const trim=mat(0x26343e,.58,.18),glass=new THREE.MeshStandardMaterial({color:0x203846,metalness:.12,roughness:.22});
+  const chrome=new THREE.MeshStandardMaterial({color:0xd3dade,metalness:.68,roughness:.24});
+  const tire=mat(0x151b21,.95),rim=new THREE.MeshStandardMaterial({color:0xb8c1c6,metalness:.72,roughness:.25});
+  // Rounded compact sedan shell built from a bevelled side profile, not a rectangular block.
+  const profile=new THREE.Shape();
+  profile.moveTo(-1.85,.38);profile.lineTo(-1.82,.78);profile.lineTo(-1.45,.95);
+  profile.lineTo(-.95,1.0);profile.lineTo(.9,.98);profile.lineTo(1.55,.83);
+  profile.lineTo(1.82,.65);profile.lineTo(1.8,.4);profile.lineTo(-1.65,.36);profile.closePath();
+  const shell=new THREE.Mesh(new THREE.ExtrudeGeometry(profile,{depth:1.35,bevelEnabled:true,bevelSegments:4,bevelSize:.07,bevelThickness:.045}),paint);
+  shell.position.z=-.675;shell.castShadow=true;shell.receiveShadow=true;g.add(shell);
+  // Raised cabin has a sloped windscreen and a short boot, with individual side glazing.
+  const roofShape=new THREE.Shape();
+  roofShape.moveTo(-1.02,.96);roofShape.lineTo(-.64,1.48);roofShape.lineTo(-.38,1.58);
+  roofShape.lineTo(.62,1.57);roofShape.lineTo(1.02,1.23);roofShape.lineTo(1.12,.96);roofShape.closePath();
+  const roof=new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape,{depth:1.12,bevelEnabled:true,bevelSegments:3,bevelSize:.035,bevelThickness:.025}),paint);
+  roof.position.z=-.56;roof.castShadow=true;g.add(roof);
+  for(const side of [-1,1]){
+    const zSide=side*.574;
+    const pane=(pts)=>{const s=new THREE.Shape();s.moveTo(...pts[0]);for(let i=1;i<pts.length;i++)s.lineTo(...pts[i]);s.closePath();const m=new THREE.Mesh(new THREE.ShapeGeometry(s),glass);m.position.z=zSide;g.add(m);};
+    pane([[-.9,1.04],[-.61,1.43],[-.39,1.48],[-.34,1.04]]);
+    pane([[-.24,1.04],[-.22,1.48],[.55,1.47],[.94,1.22],[.99,1.04]]);
+    box(.045,.5,.04,chrome,-.3,1.27,side*.585,g);
+    box(.035,.48,.03,trim,.98,1.25,side*.585,g);
+    box(.17,.04,.025,chrome,-.63,.98,side*.69,g);
+    box(.17,.04,.025,chrome,.62,.97,side*.69,g);
+    box(2.8,.035,.025,trim,0,.68,side*.69,g);
+    box(.18,.12,.15,paint,-1.03,1.38,side*.66,g);
+    for(const wx of [-1.22,1.18]){
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.31,.31,.17,28),tire);
+      wheel.rotation.x=Math.PI/2;wheel.position.set(wx,.34,side*.65);wheel.castShadow=true;g.add(wheel);
+      const wheelRim=new THREE.Mesh(new THREE.CylinderGeometry(.205,.205,.18,20),rim);
+      wheelRim.rotation.x=Math.PI/2;wheelRim.position.copy(wheel.position);g.add(wheelRim);
+      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,.19,12),trim);
+      hub.rotation.x=Math.PI/2;hub.position.copy(wheel.position);g.add(hub);
+      for(let spoke=0;spoke<6;spoke++){
+        const angle=spoke*Math.PI/3;
+        const bar=new THREE.Mesh(new THREE.BoxGeometry(.035,.17,.025),chrome);
+        bar.position.set(wx+Math.sin(angle)*.095,.34+Math.cos(angle)*.095,side*.75);bar.rotation.z=-angle;g.add(bar);
+      }
+    }
   }
+  // Properly oriented fascia, small grille, glass lamps and bumpers.
+  const front=(w,h,d,m,x,y,z=0)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(d,h,w),m);q.position.set(x,y,z);g.add(q);return q;};
+  const rear=(w,h,d,m,x,y,z=0)=>{const q=new THREE.Mesh(new THREE.BoxGeometry(d,h,w),m);q.position.set(x,y,z);g.add(q);return q;};
+  front(.82,.22,.055,trim,-1.86,.72,0);
+  front(.9,.035,.06,chrome,-1.89,.85,0);
+  for(const side of [-1,1]){
+    front(.28,.2,.05,mat(0xffedcc,.35,.08),-1.87,.88,side*.48);
+    front(.2,.07,.045,mat(0xe4a04a),-1.88,.62,side*.56);
+    rear(.24,.2,.06,mat(0xb72d36),1.82,.79,side*.48);
+  }
+  front(1.28,.13,.1,chrome,-1.82,.42,0);
+  rear(1.28,.13,.1,chrome,1.82,.42,0);
+  return g;
 }
-parkedCar(-14.2,1.35,0x456b82);
-parkedCar(-7.4,-2.15,0x8c514e);
-// The generic right-side car is replaced by the silver Chevrolet reference model.
-// Slightly staggered parking positions and angles keep the cars close but not in a straight row.
-scene.children[scene.children.length-3].rotation.y=-0.10;
-scene.children[scene.children.length-2].rotation.y=0.13;
-scene.children[scene.children.length-1].rotation.y=-0.08;
+const blueCar=parkedCar(-14.2,1.35,0x456b82);
+const redCar=parkedCar(-7.4,-2.15,0x8c514e);
+blueCar.rotation.y=-0.10;
+redCar.rotation.y=0.13;
 // Bench is placed beyond the right-hand path, facing across it toward the parked cars.
 const bench=new THREE.Group();bench.position.set(12.25,0,-4.7);bench.rotation.y=-1.43;scene.add(bench);
 for(let i=0;i<4;i++)box(1.9,.12,.16,benchGreenMat,0,.55,-.03+i*.14,bench);
@@ -694,8 +735,10 @@ scene.children.find(o=>o.isMesh && Math.abs(o.position.x-9.25)<.02 && Math.abs(o
 
 const lampGroup=new THREE.Group(); lampGroup.position.set(-5.4,0,6.15); scene.add(lampGroup);
 const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,4.1,8),mat(0x26394b));pole.position.y=2.05;pole.castShadow=true;lampGroup.add(pole);
-const lampHead=new THREE.Mesh(new THREE.BoxGeometry(.8,.48,.65),mat(0x293d50));lampHead.position.y=4.1;lampGroup.add(lampHead);
-const lampGlass=new THREE.Mesh(new THREE.BoxGeometry(.54,.28,.42),new THREE.MeshStandardMaterial({color:0xffd98e,emissive:0xffb94d,emissiveIntensity:2}));lampGlass.position.y=4.05;lampGroup.add(lampGlass);
+const lampHead=new THREE.Mesh(new THREE.CylinderGeometry(.34,.42,.42,10),mat(0x293d50,.42,.42));lampHead.position.y=4.1;lampHead.castShadow=true;lampGroup.add(lampHead);
+const lampGlass=new THREE.Mesh(new THREE.CylinderGeometry(.255,.285,.31,12),new THREE.MeshStandardMaterial({color:0xffe2a2,emissive:0xffb94d,emissiveIntensity:2.2,transparent:true,opacity:.88}));lampGlass.position.y=4.05;lampGroup.add(lampGlass);
+const lampCap=new THREE.Mesh(new THREE.ConeGeometry(.42,.2,10),mat(0x293d50,.4,.42));lampCap.position.y=4.4;lampGroup.add(lampCap);
+const lampBulb=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),new THREE.MeshBasicMaterial({color:0xffe4a8}));lampBulb.position.y=4.03;lampGroup.add(lampBulb);
 const lampLight=new THREE.PointLight(0xffc979,16,8,2);lampLight.position.set(0,3.8,0);lampGroup.add(lampLight);
 
 // Character: deliberately simple low-poly 3D winter adventurer, not a flat sprite.
