@@ -120,7 +120,7 @@ for(let x=-16;x<17;x+=4) box(2.1,.018,.12,mat(0xe8e5d7),x,-.0,3.0);
 
 function box(w,h,d,material,x,y,z, parent=scene) {
   const bevel=Math.max(.006,Math.min(.11,w*.16,h*.16,d*.16));
-  const geometry=new THREE.RoundedBoxGeometry(w,h,d,3,bevel);
+  const geometry=new RoundedBoxGeometry(w,h,d,3,bevel);
   const mesh=new THREE.Mesh(geometry,material);
   mesh.position.set(x,y,z); mesh.castShadow=(w*h*d)>.12; mesh.receiveShadow=true; parent.add(mesh); return mesh;
 }
