@@ -39,8 +39,9 @@ const woodMat = mat(0x8a5a3b);
 const benchGreenMat = mat(0x39734b);
 const wallMat = mat(0x34475c);
 const windowMat = new THREE.MeshStandardMaterial({color:0xffd18a,emissive:0xffa53d,emissiveIntensity:1.2});
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(34,34),snowMat);
-ground.rotation.x=-Math.PI/2; ground.position.y=-.12; ground.receiveShadow=true; scene.add(ground);
+// Continuous lower snow floor: the playable courtyard and all space beyond its former edges.
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(240,160),snowMat);
+ground.rotation.x=-Math.PI/2; ground.position.set(0,-.12,-24); ground.receiveShadow=true; scene.add(ground);
 // Open snowy courtyard: a broad horizontal road is the playable ground, without fences.
 box(34,.12,3.1,mat(0xc5d5df),0,-.04,-1.55);
 box(34,.22,.22,mat(0x9eb4c3),0,.02,.15);
@@ -168,11 +169,12 @@ for (const [x, z, scale] of [
   }
 }
 // Raised snowy terrain supports the distant houses and fills the gaps between them.
+// Continuous raised snow shelf beneath the mountain ridge and every distant house.
 const distantSnow = new THREE.Mesh(
-  new THREE.BoxGeometry(184, .2, 12.0),
+  new THREE.BoxGeometry(240, .24, 15.0),
   snowMat
 );
-distantSnow.position.set(0, 5.45, -29.0);
+distantSnow.position.set(0, 5.43, -28.0);
 distantSnow.receiveShadow = true;
 scene.add(distantSnow);
 // Wide snow-covered wings continue the terrain well beyond both ends of the mountain.
