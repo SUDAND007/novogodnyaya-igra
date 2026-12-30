@@ -12,6 +12,39 @@
     <div id="game" aria-label="Зимняя 3D-игра"></div>
     <div id="rotate-tip"><strong>Поверни устройство</strong><span>Игра задумана для горизонтального экрана.</span></div>
   </main>
+  <script>
+    // Startup diagnostics: report module, WebGL and runtime failures directly in the preview.
+    (() => {
+      const game = document.getElementById('game');
+      const report = (title, detail) => {
+        if (!game || document.getElementById('startup-diagnostic')) return;
+        const panel = document.createElement('section');
+        panel.id = 'startup-diagnostic';
+        panel.style.cssText = 'position:absolute;z-index:99;inset:12px;overflow:auto;padding:20px;border:3px solid #ffcf5a;border-radius:18px;background:#102b46f2;color:#fff;font:14px/1.5 system-ui,sans-serif;box-shadow:0 12px 36px #0009';
+        const heading = document.createElement('h2');
+        heading.textContent = title;
+        heading.style.cssText = 'margin:0 0 10px;color:#ffdf80;font-size:20px';
+        const message = document.createElement('pre');
+        message.textContent = String(detail || 'Нет дополнительных сведений').slice(0, 5000);
+        message.style.cssText = 'margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,monospace;color:#e5f3ff';
+        panel.append(heading, message);
+        game.appendChild(panel);
+      };
+      window.addEventListener('error', event => {
+        report('Ошибка при запуске игры', event.message || event.error?.stack || event.type);
+      });
+      window.addEventListener('unhandledrejection', event => {
+        const reason = event.reason;
+        report('Ошибка загрузки модуля', reason?.stack || reason?.message || reason);
+      });
+      window.setTimeout(() => {
+        if (game && game.dataset.renderReady !== '1') {
+          report('3D-сцена не запустилась', 'Этап запуска: ' + (game.dataset.bootState || 'модуль ещё не начал работу') +
+            '\\n\\nКод ошибки не был передан браузером. Этот экран поможет отличить проблему запуска JavaScript от отсутствия WebGL.');
+        }
+      }, 10000);
+    })();
+  </script>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
