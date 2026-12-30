@@ -53,7 +53,13 @@ const darkSnowMat = mat(0xb9cbd8);
 const woodMat = mat(0x8a5a3b);
 const benchGreenMat = mat(0x39734b);
 const wallMat = mat(0x34475c);
-const windowMat = new THREE.MeshStandardMaterial({color:0xffd99b,emissive:0xffa53d,emissiveIntensity:1.35});
+const windowMat = new THREE.MeshStandardMaterial({color:0xffd99b,emissive:0xffa53d,emissiveIntensity:1.15});
+const windowOffMat=mat(0x344c61,.32,.12);
+const windowCoolMat=new THREE.MeshStandardMaterial({color:0xb6d9eb,emissive:0x4c8eb5,emissiveIntensity:.75});
+const windowPinkMat=new THREE.MeshStandardMaterial({color:0xf2b4c8,emissive:0xb84f78,emissiveIntensity:.62});
+const windowGreenMat=new THREE.MeshStandardMaterial({color:0xc2e3b2,emissive:0x5b9b52,emissiveIntensity:.58});
+const windowAmberMat=new THREE.MeshStandardMaterial({color:0xffd08a,emissive:0xe58a2c,emissiveIntensity:.95});
+const windowChoices=[windowOffMat,windowMat,windowCoolMat,windowPinkMat,windowGreenMat,windowAmberMat];
 const facadeTrimMat = mat(0x40556a,.62,.18);
 // A subtle procedural snow grain keeps large white planes from looking like blank plastic.
 const snowCanvas = document.createElement('canvas');
@@ -153,30 +159,40 @@ for(const [x,z,rx,rz,h] of [
 ]) snowDrift(x,z,rx,rz,h);
 // Detailed public-space furniture: slatted benches, cast-iron feet and lidded street bins.
 function detailBench(group){
-  const green=new THREE.MeshStandardMaterial({color:0x286443,roughness:.48,metalness:.12});
-  const edge=new THREE.MeshStandardMaterial({color:0x183e32,roughness:.55,metalness:.18});
-  const woodLine=mat(0x6e8d79,.68,.12);
-  // Replace the visual impression of solid slabs with separate rounded timber slats.
+  const green=new THREE.MeshStandardMaterial({color:0x286443,roughness:.58,metalness:.08});
+  const edge=new THREE.MeshStandardMaterial({color:0x253b36,roughness:.55,metalness:.22});
+  const snowDust=new THREE.MeshStandardMaterial({color:0xe7f0f3,roughness:.98});
+  // Five evenly aligned, softly rounded seat boards; no duplicate slabs or bright seam stripes.
   for(let i=0;i<5;i++){
-    const slat=new THREE.Mesh(new THREE.BoxGeometry(1.92,.105,.115),green);
-    slat.position.set(0,.57,-.27+i*.145);slat.castShadow=true;group.add(slat);
-    const seam=new THREE.Mesh(new THREE.BoxGeometry(1.78,.012,.012),woodLine);
-    seam.position.set(0,.625,-.27+i*.145);group.add(seam);
+    const board=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.82,4,8),green);
+    board.rotation.z=Math.PI/2;
+    board.position.set(0,.57,-.25+i*.125);
+    board.scale.set(1,1,1);
+    board.castShadow=true;board.receiveShadow=true;group.add(board);
   }
+  // Two cast-metal side frames with low feet, rear legs and a seat support rail.
   for(const side of [-1,1]){
-    const leg=new THREE.Mesh(new THREE.ShapeGeometry((()=>{const s=new THREE.Shape();s.moveTo(-.12,.48);s.lineTo(-.09,.05);s.lineTo(.1,.05);s.lineTo(.13,.48);s.closePath();return s;})()),edge);
-    leg.position.set(side*.68,.04,.05);leg.scale.set(.8,1,1);group.add(leg);
-    const brace=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.92,8),edge);
-    brace.rotation.z=Math.PI/2;brace.position.set(0,.28,.05);group.add(brace);
+    const foot=new THREE.Mesh(new THREE.BoxGeometry(.14,.09,.66),edge);
+    foot.position.set(side*.69,.09,.02);group.add(foot);
+    const frontLeg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,.53,10),edge);
+    frontLeg.position.set(side*.69,.34,.29);frontLeg.rotation.z=-.12;frontLeg.castShadow=true;group.add(frontLeg);
+    const rearLeg=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,.83,10),edge);
+    rearLeg.position.set(side*.69,.49,-.32);rearLeg.rotation.z=-.18;rearLeg.castShadow=true;group.add(rearLeg);
+    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.055,.72,3,7),edge);
+    arm.rotation.z=Math.PI/2;arm.position.set(0,.91,-.01);group.add(arm);
   }
-  for(let i=0;i<4;i++){
-    const slat=new THREE.Mesh(new THREE.BoxGeometry(1.92,.12,.105),green);
-    slat.position.set(0,.84+i*.145,-.49);slat.castShadow=true;group.add(slat);
+  const support=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,1.48,8),edge);
+  support.rotation.z=Math.PI/2;support.position.set(0,.34,.02);group.add(support);
+  // Three clean backrest rails, slightly tilted back as on a park bench.
+  for(let i=0;i<3;i++){
+    const board=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.82,4,8),green);
+    board.rotation.z=Math.PI/2;board.position.set(0,.91+i*.17,-.49);
+    board.castShadow=true;group.add(board);
   }
-  // Snow caught on the upper edge of the backrest.
-  for(const x of [-.65,0,.65]){
-    const cap=new THREE.Mesh(new THREE.SphereGeometry(.13,10,7),snowMat);
-    cap.scale.set(2.4,.22,.48);cap.position.set(x,1.33,-.49);group.add(cap);
+  // Only a few thin snow deposits at the far ends of the seat.
+  for(const x of [-.72,.72]){
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(.13,10,7),snowDust);
+    cap.scale.set(1.5,.12,.45);cap.position.set(x,.67,-.25);group.add(cap);
   }
 }
 function detailedBin(x,z){
@@ -279,16 +295,31 @@ function distantGazebo(x,z){
 distantGazebo(35.5,-28.4);
 // One dominant five-storey apartment block and its entrance courtyard.
 const apartment=new THREE.Group(); apartment.position.set(0,0,-9.2); scene.add(apartment);
-box(26.9,9.5,1.25,mat(0x687b8c),3.05,4.75,0,apartment);
-box(27.25,.35,1.5,mat(0xcbd8df),3.05,9.62,0,apartment);
-box(27.0,.28,1.34,mat(0x3e5368),3.05,.18,.04,apartment);
+box(26.9,9.5,1.25,mat(0xa6b6c1,.9),3.05,4.75,0,apartment);
+box(27.25,.35,1.5,mat(0xe0e8ed),3.05,9.62,0,apartment);
+box(27.0,.28,1.34,mat(0x61798a),3.05,.18,.04,apartment);
 for(let floor=0;floor<5;floor++){
   const y=1.15+floor*1.72;
   for(let col=0;col<13;col++){
     const x=-9.15+col*2.03;
     // Keep only the ground-floor window bays beside all three entrances clear.
     if(floor<2&&[1,4,5,8].includes(col))continue;
-    box(.92,1.12,.075,windowMat,x,y,.67,apartment);
+    const pattern=(floor*13+col*7+3)%13;
+    const paneMat=pattern<2?windowOffMat:pattern<5?windowCoolMat:pattern===5?windowPinkMat:pattern===6?windowGreenMat:pattern===7?windowAmberMat:windowMat;
+    box(.92,1.12,.075,paneMat,x,y,.67,apartment);
+    // A few windows carry tiny indoor holiday lights rather than a uniform flat glow.
+    if(pattern>=9 && (floor+col)%2===0){
+      const cordPoints=[];
+      for(let k=0;k<7;k++)cordPoints.push(new THREE.Vector3(x-.38+k*.127,y-.28+Math.sin(k/6*Math.PI)*.11,.785));
+      const cordCurve=new THREE.CatmullRomCurve3(cordPoints);
+      const cord=new THREE.Mesh(new THREE.TubeGeometry(cordCurve,16,.012,5,false),mat(0x344b44,.9));
+      apartment.add(cord);
+      const bulbMats=[windowPinkMat,windowGreenMat,windowAmberMat,windowCoolMat];
+      for(let k=0;k<5;k++){
+        const bulb=new THREE.Mesh(new THREE.SphereGeometry(.035,8,7),bulbMats[(k+floor+col)%bulbMats.length]);
+        bulb.position.copy(cordCurve.getPoint(.12+k*.19));bulb.position.z=.81;apartment.add(bulb);
+      }
+    }
     // Deep, individually framed double-pane windows with a proper sill and mullion.
     box(.045,1.2,.085,facadeTrimMat,x-.49,y,.725,apartment);
     box(.045,1.2,.085,facadeTrimMat,x+.49,y,.725,apartment);
@@ -632,12 +663,57 @@ function stairRail(x1,y1,z,x2,y2){
 stairRail(10.55,.55,-8.18,7.85,1.55,-8.18);
 stairRail(10.55,.55,-6.92,7.85,1.55,-6.92);
 // Snow-free compacted paths connect the road, WB, left entrance and staircase foot.
-const pathMat=mat(0x8c969b);
-// Keep only the short entrance connections; the long central path from WB to the road is removed.
-for(const x of [-12.64,-5.29,2.06])box(2.0,.045,4.9,pathMat,x,.012,-8.45);
-box(16.0,.045,1.8,pathMat,0,.012,-8.65);
-// A separate branch runs from the foot of the right staircase all the way to the road.
-box(1.9,.05,7.9,pathMat,10.05,.012,-3.6);
+const pathMat=new THREE.MeshStandardMaterial({color:0xa8b5bb,roughness:.98});
+const pathEdgeMat=mat(0xdce6eb,.98);
+const footprintMat=new THREE.MeshBasicMaterial({color:0x718997,transparent:true,opacity:.24,depthWrite:false});
+function makePathRibbon(cx,cz,width,length,axis='z'){
+  const group=new THREE.Group();group.position.set(cx,.018,cz);scene.add(group);
+  const half=length/2, steps=22, left=[],right=[];
+  for(let i=0;i<=steps;i++){
+    const t=i/steps,along=-half+t*length;
+    const wav=Math.sin(t*Math.PI*7+cx*.7)*.07+Math.sin(t*Math.PI*13+cz)*.035;
+    const w=width/2+wav;
+    const x=axis==='z'?wav:along, z=axis==='z'?along:wav;
+    const nx=axis==='z'?1:0,nz=axis==='z'?0:1;
+    left.push([x+nx*w,z+nz*w]);right.push([x-nx*w,z-nz*w]);
+  }
+  const shape=new THREE.Shape();
+  shape.moveTo(left[0][0],-left[0][1]);
+  for(let i=1;i<left.length;i++)shape.lineTo(left[i][0],-left[i][1]);
+  for(let i=right.length-1;i>=0;i--)shape.lineTo(right[i][0],-right[i][1]);
+  shape.closePath();
+  const surface=new THREE.Mesh(new THREE.ShapeGeometry(shape),pathMat);
+  surface.rotation.x=-Math.PI/2;surface.position.y=.018;surface.receiveShadow=true;group.add(surface);
+  // Powdered-snow shoulders soften the edge and make the path blend into the yard.
+  for(const side of [-1,1]){
+    for(let i=0;i<9;i++){
+      const t=(i+.35)/9,along=-half+t*length;
+      const wobble=Math.sin(t*Math.PI*5+cx)*.07;
+      const px=axis==='z'?side*(width*.49+wobble):along;
+      const pz=axis==='z'?along:side*(width*.49+wobble);
+      const drift=new THREE.Mesh(new THREE.SphereGeometry(.15,8,6),pathEdgeMat);
+      drift.position.set(px,.022,pz);drift.scale.set(axis==='z'?.62:1.5,.12,axis==='z'?1.5:.62);
+      group.add(drift);
+    }
+  }
+  // Alternating shallow boot impressions in the compacted snow.
+  for(let i=0;i<Math.floor(length/.62);i++){
+    const along=-half+.34+i*.62;
+    for(const side of [-1,1]){
+      const mark=new THREE.Mesh(new THREE.CircleGeometry(.085,10),footprintMat);
+      mark.rotation.x=-Math.PI/2;
+      if(axis==='z')mark.position.set(side*.22,.027,along+(side===1?.12:0));
+      else mark.position.set(along+(side===1?.12:0),.027,side*.22);
+      mark.scale.set(.72,1.28,1);group.add(mark);
+    }
+  }
+  return group;
+}
+// Footpaths are irregularly compacted snow, with soft shoulders and visible bootprints.
+for(const x of [-12.64,-5.29,2.06])makePathRibbon(x,-8.45,1.85,4.9,'z');
+makePathRibbon(0,-8.65,15.7,1.8,'x');
+const rightApproach=makePathRibbon(10.05,-3.6,1.75,7.9,'z');
+
 // Cars are parked on the snowy strip to the left of the central path, clear of road and walkway.
 function parkedCar(x,z,color){
   const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
@@ -703,12 +779,7 @@ blueCar.rotation.y=-0.10;
 redCar.rotation.y=0.13;
 // Bench is placed beyond the right-hand path, facing across it toward the parked cars.
 const bench=new THREE.Group();bench.position.set(12.25,0,-4.7);bench.rotation.y=-1.43;scene.add(bench);
-for(let i=0;i<4;i++)box(1.9,.12,.16,benchGreenMat,0,.55,-.03+i*.14,bench);
-for(const x of [-.72,.72]){
-  box(.12,.52,.12,mat(0x35495b),x,.28,.05,bench);
-  box(.12,.12,.72,mat(0x35495b),x,.08,.05,bench);
-}
-for(let i=0;i<3;i++)box(1.9,.13,.13,benchGreenMat,0,.82+i*.17,-.48,bench);
+// Slats and cast-metal frame are added by detailBench below.
 // Detailed first-generation Nexia-style four-door sedan with a correctly oriented front fascia.
 function chevroletNexia(x,z){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=.12;scene.add(g);
@@ -847,9 +918,7 @@ const binLid=box(.68,.1,.68,mat(0x285238),12.35,.84,-2.0);
 const leftPathX=-12.64;
 box(1.9,.05,7.9,pathMat,leftPathX,.012,-3.6);
 const leftBench=new THREE.Group();leftBench.position.set(-15.0,0,-4.2);leftBench.rotation.y=1.43;scene.add(leftBench);
-for(let i=0;i<4;i++)box(1.9,.12,.16,benchGreenMat,0,.55,-.03+i*.14,leftBench);
-for(const x of [-.72,.72]){box(.12,.52,.12,mat(0x35495b),x,.28,.05,leftBench);box(.12,.12,.72,mat(0x35495b),x,.08,.05,leftBench);}
-for(let i=0;i<3;i++)box(1.9,.13,.13,benchGreenMat,0,.82+i*.17,-.48,leftBench);
+// Matching frame; clean aligned seat slats are added below.
 const leftBin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),benchGreenMat);leftBin.position.set(-14.0,.4,-2.65);scene.add(leftBin);
 const leftBinLid=box(.68,.1,.68,mat(0x285238),-14.0,.84,-2.65);
 detailBench(bench);
