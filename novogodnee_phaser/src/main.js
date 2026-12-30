@@ -151,6 +151,136 @@ for(const [x,z,rx,rz,h] of [
   [15.8,1.1,1.25,.9,.3],[17.1,-2.0,1.5,.9,.36],[15.4,-6.2,.95,1.1,.27],
   [-19.0,-16.2,1.5,1.0,.32],[20.5,-16.0,1.4,1.0,.34]
 ]) snowDrift(x,z,rx,rz,h);
+// Detailed public-space furniture: slatted benches, cast-iron feet and lidded street bins.
+function detailBench(group){
+  const green=new THREE.MeshStandardMaterial({color:0x286443,roughness:.48,metalness:.12});
+  const edge=new THREE.MeshStandardMaterial({color:0x183e32,roughness:.55,metalness:.18});
+  const woodLine=mat(0x6e8d79,.68,.12);
+  // Replace the visual impression of solid slabs with separate rounded timber slats.
+  for(let i=0;i<5;i++){
+    const slat=new THREE.Mesh(new THREE.BoxGeometry(1.92,.105,.115),green);
+    slat.position.set(0,.57,-.27+i*.145);slat.castShadow=true;group.add(slat);
+    const seam=new THREE.Mesh(new THREE.BoxGeometry(1.78,.012,.012),woodLine);
+    seam.position.set(0,.625,-.27+i*.145);group.add(seam);
+  }
+  for(const side of [-1,1]){
+    const leg=new THREE.Mesh(new THREE.ShapeGeometry((()=>{const s=new THREE.Shape();s.moveTo(-.12,.48);s.lineTo(-.09,.05);s.lineTo(.1,.05);s.lineTo(.13,.48);s.closePath();return s;})()),edge);
+    leg.position.set(side*.68,.04,.05);leg.scale.set(.8,1,1);group.add(leg);
+    const brace=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.92,8),edge);
+    brace.rotation.z=Math.PI/2;brace.position.set(0,.28,.05);group.add(brace);
+  }
+  for(let i=0;i<4;i++){
+    const slat=new THREE.Mesh(new THREE.BoxGeometry(1.92,.12,.105),green);
+    slat.position.set(0,.84+i*.145,-.49);slat.castShadow=true;group.add(slat);
+  }
+  // Snow caught on the upper edge of the backrest.
+  for(const x of [-.65,0,.65]){
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(.13,10,7),snowMat);
+    cap.scale.set(2.4,.22,.48);cap.position.set(x,1.33,-.49);group.add(cap);
+  }
+}
+detailBench(bench);
+detailBench(leftBench);
+function detailedBin(x,z){
+  const group=new THREE.Group();group.position.set(x,0,z);scene.add(group);
+  const green=new THREE.MeshStandardMaterial({color:0x286443,metalness:.2,roughness:.48});
+  const dark=mat(0x183e32,.65,.25),steel=mat(0x84949b,.4,.55);
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.32,.37,.82,24,1),green);
+  body.position.y=.43;body.castShadow=true;body.receiveShadow=true;group.add(body);
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8;
+    const rib=new THREE.Mesh(new THREE.BoxGeometry(.025,.68,.025),dark);
+    rib.position.set(Math.sin(a)*.326,.43,Math.cos(a)*.326);rib.rotation.y=a;group.add(rib);
+  }
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.33,.045,8,24),steel);rim.rotation.x=Math.PI/2;rim.position.y=.84;group.add(rim);
+  const lid=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.095,24),green);lid.position.y=.88;lid.castShadow=true;group.add(lid);
+  const opening=new THREE.Mesh(new THREE.TorusGeometry(.13,.035,8,20),dark);opening.rotation.x=Math.PI/2;opening.position.set(0,.935,.08);group.add(opening);
+  const foot=new THREE.Mesh(new THREE.CylinderGeometry(.24,.27,.09,20),dark);foot.position.y=.055;group.add(foot);
+  return group;
+}
+detailedBin(12.35-5.29,-2.0);
+detailedBin(-14.0-.8,-2.65);
+// Patchy snow: crusted drifts, exposed dark stones, thawed slush, twigs and low shrubs.
+const stoneMat=new THREE.MeshStandardMaterial({color:0x68747a,roughness:.96});
+const wetSnowMat=new THREE.MeshStandardMaterial({color:0x9caeb7,roughness:.24,metalness:.04,transparent:true,opacity:.78});
+const twigMat=mat(0x554538,.95), shrubMat=mat(0x294c3c,.9);
+function groundStone(x,z,s=1){
+  const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(.22*s,0),stoneMat);
+  stone.position.set(x,.04*s,z);stone.scale.set(1.35,.48,.8);stone.rotation.y=(x-z)*.31;stone.castShadow=true;scene.add(stone);
+  const snowDust=new THREE.Mesh(new THREE.SphereGeometry(.16*s,8,6),snowMat);
+  snowDust.position.set(x-.04,.13*s,z-.02);snowDust.scale.set(1.3,.24,.8);scene.add(snowDust);
+}
+function wetPatch(x,z,sx,sz){
+  const patch=new THREE.Mesh(new THREE.CircleGeometry(1,24),wetSnowMat);
+  patch.rotation.x=-Math.PI/2;patch.position.set(x,.006,z);patch.scale.set(sx,sz,1);scene.add(patch);
+}
+function twig(x,z,angle=0){
+  const branch=new THREE.Group();branch.position.set(x,.06,z);branch.rotation.y=angle;scene.add(branch);
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.018,.03,.72,6),twigMat);stem.rotation.z=Math.PI/2;stem.position.y=.02;branch.add(stem);
+  for(const side of [-1,1]){
+    const off=side*.19;
+    const fork=new THREE.Mesh(new THREE.CylinderGeometry(.009,.018,.32,5),twigMat);
+    fork.position.set(off,.13,0);fork.rotation.z=side*.72;branch.add(fork);
+  }
+}
+function lowShrub(x,z,s=1){
+  const bush=new THREE.Group();bush.position.set(x,.02,z);bush.scale.setScalar(s);scene.add(bush);
+  for(let i=0;i<7;i++){
+    const a=i*Math.PI*2/7;
+    const leaf=new THREE.Mesh(new THREE.SphereGeometry(.22,9,7),shrubMat);
+    leaf.position.set(Math.cos(a)*.25,.18+Math.sin(a*2)*.04,Math.sin(a)*.2);
+    leaf.scale.set(1.35,.65,.85);leaf.castShadow=true;bush.add(leaf);
+  }
+  const snow=new THREE.Mesh(new THREE.SphereGeometry(.24,9,7),snowMat);snow.position.y=.32;snow.scale.set(1.8,.3,1.25);bush.add(snow);
+}
+for(const [x,z,s] of [[-18,1.5,1],[ -17,-7,.8],[-19,-12,1.1],[15,1.8,.9],[17,-6,1.1],[20,-13,.9],[27,-19,.8],[31,-24,.9]])lowShrub(x,z,s);
+for(const [x,z,s] of [[-16,3,.9],[-18,-3,.75],[-15,-10,1],[14,-1,.85],[17,-9,.9],[21,-16,.8],[28,-22,.9],[33,-27,.8]])groundStone(x,z,s);
+for(const [x,z,sx,sz] of [[-15,0,1.5,.65],[-18,-5,1.2,.55],[14,2,1.7,.7],[17,-4,1.4,.6],[22,-13,1.5,.7],[29,-21,1.7,.8],[-12,-14,1.2,.5]])wetPatch(x,z,sx,sz);
+for(const [x,z,a] of [[-17,-2,.3],[-19,-8,1.2],[15,-3,.8],[18,-11,2.1],[24,-17,.4],[30,-24,1.5]])twig(x,z,a);
+// Traditional freestanding clothes racks on the far-right side, behind the fir trees.
+function oldClothesRack(x,z,angle=0){
+  const rack=new THREE.Group();rack.position.set(x,5.55,z);rack.rotation.y=angle;scene.add(rack);
+  const iron=mat(0x3c4548,.48,.62),wood=mat(0x76563c,.76);
+  for(const side of [-1,1]){
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,2.15,8),iron);
+    post.position.set(side*.72,1.08,0);post.castShadow=true;rack.add(post);
+    const foot=new THREE.Mesh(new THREE.CylinderGeometry(.19,.22,.09,10),iron);foot.position.set(side*.72,.08,0);rack.add(foot);
+    const hook=new THREE.Mesh(new THREE.TorusGeometry(.11,.025,6,12,Math.PI*1.45),iron);
+    hook.position.set(side*.72,2.2,0);hook.rotation.z=Math.PI/2;rack.add(hook);
+  }
+  const bar=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,1.65,8),iron);bar.rotation.z=Math.PI/2;bar.position.y=2.12;rack.add(bar);
+  // A few old wooden hangers and winter coats hanging from the rail.
+  for(let i=0;i<3;i++){
+    const hx=-.48+i*.48;
+    const hanger=new THREE.Mesh(new THREE.TorusGeometry(.16,.018,5,12,Math.PI),wood);
+    hanger.position.set(hx,1.85,.08);hanger.rotation.z=Math.PI;rack.add(hanger);
+    const hook=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.15,6),wood);hook.position.set(hx,2.02,.08);rack.add(hook);
+    const coat=new THREE.Mesh(new THREE.BoxGeometry(.34,.72,.12),new THREE.MeshStandardMaterial({color:[0x65727a,0x765b4c,0x405e56][i],roughness:.86}));
+    coat.position.set(hx,1.36,.08);coat.castShadow=true;rack.add(coat);
+    const hem=new THREE.Mesh(new THREE.BoxGeometry(.37,.055,.14),wood);hem.position.set(hx,1.0,.08);rack.add(hem);
+  }
+}
+oldClothesRack(25.5,-17.8,-.12);
+oldClothesRack(28.0,-19.2,.08);
+// Small wooden gazebo at the far-right map edge, partially screened by the trees.
+function distantGazebo(x,z){
+  const gazebo=new THREE.Group();gazebo.position.set(x,5.55,z);scene.add(gazebo);
+  const wood=mat(0x79553b,.78),darkWood=mat(0x49382e,.82);
+  const posts=[];
+  for(const [px,pz] of [[-1.25,-1.05],[1.25,-1.05],[-1.25,1.05],[1.25,1.05]]){
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,2.25,8),wood);post.position.set(px,1.13,pz);post.castShadow=true;gazebo.add(post);posts.push(post);
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(2.5,.11,.11),darkWood);rail.position.set(0,.75,pz);gazebo.add(rail);
+  }
+  const floor=new THREE.Mesh(new THREE.BoxGeometry(2.8,.16,2.55),darkWood);floor.position.y=.18;gazebo.add(floor);
+  for(const side of [-1,1]){
+    const benchSeat=new THREE.Mesh(new THREE.BoxGeometry(1.7,.1,.38),wood);benchSeat.position.set(0,.58,side*.8);gazebo.add(benchSeat);
+  }
+  const roofShape=new THREE.Shape();roofShape.moveTo(-1.75,2.15);roofShape.lineTo(0,3.55);roofShape.lineTo(1.75,2.15);roofShape.closePath();
+  const roof=new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape,{depth:2.95,bevelEnabled:true,bevelSegments:2,bevelSize:.04,bevelThickness:.03}),mat(0x465b68,.7));
+  roof.position.z=-1.475;roof.castShadow=true;gazebo.add(roof);
+  const snowRoof=new THREE.Mesh(new THREE.BoxGeometry(3.4,.09,3.0),snowMat);snowRoof.position.y=2.35;gazebo.add(snowRoof);
+}
+distantGazebo(35.5,-28.4);
 // One dominant five-storey apartment block and its entrance courtyard.
 const apartment=new THREE.Group(); apartment.position.set(0,0,-9.2); scene.add(apartment);
 box(26.9,9.5,1.25,mat(0x687b8c),3.05,4.75,0,apartment);
@@ -219,20 +349,41 @@ function distantHouse(x, z, width, height, wallColor, roofColor) {
   const g = new THREE.Group();
   g.position.set(x, 5.55, z);
   scene.add(g);
-  box(width, height, 1.55, mat(wallColor), 0, height / 2, 0, g);
-  const roof = new THREE.Mesh(
-    new THREE.ConeGeometry(width * .78, 1.35, 4),
-    mat(roofColor)
-  );
-  roof.rotation.y = Math.PI / 4;
-  roof.scale.z = .72;
-  roof.position.set(0, height + .55, 0);
-  roof.castShadow = true;
-  g.add(roof);
-  for (const wx of [-width * .25, width * .25]) {
-    box(.42, .55, .06, windowMat, wx, height * .55, .81, g);
+  const wall=mat(wallColor,.88), roofMat=mat(roofColor,.78), trim=mat(0xe4e9e9,.72);
+  box(width,height,1.55,wall,0,height/2,0,g);
+  // A true pitched gable roof with visible eaves, ridge and snow on both slopes.
+  const roofShape=new THREE.Shape();
+  roofShape.moveTo(-width*.62,height-.03);roofShape.lineTo(0,height+.92);
+  roofShape.lineTo(width*.62,height-.03);roofShape.closePath();
+  const roof=new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape,{depth:1.82,bevelEnabled:true,bevelSegments:2,bevelSize:.035,bevelThickness:.025}),roofMat);
+  roof.position.z=-.91;roof.castShadow=true;roof.receiveShadow=true;g.add(roof);
+  box(width*1.28,.09,1.95,trim,0,height-.02,0,g);
+  // Front door, timber surround and recessed panels.
+  box(.62,1.08,.075,mat(0x4c3b35),0,.55,.83,g);
+  box(.72,.09,.11,trim,0,1.12,.87,g);
+  box(.39,.55,.035,mat(0x705344),0,.66,.89,g);
+  const knob=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),mat(0xd5b46d,.32,.7));knob.position.set(.2,.52,.94);g.add(knob);
+  for(const wx of [-width*.28,width*.28]){
+    box(.48,.61,.07,windowMat,wx,height*.56,.81,g);
+    box(.56,.07,.10,trim,wx,height*.56-.34,.85,g);
+    box(.055,.68,.09,trim,wx-.27,height*.56,.85,g);
+    box(.055,.68,.09,trim,wx+.27,height*.56,.85,g);
+    box(.045,.59,.045,mat(0x586b75),wx,height*.56,.895,g);
+    box(.48,.045,.045,mat(0x586b75),wx,height*.56,.895,g);
+    // Small timber shutters and snow caps make each house distinct.
+    for(const side of [-1,1]){
+      box(.13,.62,.055,mat(0x6a5141),wx+side*.36,height*.56,.84,g);
+      box(.17,.045,.075,snowMat,wx+side*.36,height*.56+.34,.87,g);
+    }
   }
-  box(.55, 1.05, .07, mat(0x59483f), 0, .52, .83, g);
+  // Chimney with a snow-covered cap.
+  const chimney=new THREE.Mesh(new THREE.BoxGeometry(.27,.8,.3),mat(0x76584b));chimney.position.set(width*.32,height+.9,-.35);chimney.castShadow=true;g.add(chimney);
+  box(.38,.09,.38,snowMat,width*.32,height+1.32,-.35,g);
+  // Small snow drifts along the foundation.
+  for(const side of [-1,1]){
+    const drift=new THREE.Mesh(new THREE.SphereGeometry(1,10,7),snowMat);
+    drift.position.set(side*width*.38,.12,.48);drift.scale.set(.55,.16,.52);g.add(drift);
+  }
 }
 // Extend the residential street well beyond both visible map edges.
 const housePalette = [
