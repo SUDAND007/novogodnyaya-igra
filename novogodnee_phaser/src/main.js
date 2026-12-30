@@ -74,6 +74,19 @@ function building(x,z,w,h,color) {
   }
   return g;
 }
+// Snowy firs frame the far left and right edges of the courtyard, outside the building footprint.
+function edgeFir(x,z,scale=1){
+  const treeGroup=new THREE.Group();treeGroup.position.set(x,0,z);treeGroup.scale.setScalar(scale);scene.add(treeGroup);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.14,.2,1.1,8),woodMat);trunk.position.y=.55;treeGroup.add(trunk);
+  for(let tier=0;tier<3;tier++){
+    const crown=new THREE.Mesh(new THREE.ConeGeometry(.92-tier*.16,1.65,8),mat(tier===1?0x28594d:0x1d493d));
+    crown.position.y=1.05+tier*.7;crown.castShadow=true;treeGroup.add(crown);
+    const snowCap=new THREE.Mesh(new THREE.ConeGeometry(.76-tier*.13,.16,8),snowMat);
+    snowCap.position.y=1.62+tier*.7;treeGroup.add(snowCap);
+  }
+}
+edgeFir(-15.4,-9.1,1.25);
+edgeFir(18.6,-9.1,1.2);
 // One dominant five-storey apartment block and its entrance courtyard.
 const apartment=new THREE.Group(); apartment.position.set(0,0,-9.2); scene.add(apartment);
 box(26.9,9.5,1.25,mat(0x687b8c),3.05,4.75,0,apartment);
@@ -382,7 +395,7 @@ function parkedCar(x,z,color){
 }
 parkedCar(-14.2,1.35,0x456b82);
 parkedCar(-7.4,-2.15,0x8c514e);
-parkedCar(10.2,7.15,0x536d82);
+// The generic right-side car is replaced by the silver Chevrolet reference model.
 // Slightly staggered parking positions and angles keep the cars close but not in a straight row.
 scene.children[scene.children.length-3].rotation.y=-0.10;
 scene.children[scene.children.length-2].rotation.y=0.13;
@@ -395,64 +408,91 @@ for(const x of [-.72,.72]){
   box(.12,.12,.72,mat(0x35495b),x,.08,.05,bench);
 }
 for(let i=0;i<3;i++)box(1.9,.13,.13,benchGreenMat,0,.82+i*.17,-.48,bench);
-// Silver Chevrolet Nexia I sedan, parked beside the right bench with its front facing the courtyard.
+// Silver Chevrolet sedan modeled from the user's photo: rounded nose, swept lamps, broad grille, sloping glasshouse and four doors.
 function chevroletNexia(x,z){
-  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.PI/2;scene.add(g);
-  const paint=new THREE.MeshStandardMaterial({color:0x9da5aa,metalness:.72,roughness:.27});
-  const darkPaint=new THREE.MeshStandardMaterial({color:0x626d75,metalness:.62,roughness:.34});
-  const glass=new THREE.MeshStandardMaterial({color:0x263b4b,metalness:.38,roughness:.18});
-  const rubber=mat(0x171b20,.95),chrome=new THREE.MeshStandardMaterial({color:0xd5dce0,metalness:.92,roughness:.16});
-  const lamp=new THREE.MeshStandardMaterial({color:0xffe6b6,emissive:0x76542b,roughness:.25});
-  const tail=new THREE.MeshStandardMaterial({color:0xb51f2b,emissive:0x300609,roughness:.28});
-  box(4.35,.55,1.78,paint,0,.72,0,g);
-  box(1.12,.24,1.7,paint,-1.62,1.06,0,g);
-  box(1.02,.25,1.7,paint,1.64,1.05,0,g);
-  box(2.42,.66,1.48,paint,-.03,1.32,0,g);
-  box(1.68,.11,1.43,paint,-.08,1.69,0,g);
-  box(.52,.48,.035,glass,-1.13,1.38,.755,g);
-  box(.52,.48,.035,glass,1.08,1.38,.755,g);
-  box(.52,.48,.035,glass,-1.13,1.38,-.755,g);
-  box(.52,.48,.035,glass,1.08,1.38,-.755,g);
-  box(.035,.49,.68,glass,-1.27,1.38,0,g);
-  box(.035,.49,.68,glass,1.18,1.38,0,g);
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=0;scene.add(g);
+  const silver=new THREE.MeshStandardMaterial({color:0x929da5,metalness:.68,roughness:.3});
+  const silverLight=new THREE.MeshStandardMaterial({color:0xb6bec4,metalness:.62,roughness:.28});
+  const dark=new THREE.MeshStandardMaterial({color:0x20272d,metalness:.35,roughness:.4});
+  const glass=new THREE.MeshStandardMaterial({color:0x1d3039,metalness:.32,roughness:.16});
+  const chrome=new THREE.MeshStandardMaterial({color:0xd9e0e3,metalness:.9,roughness:.17});
+  const tire=mat(0x15191e,.96), alloy=new THREE.MeshStandardMaterial({color:0xcbd1d5,metalness:.82,roughness:.24});
+  const headlight=new THREE.MeshStandardMaterial({color:0xfff0cf,emissive:0x6e6245,roughness:.2});
+  const red=new THREE.MeshStandardMaterial({color:0xb51d27,emissive:0x35080b,roughness:.28});
+  // Smooth continuous side-profile body, with a low front nose and raised rear deck.
+  function sideShape(points,depth,material,zOffset=0){
+    const s=new THREE.Shape();s.moveTo(points[0][0],points[0][1]);
+    for(let i=1;i<points.length;i++)s.lineTo(points[i][0],points[i][1]);
+    s.closePath();
+    const m=new THREE.Mesh(new THREE.ExtrudeGeometry(s,{depth,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.055,bevelThickness:.045}),material);
+    m.position.z=zOffset-depth/2;m.castShadow=true;m.receiveShadow=true;g.add(m);return m;
+  }
+  sideShape([[-2.25,.48],[-2.18,.82],[-1.72,1.05],[-1.05,1.12],[1.55,1.08],[2.12,.88],[2.22,.55],[2.05,.43],[-1.95,.43]],1.72,silver);
+  // Hood, front fenders, boot and rounded wheel-arch overlays.
+  box(1.25,.13,1.58,silverLight,-1.55,1.04,0,g);
+  box(.88,.12,1.58,silverLight,1.72,1.02,0,g);
+  for(const wx of [-1.35,1.35]){
+    const arch=new THREE.Mesh(new THREE.TorusGeometry(.48,.075,8,24,Math.PI),silverLight);
+    arch.rotation.z=Math.PI;arch.position.set(wx,.46,.0);arch.scale.z=1.86;g.add(arch);
+  }
+  // Cabin silhouette with a distinctly sloped windscreen and rear window.
+  sideShape([[-1.27,1.05],[-.82,1.67],[-.48,1.83],[.78,1.82],[1.25,1.55],[1.48,1.08]],1.39,silverLight);
+  // Large dark glazing on both sides, divided by slim pillars.
   for(const side of [-1,1]){
-    for(const wx of [-1.25,-.2,1.12])box(.065,.61,.065,darkPaint,wx,1.39,side*.77,g);
-    box(4.05,.045,.035,chrome,0,.88,side*.895,g);
-    box(.22,.06,.035,chrome,-.62,1.18,side*.79,g);
-    box(.22,.06,.035,chrome,.53,1.18,side*.79,g);
-    box(.19,.12,.19,darkPaint,-1.22,1.57,side*.91,g);
+    const zz=side*.704;
+    const windowShape=(pts)=>{
+      const s=new THREE.Shape();s.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)s.lineTo(pts[i][0],pts[i][1]);s.closePath();
+      const mesh=new THREE.Mesh(new THREE.ShapeGeometry(s),glass);mesh.position.z=zz+side*.012;g.add(mesh);
+    };
+    windowShape([[-1.12,1.17],[-.73,1.62],[-.48,1.72],[-.12,1.72],[-.12,1.18]]);
+    windowShape([[-.02,1.18],[-.02,1.72],[.72,1.71],[1.12,1.48],[1.29,1.18]]);
+    for(const wx of [-.08,.93])box(.055,.56,.045,dark,wx,1.43,side*.73,g);
+    box(.08,.47,.045,silverLight,-1.12,1.42,side*.73,g);
+    box(.08,.4,.045,silverLight,1.28,1.38,side*.73,g);
+    // Door seams, handles, side moulding, mirror and indicator.
+    for(const wx of [-.92,.48])box(.018,.58,.018,dark,wx, .86,side*.865,g);
+    for(const wx of [-.62,.55])box(.22,.045,.035,chrome,wx,1.12,side*.88,g);
+    box(.25,.15,.2,silverLight,-1.02,1.56,side*.82,g);
+    box(.13,.12,.035,headlight,-1.48,.96,side*.88,g);
+    // Four alloy wheels with tire sidewalls, hubs and sculpted spokes.
     for(const wx of [-1.35,1.35]){
-      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.22,24),rubber);
-      wheel.rotation.x=Math.PI/2;wheel.position.set(wx,.42,side*.88);wheel.castShadow=true;g.add(wheel);
-      const rim=new THREE.Mesh(new THREE.CylinderGeometry(.255,.255,.23,20),chrome);
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.405,.405,.22,32),tire);
+      wheel.rotation.x=Math.PI/2;wheel.position.set(wx,.48,side*.82);wheel.castShadow=true;g.add(wheel);
+      const rim=new THREE.Mesh(new THREE.CylinderGeometry(.29,.29,.235,24),alloy);
       rim.rotation.x=Math.PI/2;rim.position.copy(wheel.position);g.add(rim);
-      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,.24,12),darkPaint);
+      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.09,.09,.245,16),dark);
       hub.rotation.x=Math.PI/2;hub.position.copy(wheel.position);g.add(hub);
-      for(let spoke=0;spoke<8;spoke++){
-        const angle=spoke*Math.PI/4;
-        const spokeMesh=box(.035,.19,.025,chrome,wx+Math.sin(angle)*.15,.42+Math.cos(angle)*.15,side*.895,g);
+      for(let k=0;k<6;k++){
+        const spoke=new THREE.Mesh(new THREE.BoxGeometry(.075,.29,.035),silverLight);
+        spoke.position.set(wx+Math.sin(k*Math.PI/3)*.14,.48+Math.cos(k*Math.PI/3)*.14,side*.955);
+        spoke.rotation.z=-k*Math.PI/3;g.add(spoke);
       }
     }
   }
-  box(.78,.2,.05,darkPaint,-2.19,.83,0,g);
-  for(let i=0;i<5;i++)box(.035,.14,.055,chrome,-2.22,.83,-.25+i*.125,g);
-  box(.14,.11,.065,chrome,-2.245,.91,0,g);
+  // Front fascia: wide black mesh grille, chrome outline, gold bow-tie and swept headlamps.
+  box(1.03,.38,.07,dark,-2.205,.79,0,g);
+  box(1.12,.045,.09,chrome,-2.23,.99,0,g);
+  box(1.12,.045,.09,chrome,-2.23,.59,0,g);
+  for(let k=0;k<7;k++)box(.025,.27,.045,mat(0x59636a,.5,.5),-2.25,.79,-.43+k*.143,g);
+  box(.25,.13,.06,mat(0xc69b37,.35,.55),-2.27,1.08,0,g);
   for(const side of [-1,1]){
-    box(.4,.2,.07,lamp,-2.17,.98,side*.61,g);
-    box(.12,.13,.06,mat(0xe5a34d),-2.18,.83,side*.78,g);
-    box(.38,.19,.07,tail,2.18,.99,side*.61,g);
-    box(.12,.13,.06,mat(0xe5a34d),2.19,.83,side*.78,g);
+    const lampMesh=new THREE.Mesh(new THREE.SphereGeometry(.28,16,10),headlight);
+    lampMesh.scale.set(.55,.65,.95);lampMesh.position.set(-2.12,.99,side*.61);g.add(lampMesh);
+    box(.18,.16,.08,mat(0xe4a24a),-2.18,.68,side*.76,g);
+    box(.3,.22,.07,red,2.13,.91,side*.62,g);
+    box(.12,.13,.07,mat(0xe6a24a),2.15,.7,side*.78,g);
   }
-  box(4.32,.19,1.84,darkPaint,-.01,.51,0,g);
-  box(.48,.13,.035,mat(0xe8e8e1),-2.22,.79,0,g);
-  box(.48,.13,.035,mat(0xe8e8e1),2.22,.79,0,g);
+  // Lower intake, front and rear bumpers, registration plates and wipers.
+  box(1.02,.16,.08,dark,-2.23,.51,0,g);
+  box(.55,.13,.045,mat(0xe9eceb),-2.29,.75,0,g);
+  box(.55,.13,.045,mat(0xe9eceb),2.23,.76,0,g);
   for(const side of [-1,1]){
-    for(const wx of [-.65,.55])box(.2,.045,.035,chrome,wx,1.2,side*.79,g);
-    box(.18,.12,.2,darkPaint,-1.03,1.58,side*.9,g);
+    box(.72,.035,.035,dark,-.95,1.08,side*.71,g);
+    box(.7,.035,.035,dark,-.65,1.1,side*.71,g);
   }
   return g;
 }
-chevroletNexia(12.3,-5.9);
+chevroletNexia(15.6,-4.65);
 // Bin stands beside the bench, farther along toward the road.
 const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),benchGreenMat);bin.position.set(12.35,.4,-2.0);scene.add(bin);
 const binLid=box(.68,.1,.68,mat(0x285238),12.35,.84,-2.0);
