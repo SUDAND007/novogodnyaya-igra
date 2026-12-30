@@ -8,6 +8,8 @@ import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 import './style.css';
 
 const host = document.querySelector('#game');
+if (!host) throw new Error('В index.html не найден контейнер #game.');
+host.dataset.bootState = 'module-loaded';
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8bc4e7);
 scene.fog = new THREE.Fog(0x9acde8, 42, 118);
@@ -16,7 +18,13 @@ const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 100);
 camera.position.set(0, 7.6, 19.5);
 camera.lookAt(0, 3.4, 0);
 
-const renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+} catch (primaryError) {
+  console.warn('Не удалось создать WebGL-контекст с высокопроизводительными настройками; пробую безопасный режим.', primaryError);
+  renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'default', failIfMajorPerformanceCaveat:false });
+}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.45));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -24,6 +32,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.34;
 host.appendChild(renderer.domElement);
+host.dataset.bootState = 'renderer-created';
 // Subtle cinematic finish: restrained bloom on lamps/windows plus a soft edge vignette.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
@@ -1265,7 +1274,12 @@ let landingTimer=0,jumpPoseTimer=0,jumpWasDown=false;
 function animate(){
   requestAnimationFrame(animate);
   const rawDt=clock.getDelta();
-  if(gameState!=='running'){composer.render();return;}
+  if(gameState!=='running'){
+    composer.render();
+    host.dataset.renderReady = '1';
+    host.dataset.bootState = 'first-frame-rendered';
+    return;
+  }
   const dt=Math.min(rawDt,.04);elapsed+=dt;
   const left=keys.ArrowLeft||keys.KeyA||held.left;
   const right=keys.ArrowRight||keys.KeyD||held.right;
@@ -1400,7 +1414,10 @@ function animate(){
   }
   pos.needsUpdate=true;
   composer.render();
+  host.dataset.renderReady = '1';
+  host.dataset.bootState = 'first-frame-rendered';
 }
+host.dataset.bootState = 'scene-built';
 setGameState('ready');
 spawn();spawn();animate();
 
