@@ -76,13 +76,25 @@ snowTexture.repeat.set(24,16);
 snowTexture.colorSpace=THREE.SRGBColorSpace;
 const groundSnowMat=snowMat.clone();
 groundSnowMat.map=snowTexture;groundSnowMat.bumpMap=snowTexture;groundSnowMat.bumpScale=.025;groundSnowMat.needsUpdate=true;
+// Fine asphalt grain for the broad courtyard road.
+const asphaltCanvas=document.createElement('canvas');asphaltCanvas.width=asphaltCanvas.height=512;
+const asphaltCtx=asphaltCanvas.getContext('2d');asphaltCtx.fillStyle='#667582';asphaltCtx.fillRect(0,0,512,512);
+for(let i=0;i<23000;i++){
+  const shade=70+Math.floor(Math.random()*55);
+  asphaltCtx.fillStyle=`rgba(${shade},${shade+9},${shade+17},${.12+Math.random()*.24})`;
+  asphaltCtx.fillRect(Math.random()*512,Math.random()*512,Math.random()*2.2+.3,Math.random()*2.2+.3);
+}
+const asphaltTexture=new THREE.CanvasTexture(asphaltCanvas);
+asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
+asphaltTexture.repeat.set(7,2);asphaltTexture.colorSpace=THREE.SRGBColorSpace;
+const roadSurfaceMat=new THREE.MeshStandardMaterial({color:0x89949d,map:asphaltTexture,roughness:.92});
 // Continuous lower snow floor: the playable courtyard and all space beyond its former edges.
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(240,160),groundSnowMat);
 ground.rotation.x=-Math.PI/2; ground.position.set(0,-.12,-24); ground.receiveShadow=true; scene.add(ground);
 // Open snowy courtyard: a broad horizontal road is the playable ground, without fences.
 box(34,.12,3.1,mat(0xc5d5df),0,-.04,-1.55);
 box(34,.22,.22,mat(0x9eb4c3),0,.02,.15);
-const road=box(34,.12,5.3,mat(0x536273),0,-.055,3.0);
+const road=box(34,.12,5.3,roadSurfaceMat,0,-.055,3.0);
 box(34,.22,.22,mat(0x9eb4c3),0,.02,5.7);
 for(let x=-16;x<17;x+=4) box(2.1,.018,.12,mat(0xe8e5d7),x,-.0,3.0);
 // Removed the artificial row of chunky snow mounds across the courtyard.
@@ -164,7 +176,7 @@ for(let floor=0;floor<5;floor++){
 for(let floor=1;floor<5;floor++){
   box(27.08,.055,.075,mat(0x536a7c,.65,.14),3.05,.34+floor*1.72,.675,apartment);
 }
-for(const x of [-10.25,-3.0,3.05,9.1,16.35]){
+for(const x of [-10.25,-8.13,-4.07,0,4.07,8.13,12.2,16.35]){
   box(.075,9.2,.08,mat(0x536a7a,.72,.12),x,4.78,.675,apartment);
 }
 // Small roof coping and drain pipes make the building edges read as finished architecture.
@@ -672,6 +684,9 @@ for(const obj of scene.children){
 bench.position.x-=5.29;
 bin.position.x-=5.29;
 binLid.position.x-=5.29;
+// The Nexia is placed after the courtyard alignment transforms, so it cannot inherit
+// the staircase/entrance offsets. This leaves a clear gap behind the right-hand bench.
+nexia.position.set(10.4,0,-6.4);
 // stairFoundation was already shifted with the staircase in the alignment loop above.
 // The right staircase approach follows the shifted stair foot instead of remaining by the old position.
 scene.children.find(o=>o.isMesh && Math.abs(o.position.x-9.25)<.02 && Math.abs(o.position.z+3.6)<.02)?.position && (scene.children.find(o=>o.isMesh && Math.abs(o.position.x-9.25)<.02 && Math.abs(o.position.z+3.6)<.02).position.x-=5.29);
