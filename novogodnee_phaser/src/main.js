@@ -177,6 +177,25 @@ const distantSnow = new THREE.Mesh(
 distantSnow.position.set(0, 5.43, -28.0);
 distantSnow.receiveShadow = true;
 scene.add(distantSnow);
+// Broad snowy hill connects the lower courtyard floor to the raised mountain plateau.
+// Its top surface rises smoothly in one straight slope from the courtyard toward the houses.
+const hillShape = new THREE.Shape();
+hillShape.moveTo(12, -.12);
+hillShape.lineTo(20.5, -.12);
+hillShape.lineTo(20.5, 5.43);
+hillShape.closePath();
+const snowyHill = new THREE.Mesh(
+  new THREE.ExtrudeGeometry(hillShape, {
+    depth: 240,
+    bevelEnabled: false
+  }),
+  snowMat
+);
+snowyHill.rotation.y = Math.PI / 2;
+snowyHill.position.x = -120;
+snowyHill.receiveShadow = true;
+snowyHill.castShadow = true;
+scene.add(snowyHill);
 // Wide snow-covered wings continue the terrain well beyond both ends of the mountain.
 for (const side of [-1, 1]) {
   const sideSnow = new THREE.Mesh(
