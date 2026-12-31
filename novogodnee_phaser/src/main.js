@@ -2021,6 +2021,47 @@ function burstEffect(type,x,y,z){
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.35,.035,7,24),new THREE.MeshBasicMaterial({color:colors[0],transparent:true,opacity:.85}));ring.rotation.x=Math.PI/2;group.add(ring);
  activeEffects.push({group,age:0,duration:.55});
 }
+function showScorePopup(points,x,y,z){
+  const canvas=document.createElement('canvas');
+  canvas.width=320;canvas.height=112;
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  const left=8,top=8,width=304,height=96,radius=30;
+  ctx.beginPath();
+  ctx.moveTo(left+radius,top);ctx.lineTo(left+width-radius,top);
+  ctx.quadraticCurveTo(left+width,top,left+width,top+radius);
+  ctx.lineTo(left+width,top+height-radius);
+  ctx.quadraticCurveTo(left+width,top+height,left+width-radius,top+height);
+  ctx.lineTo(left+radius,top+height);
+  ctx.quadraticCurveTo(left,top+height,left,top+height-radius);
+  ctx.lineTo(left,top+radius);ctx.quadraticCurveTo(left,top,left+radius,top);
+  ctx.closePath();
+  const background=ctx.createLinearGradient(0,top,0,top+height);
+  background.addColorStop(0,'rgba(20,66,91,.96)');
+  background.addColorStop(1,'rgba(10,42,66,.94)');
+  ctx.fillStyle=background;ctx.fill();
+  ctx.lineWidth=7;ctx.strokeStyle='rgba(245,255,255,.98)';ctx.stroke();
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='900 48px Inter, system-ui, sans-serif';
+  ctx.lineWidth=4;ctx.strokeStyle='rgba(3,25,42,.35)';
+  const label=(points>0?'+':'−')+Math.abs(points)+' очков';
+  ctx.strokeText(label,160,57);
+  ctx.fillStyle=points>0?'#aaf4e4':'#ffc0cb';
+  ctx.fillText(label,160,54);
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.minFilter=THREE.LinearFilter;
+  const material=new THREE.SpriteMaterial({
+    map:texture,transparent:true,depthTest:false,depthWrite:false,
+    toneMapped:false
+  });
+  const sprite=new THREE.Sprite(material);
+  sprite.position.set(x,y,z);
+  sprite.scale.set(1.75,.61,1);
+  sprite.renderOrder=20;
+  scene.add(sprite);
+  activeEffects.push({group:sprite,age:0,duration:1.05,simple:true,floatText:true});
+}
 function setFaceExpression(kind='neutral'){
   const happy=kind==='happy',surprised=kind==='surprised',pleased=kind==='pleased';
   face.mouthLine.visible=!surprised;face.mouthOpen.visible=surprised;face.lowerLip.visible=surprised;
