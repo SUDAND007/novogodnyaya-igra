@@ -1668,6 +1668,8 @@ function createCharacter(kind){
   return {root,torso,head,arms,legs,face,skirt,tie};
 }
 const characters={nikitka:createCharacter('nikitka'),milanka:createCharacter('milanka')};
+// Player shadows are represented by a soft moving ground blob; avoid baking their old pose into the static shadow map.
+Object.values(characters).forEach(character=>character.root.traverse(object=>{if(object.isMesh)object.castShadow=false;}));
 characters.milanka.root.visible=false;
 let selectedCharacter='nikitka',activeCharacter=characters.nikitka;
 let hero=activeCharacter.root,torso=activeCharacter.torso,head=activeCharacter.head;
@@ -1723,6 +1725,7 @@ function makeItem(type,x,y,z){
  }
  const trailMat=new THREE.MeshBasicMaterial({color:type==='gift'?0xffd98a:type==='mandarin'?0xffb05c:0xbceeff,transparent:true,opacity:.3,depthWrite:false});
  for(let i=0;i<3;i++){const streak=new THREE.Mesh(new THREE.ConeGeometry(.045,.48+i*.13,6),trailMat);streak.position.set((i-1)*.12,.62+i*.12,-.04);streak.rotation.x=Math.PI;g.add(streak);}
+ g.traverse(object=>{if(object.isMesh)object.castShadow=false;});
  scene.add(g);items.push(g);return g;
 }
 function burstEffect(type,x,y,z){
@@ -1802,8 +1805,8 @@ characterPicker.querySelectorAll('[data-character]').forEach(button=>{
     characterPicker.hidden=true;chooseCharacterButton.textContent='Выбор персонажа';
   });
 });
-let gameState='ready';
-function setGameState(next){gameState=next;overlay.classList.toggle('visible',next!=='running');pauseButton.textContent=next==='paused'?'▶ Продолжить':'Ⅱ Пауза';if(next==='ready'){overlayTitle.textContent='Новогодняя история';overlayText.textContent='Собирай подарки и мандарины, избегай сосулек.';overlayAction.textContent='Играть';}if(next==='paused'){overlayTitle.textContent='Пауза';overlayText.textContent='Игра остановлена. Можно продолжить, когда будешь готов.';overlayAction.textContent='Продолжить';}}
+let gameState='ready',staticFrameRendered=false;
+function setGameState(next){gameState=next;staticFrameRendered=false;overlay.classList.toggle('visible',next!=='running');pauseButton.textContent=next==='paused'?'▶ Продолжить':'Ⅱ Пауза';if(next==='ready'){overlayTitle.textContent='Новогодняя история';overlayText.textContent='Собирай подарки и мандарины, избегай сосулек.';overlayAction.textContent='Играть';}if(next==='paused'){overlayTitle.textContent='Пауза';overlayText.textContent='Игра остановлена. Можно продолжить, когда будешь готов.';overlayAction.textContent='Продолжить';}}
 overlayAction.addEventListener('click',()=>{characterPicker.hidden=true;chooseCharacterButton.textContent='Выбор персонажа';setGameState('running');});
 pauseButton.addEventListener('click',()=>{if(gameState==='running')setGameState('paused');else if(gameState==='paused')setGameState('running');});
 let score=0, spawnClock=0, elapsed=0, jumpVelocity=0, heroY=0, move=0, stepClock=0;
@@ -1836,11 +1839,15 @@ let landingTimer=0,jumpPoseTimer=0,jumpWasDown=false;
 function animate(){
   const rawDt=clock.getDelta();
   if(gameState!=='running'){
-    composer.render();
-    host.dataset.renderReady = '1';
-    host.dataset.bootState = 'first-frame-rendered';
+    if(!staticFrameRendered){
+      composer.render();
+      host.dataset.renderReady = '1';
+      host.dataset.bootState = 'first-frame-rendered';
+      staticFrameRendered=true;
+    }
     return;
   }
+  staticFrameRendered=false;
   const dt=Math.min(rawDt,.04);elapsed+=dt;
   const left=keys.ArrowLeft||keys.KeyA||held.left;
   const right=keys.ArrowRight||keys.KeyD||held.right;
