@@ -43,7 +43,7 @@ function startLocalGameServer() {
       return;
     }
 
-    const relativePath = pathname.replace(/^\/+/, '') || 'index.html';
+    const relativePath = (pathname.startsWith('/') ? pathname.slice(1) : pathname) || 'index.html';
     let filePath = path.resolve(root, relativePath);
     if (filePath !== root && !filePath.startsWith(root + path.sep)) {
       response.writeHead(403).end('Forbidden');
