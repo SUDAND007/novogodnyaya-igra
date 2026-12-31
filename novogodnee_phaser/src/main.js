@@ -5854,40 +5854,45 @@ for(let i=swayingTrees.length-1;i>=0;i--){
 }
 batchMobileStaticSceneMeshes();
 
-if(isMobileDevice){
-  const mobileLightsToRemove=[];
+if(lowPowerDevice){
+  // Decorative point/spot lights are expensive on constrained GPUs. Their
+  // emissive lamp/window materials stay visible, so night scenes still read well.
+  const decorativeLightsToRemove=[];
   scene.traverse(object=>{
-    if(object.isPointLight||object.isSpotLight||object.isRectAreaLight)mobileLightsToRemove.push(object);
-    if(object.isMesh){object.castShadow=false;object.receiveShadow=false;}
+    if(object.isPointLight||object.isSpotLight||object.isRectAreaLight)decorativeLightsToRemove.push(object);
+    if(isMobileDevice&&object.isMesh){object.castShadow=false;object.receiveShadow=false;}
   });
-  for(const light of mobileLightsToRemove)light.parent?.remove(light);
+  for(const light of decorativeLightsToRemove)light.parent?.remove(light);
   additionalLampSources.forEach(source=>{source.point=null;source.spot=null;});
   carHeadlightSources.length=0;
   windowLightSources.length=0;
   backgroundHouseLights.length=0;
-  scene.updateMatrixWorld(true);
-  camera.updateMatrixWorld(true);
-  const mobileAnimatedRoots=new Set([
-    introDoorPivot,shadow,characters.nikitka.root,characters.milanka.root
-  ]);
-  let frozenMobileTransforms=0;
-  const freezeStaticTree=(object,dynamicAncestor=false)=>{
-    const dynamic=dynamicAncestor||mobileAnimatedRoots.has(object);
-    if(!dynamic&&object!==scene){
-      object.updateMatrix();
-      object.matrixAutoUpdate=false;
-      object.matrixWorldAutoUpdate=false;
-      frozenMobileTransforms++;
-    }
-    for(const child of object.children)freezeStaticTree(child,dynamic);
-  };
-  for(const child of scene.children)freezeStaticTree(child,false);
-  camera.matrixAutoUpdate=false;
-  camera.matrixWorldAutoUpdate=false;
-  console.info('[Mobile static transforms frozen]',{objects:frozenMobileTransforms});
-  console.info('Mobile performance mode enabled',{
+
+  if(isMobileDevice){
+    scene.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    const mobileAnimatedRoots=new Set([
+      introDoorPivot,shadow,characters.nikitka.root,characters.milanka.root
+    ]);
+    let frozenMobileTransforms=0;
+    const freezeStaticTree=(object,dynamicAncestor=false)=>{
+      const dynamic=dynamicAncestor||mobileAnimatedRoots.has(object);
+      if(!dynamic&&object!==scene){
+        object.updateMatrix();
+        object.matrixAutoUpdate=false;
+        object.matrixWorldAutoUpdate=false;
+        frozenMobileTransforms++;
+      }
+      for(const child of object.children)freezeStaticTree(child,dynamic);
+    };
+    for(const child of scene.children)freezeStaticTree(child,false);
+    camera.matrixAutoUpdate=false;
+    camera.matrixWorldAutoUpdate=false;
+    console.info('[Mobile static transforms frozen]',{objects:frozenMobileTransforms});
+  }
+  console.info('Low-power graphics mode enabled',{
     pixelRatio:renderer.getPixelRatio(),
-    removedDecorativeLights:mobileLightsToRemove.length
+    removedDecorativeLights:decorativeLightsToRemove.length
   });
 }else{
   scene.updateMatrixWorld(true);
