@@ -112,6 +112,7 @@ function makeCloudInstances(instances,material,name){
 makeCloudInstances(cloudMainInstances,cloudWhite,'SoftCartoonClouds');
 makeCloudInstances(cloudShadeInstances,cloudShade,'SoftCartoonCloudShadows');
 function updateCloudMotion(dt){
+  if(isMobileDevice)return;
   for(const layer of cloudLayerMeshes){
     layer.position.x+=dt*.58;
     if(layer.position.x>=65)layer.position.x-=65;
@@ -133,12 +134,12 @@ const deviceCores = navigator.hardwareConcurrency || 4;
 const deviceMemory = navigator.deviceMemory || 4;
 const lowPowerDevice = isMobileDevice || deviceCores <= 4 || deviceMemory <= 4;
 // Mobile WebViews often report a high devicePixelRatio; cap it to avoid GPU memory spikes.
-const renderPixelRatioCap = isMobileDevice ? 1.25 : lowPowerDevice ? 1.5 : 2.0;
+const renderPixelRatioCap = isMobileDevice ? 0.68 : lowPowerDevice ? 1.0 : 2.0;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderPixelRatioCap));
 renderer.shadowMap.enabled = !isMobileDevice;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = isMobileDevice ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = .94;
 host.appendChild(renderer.domElement);
 host.dataset.bootState = 'renderer-created';
@@ -2820,7 +2821,7 @@ starField.frustumCulled=false;
 starField.renderOrder=-900;
 scene.add(starField);
 
-const snowCount=isMobileDevice?320:520, snowPositions=new Float32Array(snowCount*3);
+const snowCount=isMobileDevice?72:520, snowPositions=new Float32Array(snowCount*3);
 for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*27;snowPositions[i*3+1]=Math.random()*15;snowPositions[i*3+2]=(Math.random()-.5)*25;}
 const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));
 const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.075,transparent:true,opacity:.56,depthWrite:false}));scene.add(snowPoints);
@@ -5286,15 +5287,34 @@ function animate(){
       activeEffects.splice(i,1);
     }
   }
-  const pos=snowGeo.attributes.position;
-  for(let i=0;i<snowCount;i++){
-    let y=pos.array[i*3+1]-dt*(1.4+(i%5)*.16);if(y<0)y=14;
-    pos.array[i*3+1]=y;pos.array[i*3]+=Math.sin(elapsed+i)*dt*.12;
+  if(!isMobileDevice){
+    const pos=snowGeo.attributes.position;
+    for(let i=0;i<snowCount;i++){
+      let y=pos.array[i*3+1]-dt*(1.4+(i%5)*.16);if(y<0)y=14;
+      pos.array[i*3+1]=y;pos.array[i*3]+=Math.sin(elapsed+i)*dt*.12;
+    }
+    pos.needsUpdate=true;
   }
-  pos.needsUpdate=true;
   renderFrame();
   host.dataset.renderReady = '1';
   host.dataset.bootState = 'first-frame-rendered';
+}
+if(isMobileDevice){
+  // The courtyard contains decorative point/spot lights that are expensive on
+  // entry-level mobile GPUs even when their intensity is zero. Keep the main
+  // hemisphere and directional lighting, and remove only those extra lights.
+  const mobileLightsToRemove=[];
+  scene.traverse(object=>{
+    if(object.isPointLight||object.isSpotLight||object.isRectAreaLight){
+      mobileLightsToRemove.push(object);
+    }
+    if(object.isMesh){object.castShadow=false;object.receiveShadow=false;}
+  });
+  for(const light of mobileLightsToRemove)light.parent?.remove(light);
+  console.info('Mobile performance mode enabled',{
+    pixelRatio:renderer.getPixelRatio(),
+    removedDecorativeLights:mobileLightsToRemove.length
+  });
 }
 host.dataset.bootState = 'scene-built';
 setGameState('ready');
