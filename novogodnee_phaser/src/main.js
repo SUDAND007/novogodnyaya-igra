@@ -3049,7 +3049,7 @@ let backgroundTrackOrder=[],backgroundTrackIndex=0;
 function startBackgroundMusic(){
   if(!backgroundMusic){
     backgroundMusic=new Audio();
-    backgroundMusic.volume=.27;
+    backgroundMusic.volume=.10;
     backgroundMusic.addEventListener('ended',playNextBackgroundTrack);
   }
   if(backgroundMusic.paused&&!backgroundMusic.src)playNextBackgroundTrack();
@@ -3375,22 +3375,22 @@ function createPetrykRabbit(direction){
   return {root,cabbage,legs,head};
 }
 function playPetrykCall(){
-  // Original clip credited to Stanislav Dudik, hosted by Pika's report.
-  // It is streamed as audio from the source MP4; speech synthesis is a fallback.
+  // Play the original recording from Stanislav Dudik's source video.
+  // No speech synthesis is used here, so voices cannot overlap.
   if(!petrykOriginalAudio){
     petrykOriginalAudio=new Audio('https://pika.net.ua/wp-content/uploads/2026/11/petryk.mp4');
     petrykOriginalAudio.preload='auto';
-    petrykOriginalAudio.volume=.94;
+    petrykOriginalAudio.volume=1;
+    petrykOriginalAudio.addEventListener('error',()=>{
+      console.warn('Не удалось загрузить оригинальную запись Петрика:',petrykOriginalAudio.error);
+    });
   }
-  try{
-    petrykOriginalAudio.pause();
-    try{petrykOriginalAudio.currentTime=0;}catch{}
-    const playback=petrykOriginalAudio.play();
-    if(playback&&typeof playback.catch==='function'){
-      playback.catch(()=>sayGameLine('Пеетрик, капусточка-а-а!',1.16,.78,1));
-    }
-  }catch(error){
-    sayGameLine('Пеетрик, капусточка-а-а!',1.16,.78,1);
+  petrykOriginalAudio.pause();
+  try{petrykOriginalAudio.currentTime=0;}catch{}
+  petrykOriginalAudio.load();
+  const playback=petrykOriginalAudio.play();
+  if(playback&&typeof playback.catch==='function'){
+    playback.catch(error=>console.warn('Не удалось воспроизвести оригинальную запись Петрика:',error));
   }
 }
 function playCabbageThrowSound(){
@@ -3474,7 +3474,7 @@ function updatePetrykEvent(dt,roadScreenLimit){
       const gravity=9.8;
       const velocity=target.sub(worldPosition).multiplyScalar(1/flightTime);
       velocity.y+=.5*gravity*flightTime;
-      petrykProjectiles.push({mesh:event.cabbage,velocity,gravity,age:0,hit:false,flyPast});
+      petrykProjectiles.push({mesh:event.cabbage,velocity,gravity,age:0,hit:false,flyPast,crouchDodgable:!event.isTop});
       event.cabbage=null;playCabbageThrowSound();
       event.phase='exit';event.age=0;
     }
@@ -3521,7 +3521,7 @@ function updatePetrykProjectiles(dt,roadScreenLimit){
     const dx=Math.abs(projectile.mesh.position.x-hero.position.x);
     const dy=projectile.mesh.position.y-(heroY+1.32);
     const dz=Math.abs(projectile.mesh.position.z-hero.position.z);
-    if(!projectile.hit&&!isCrouching&&dx<.92&&dz<.88&&dy>-.82&&dy<.92){
+    if(!projectile.hit&&(!isCrouching||!projectile.crouchDodgable)&&dx<.92&&dz<.88&&dy>-.82&&dy<.92){
       projectile.hit=true;
       loseLife();
       playCartoonImpactSound();
