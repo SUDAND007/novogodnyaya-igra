@@ -678,6 +678,19 @@ for (let i = 0, x = -40; x <= 40; i++, x += 3.2) {
   const height = 1.85 + (i % 4) * .07;
   distantHouse(x, depth, width, height, wallColor, roofColor);
 }
+// A few restrained local lights let the distant houses glow softly at night too.
+const backgroundHouseLights=[];
+for(const [x,y,z] of [
+  [-32,6.62,-24.35],[-16,6.62,-24.35],[0,6.62,-24.35],
+  [16,6.62,-24.35],[32,6.62,-24.35]
+]){
+  const light=new THREE.PointLight(0xffc98d,0,4.8,2);
+  light.position.set(x,y,z);
+  light.userData.nightIntensity=2.2;
+  light.castShadow=false;
+  scene.add(light);
+  backgroundHouseLights.push(light);
+}
 for (const [x, z, scale] of [
   [-23, -29.5, 1.5], [-17, -31.0, 1.25], [-10, -30.5, 1.2],
   [-3, -31.8, 1.45], [5, -31.2, 1.35], [12, -31.6, 1.2],
