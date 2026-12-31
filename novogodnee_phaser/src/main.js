@@ -2239,7 +2239,7 @@ function disposeTransientObject(root){
   materialsToDispose.forEach(material=>material.dispose());
 }
 function makeItem(type,x,y,z){
- const g=new THREE.Group();g.position.set(x,y,z);g.userData={type,phase:Math.random()*6,trailClock:0,windVelocity:0,windDuration:0,fallTime:0};
+ const g=new THREE.Group();g.position.set(x,y,z);g.userData={type,phase:Math.random()*6,trailClock:0,windVelocity:0,windDuration:0,fallTime:0,fallSpeed:type==='icicle'?THREE.MathUtils.randFloat(2.05,2.25):THREE.MathUtils.randFloat(2.35,2.65),fallDrift:THREE.MathUtils.randFloat(.08,.20),fallTilt:THREE.MathUtils.randFloat(.10,.22),fallSpin:THREE.MathUtils.randFloat(.82,1.42)};
  if(type==='gift'){
   const gold=mat(0xffe2a1,.42,.18);
   const body=new THREE.Mesh(new THREE.BoxGeometry(.68,.62,.6),itemMaterials.gift);body.castShadow=true;body.receiveShadow=true;g.add(body);
@@ -2532,9 +2532,9 @@ function showStatusPopup(title,subtitle,x,y,z){
   activeEffects.push({group:sprite,age:0,duration:1.55,simple:true,floatText:true});
 }
 let slowTimerVisual=null;
-let cactusSlowActive=false,boarSlowActive=false,heroTintTimer=0,heroTintDuration=1,heroTintColor=new THREE.Color(0xffffff),stuckCactus=null;
-function setHeroTint(color,duration=1){
-  heroTintColor.setHex(color);heroTintDuration=duration;heroTintTimer=duration;
+let cactusSlowActive=false,boarSlowActive=false,heroTintTimer=0,heroTintDuration=1,heroTintStrength=.23,heroTintColor=new THREE.Color(0xffffff),stuckCactus=null;
+function setHeroTint(color,duration=1,strength=.23){
+  heroTintColor.setHex(color);heroTintDuration=duration;heroTintTimer=duration;heroTintStrength=strength;
   hero.traverse(o=>{
     if(!o.isMesh||!o.material)return;
     if(!o.userData.tintOriginal){
@@ -2546,7 +2546,7 @@ function setHeroTint(color,duration=1){
   });
 }
 function clearHeroTint(){
-  heroTintTimer=0;
+  heroTintTimer=0;heroTintStrength=.23;
   hero.traverse(o=>{
     if(o.userData.tintOriginal){
       o.material=o.userData.tintOriginal;o.userData.tintClones.forEach(m=>m.dispose());
@@ -2558,7 +2558,7 @@ function updateHeroTint(dt){
   if(heroTintTimer<=0)return;
   heroTintTimer=Math.max(0,heroTintTimer-dt);
   const progress=1-heroTintTimer/heroTintDuration;
-  const strength=.23*Math.min(1,progress/.16,heroTintTimer/.20);
+  const strength=heroTintStrength*Math.min(1,progress/.16,heroTintTimer/.20);
   hero.traverse(o=>{
     if(!o.userData.tintClones)return;
     o.userData.tintClones.forEach((m,i)=>{
@@ -2638,25 +2638,29 @@ function updateFizzyEffectVisual(dt){
     const ctx=canvas.getContext('2d');if(!ctx)return;
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
     const material=new THREE.SpriteMaterial({map:texture,transparent:true,opacity:1,depthTest:false,depthWrite:false,toneMapped:false});
-    const sprite=new THREE.Sprite(material);sprite.scale.set(1.34,.64,1);sprite.renderOrder=26;scene.add(sprite);
+    const sprite=new THREE.Sprite(material);sprite.scale.set(.92,.98,1);sprite.renderOrder=26;scene.add(sprite);
     fizzyEffectVisual={canvas,ctx,texture,material,sprite,phase:0,refresh:0};
   }
   const v=fizzyEffectVisual;v.phase+=dt*4.4;v.refresh-=dt;
   if(v.refresh<=0){
     const {ctx,texture}=v;ctx.clearRect(0,0,360,170);
-    ctx.save();ctx.lineWidth=7;ctx.strokeStyle='rgba(255,255,255,.92)';ctx.shadowColor='#ffe36a';ctx.shadowBlur=20;
-    ctx.beginPath();ctx.ellipse(180,72,125,32,Math.sin(v.phase)*.10,0,Math.PI*2);ctx.stroke();
-    for(let i=0;i<10;i++){
-      const lane=i%5,cycle=(v.phase*.72+i*.83)%(Math.PI*2);
-      const x=58+lane*61+Math.sin(cycle*1.7)*15;
-      const y=145-((v.phase*24+i*29)%118);
-      const radius=5+(i%3)*2.5;
+    // Rising bubbles sit beside the body. The previous orbiting halo above the head is removed.
+    for(let i=0;i<12;i++){
+      const lane=i%4,cycle=(v.phase*.72+i*.91)%(Math.PI*2);
+      const x=45+lane*88+Math.sin(cycle*1.45)*9;
+      const y=156-((v.phase*31+i*37)%140);
+      const radius=5+(i%3)*3;
+      ctx.save();ctx.lineWidth=2.5;ctx.strokeStyle='rgba(255,255,255,.92)';
+      ctx.shadowColor='#ffe36a';ctx.shadowBlur=8;
       ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
-      ctx.fillStyle=i%2?'rgba(130,224,255,.88)':'rgba(255,224,91,.92)';ctx.fill();ctx.stroke();
+      ctx.fillStyle=i%2?'rgba(130,224,255,.18)':'rgba(255,224,91,.20)';
+      ctx.fill();ctx.stroke();
+      ctx.beginPath();ctx.arc(x-radius*.28,y-radius*.30,Math.max(1.5,radius*.22),0,Math.PI*2);
+      ctx.fillStyle='rgba(255,255,255,.92)';ctx.fill();ctx.restore();
     }
-    ctx.restore();texture.needsUpdate=true;v.refresh=.07;
+    texture.needsUpdate=true;v.refresh=.055;
   }
-  v.sprite.position.set(hero.position.x,heroY+3.02,hero.position.z+.18);
+  v.sprite.position.set(hero.position.x+.72+Math.sin(v.phase*.55)*.06,heroY+1.25,hero.position.z+.38);
   v.sprite.material.opacity=Math.min(1,fizzyEffectTimer/.35);
   v.sprite.material.rotation=Math.sin(v.phase*.55)*.08;
 }
@@ -2666,7 +2670,7 @@ function disposeFizzyEffectVisual(){
 }
 function activateSodaEffect(){
   controlsReversedTimer=5;fizzyEffectTimer=5;
-  setHeroTint(0xffdf55,1);playSodaSipSound();
+  setHeroTint(0xffdf55,1,.72);playSodaSipSound();
 }
 function setFaceExpression(kind='neutral'){
   const happy=kind==='happy',surprised=kind==='surprised',pleased=kind==='pleased',annoyed=kind==='annoyed';
@@ -3059,12 +3063,12 @@ function createQuietMovementLoop(kind){
   }
   const source=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
   source.buffer=buffer;source.loop=true;filter.type='lowpass';filter.frequency.value=kind==='boar'?430:760;
-  gain.gain.value=kind==='boar' ? .010 : .0065;
+  gain.gain.value=kind==='boar' ? .045 : .026;
   source.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);source.start();
   let wheelTone=null,wheelGain=null;
   if(kind==='pole'){
     wheelTone=gameAudioContext.createOscillator();wheelGain=gameAudioContext.createGain();
-    wheelTone.type='sine';wheelTone.frequency.value=68;wheelGain.gain.value=.0017;
+    wheelTone.type='sine';wheelTone.frequency.value=92;wheelGain.gain.value=.008;
     wheelTone.connect(wheelGain);wheelGain.connect(gameAudioContext.destination);wheelTone.start();
   }
   return {source,filter,gain,wheelTone,wheelGain};
@@ -3325,6 +3329,7 @@ function playFireworksSound(){
 }
 function playBoarEntranceSound(){
   if(!gameAudioContext||gameAudioContext.state!=='running')return;
+  if(gameAudioContext.state!=='running'){gameAudioContext.resume().then(()=>playBoarEntranceSound()).catch(()=>{});return;}
   const now=gameAudioContext.currentTime,duration=.52;
   const buffer=gameAudioContext.createBuffer(1,Math.floor(gameAudioContext.sampleRate*duration),gameAudioContext.sampleRate),data=buffer.getChannelData(0);
   for(let i=0;i<data.length;i++){
@@ -3333,17 +3338,18 @@ function playBoarEntranceSound(){
   }
   const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
   noise.buffer=buffer;filter.type='lowpass';filter.frequency.value=520;
-  gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.052,now+.045);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.105,now+.045);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
   noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
   [0,.16,.32].forEach((offset,index)=>{
     const hoof=gameAudioContext.createOscillator(),hoofGain=gameAudioContext.createGain(),start=now+offset;
     hoof.type='triangle';hoof.frequency.setValueAtTime(index===1?92:112,start);hoof.frequency.exponentialRampToValueAtTime(58,start+.095);
-    hoofGain.gain.setValueAtTime(.0001,start);hoofGain.gain.linearRampToValueAtTime(.026,start+.012);hoofGain.gain.exponentialRampToValueAtTime(.0001,start+.12);
+    hoofGain.gain.setValueAtTime(.0001,start);hoofGain.gain.linearRampToValueAtTime(.055,start+.012);hoofGain.gain.exponentialRampToValueAtTime(.0001,start+.12);
     hoof.connect(hoofGain);hoofGain.connect(gameAudioContext.destination);hoof.start(start);hoof.stop(start+.13);
   });
 }
 function playPoleEntranceSound(){
   if(!gameAudioContext||gameAudioContext.state!=='running')return;
+  if(gameAudioContext.state!=='running'){gameAudioContext.resume().then(()=>playPoleEntranceSound()).catch(()=>{});return;}
   const now=gameAudioContext.currentTime,duration=.72;
   const buffer=gameAudioContext.createBuffer(1,Math.floor(gameAudioContext.sampleRate*duration),gameAudioContext.sampleRate),data=buffer.getChannelData(0);
   for(let i=0;i<data.length;i++){
@@ -3352,11 +3358,11 @@ function playPoleEntranceSound(){
   }
   const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
   noise.buffer=buffer;filter.type='bandpass';filter.frequency.value=760;filter.Q.value=.7;
-  gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.027,now+.10);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.075,now+.10);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
   noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
   const wheel=gameAudioContext.createOscillator(),wheelGain=gameAudioContext.createGain();
   wheel.type='sine';wheel.frequency.setValueAtTime(185,now);wheel.frequency.exponentialRampToValueAtTime(112,now+.62);
-  wheelGain.gain.setValueAtTime(.0001,now);wheelGain.gain.linearRampToValueAtTime(.016,now+.10);wheelGain.gain.exponentialRampToValueAtTime(.0001,now+.66);
+  wheelGain.gain.setValueAtTime(.0001,now);wheelGain.gain.linearRampToValueAtTime(.038,now+.10);wheelGain.gain.exponentialRampToValueAtTime(.0001,now+.66);
   wheel.connect(wheelGain);wheelGain.connect(gameAudioContext.destination);wheel.start(now);wheel.stop(now+.68);
 }
 function sayGameLine(text,pitch=1,rate=1,volume=.9,queue=false){
@@ -4170,6 +4176,8 @@ function animate(){
       playBoarEntranceVoice();
     }
   }
+  if(boar&&!boar.runSound&&gameAudioContext?.state==='running')boar.runSound=createQuietMovementLoop('boar');
+  if(poleActor&&!poleActor.arrived&&!poleActor.rollSound&&gameAudioContext?.state==='running')poleActor.rollSound=createQuietMovementLoop('pole');
   if(boar){
     const runner=boar;
     runner.group.position.x+=runner.direction*runner.speed*dt;
@@ -4234,17 +4242,18 @@ function animate(){
     item.position.x=THREE.MathUtils.clamp(item.position.x,-roadScreenLimit-1.5,roadScreenLimit+1.5);
     if(item.userData.type==='cactus'){
       item.userData.fallTime+=dt;
-      item.position.y-=2.45*dt;
-      item.position.x+=Math.sin(item.userData.fallTime*1.8+item.userData.phase)*.22*dt;
+      item.position.y-=item.userData.fallSpeed*dt;
+      item.position.x+=Math.sin(item.userData.fallTime*1.8+item.userData.phase)*item.userData.fallDrift*dt;
       item.rotation.y+=dt*(1.45+Math.sin(item.userData.fallTime*2.2)*.38);
       item.rotation.x=Math.sin(item.userData.fallTime*2.35+item.userData.phase)*.2;
       item.rotation.z=Math.sin(item.userData.fallTime*3.1+item.userData.phase)*.25+(item.userData.windVelocity||0)*.035;
     }else{
       item.userData.fallTime+=dt;
-      item.position.y-=(item.userData.type==='icicle'?2.15:2.45)*dt;
-      item.rotation.y+=dt*(item.userData.type==='icicle'?.95:item.userData.type==='alarm'?.72:1.35);
-      item.rotation.z=Math.sin(elapsed*2+item.userData.phase)*.12+(item.userData.windVelocity||0)*.035;
-      if(item.userData.type==='alarm')item.rotation.x=Math.sin(item.userData.fallTime*4.8+item.userData.phase)*.13;
+      item.position.y-=item.userData.fallSpeed*dt;
+      item.position.x+=Math.sin(item.userData.fallTime*1.55+item.userData.phase)*item.userData.fallDrift*dt;
+      item.rotation.y+=dt*(item.userData.type==='icicle'?.95:item.userData.type==='alarm'?.72:item.userData.fallSpin);
+      item.rotation.x=Math.sin(item.userData.fallTime*2.35+item.userData.phase)*item.userData.fallTilt;
+      item.rotation.z=Math.sin(item.userData.fallTime*2.0+item.userData.phase)*.16+(item.userData.windVelocity||0)*.035;
     }
     if(!item||!item.userData){items.splice(i,1);continue;}
     const dx=Math.abs(item.position.x-hero.position.x);
