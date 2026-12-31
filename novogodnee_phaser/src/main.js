@@ -1507,63 +1507,61 @@ function createCharacter(kind){
     shoeAccent:M(girl?0xd4dce0:0x9299a1,.58,.12)
   };
   const torso=new THREE.Group();torso.name='TorsoPivot';torso.position.y=1.05;root.add(torso);
-  const body=makeLoftY([[-.43,.22,.145],[-.36,.30,.18],[-.12,.345,.195],[.15,.33,.185],[.35,.265,.15]],girl?materials.pink:materials.shirt,56);
-  body.position.y=-.015;torso.add(body);
-  // Fine shoulder and side seams give the clothing a tailored, finished silhouette.
+  const torsoSections=[[-.43,.22,.145],[-.36,.30,.18],[-.12,.345,.195],[.15,.33,.185],[.35,.265,.15]];
+  let body;
   if(girl){
-    const blouse=new THREE.Mesh(new RoundedBoxGeometry(.34,.61,.045,5,.06),materials.ivory);
-    blouse.position.set(0,-.015,.184);torso.add(blouse);
-    const cardiganFront=new THREE.Mesh(new RoundedBoxGeometry(.22,.68,.045,5,.045),materials.pink);
-    for(const side of [-1,1]){
-      const panel=cardiganFront.clone();panel.position.set(side*.14,-.005,.22);panel.rotation.z=side*-.025;torso.add(panel);
-      const lapel=new THREE.Mesh(new THREE.ShapeGeometry((()=>{
-        const sh=new THREE.Shape();sh.moveTo(0,.34);sh.lineTo(.11,.24);sh.lineTo(.035,-.03);sh.lineTo(-.055,.15);sh.closePath();return sh;
-      })()),materials.pinkLight);
-      lapel.position.set(side*.04,.13,.253);lapel.scale.x=side;lapel.material.side=THREE.DoubleSide;torso.add(lapel);
-      const seam=makeSweptTube([[side*.26,.29,.205],[side*.27,.05,.22],[side*.26,-.2,.2],[side*.22,-.34,.16]],.008,materials.seam,8);torso.add(seam);
+    // One continuous cardigan shell. The ivory blouse is a vertex-colour inset on the same surface,
+    // not a stack of overlapping rounded boxes and lapel plates.
+    const cardiganMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.78});
+    body=makeLoftY(torsoSections,cardiganMaterial,64);
+    const position=body.geometry.attributes.position;
+    const colors=new Float32Array(position.count*3);
+    const pinkColor=materials.pink.color,ivoryColor=materials.ivory.color;
+    const ringCount=torsoSections.length,segments=64;
+    for(let i=0;i<position.count;i++){
+      let color=pinkColor;
+      if(i<ringCount*segments){
+        const row=Math.floor(i/segments),col=i%segments;
+        const angle=col/segments*Math.PI*2;
+        const front=Math.sin(angle)>.84 && Math.abs(Math.cos(angle))<.235;
+        const y=torsoSections[row][0];
+        if(front && y>-.31 && y<.30)color=ivoryColor;
+      }
+      colors[i*3]=color.r;colors[i*3+1]=color.g;colors[i*3+2]=color.b;
     }
-    for(let y=-.22;y<.24;y+=.15){
-      const button=sphere(torso,.025,materials.pearl,.012,y,.272,.82,.82,.48);
-      button.material=materials.pearl;
-    }
-    // A small pearl necklace sits just below the neckline.
-    for(let i=0;i<13;i++){
-      const a=Math.PI+(i/12)*Math.PI;
-      sphere(torso,.022,materials.pearl,Math.cos(a)*.205,.365+Math.sin(a)*.055,.18+Math.cos(a)*.018);
-    }
-    // Delicate ribbing on cardigan cuffs.
-    for(const side of [-1,1])for(let i=0;i<4;i++){
-      const stripe=makeSweptTube([[side*.385,-.37+i*.025,.075],[side*.40,-.40+i*.025,.08]],.006,materials.pinkDark,6);
-      torso.add(stripe);
+    body.geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  }else{
+    // The shirt itself is the full torso mesh; the separate front shell is removed.
+    body=makeLoftY(torsoSections,materials.shirt,64);
+  }
+  body.name=girl?'UnifiedCardiganAndBlouse':'UnifiedShirt';
+  body.position.y=-.015;torso.add(body);
+  if(girl){
+    // Only the small sewn details remain separate from the continuous garment.
+    for(let i=0;i<4;i++)sphere(torso,.021,materials.pearl,.012,.16-i*.12,.224,.82,.82,.48);
+    for(let i=0;i<11;i++){
+      const a=Math.PI+(i/10)*Math.PI;
+      sphere(torso,.018,materials.pearl,Math.cos(a)*.205,.365+Math.sin(a)*.055,.16+Math.cos(a)*.015);
     }
   }else{
-    const shirtFront=new THREE.Mesh(new RoundedBoxGeometry(.47,.67,.055,5,.055),materials.shirt);
-    shirtFront.position.set(0,-.015,.203);torso.add(shirtFront);
-    const placket=new THREE.Mesh(new RoundedBoxGeometry(.052,.64,.018,3,.012),materials.shirtShade);
-    placket.position.set(0,-.015,.238);torso.add(placket);
-    const collarL=new THREE.Mesh(new THREE.ShapeGeometry((()=>{
-      const sh=new THREE.Shape();sh.moveTo(0,.12);sh.lineTo(.13,.22);sh.lineTo(.09,-.03);sh.lineTo(.015,-.14);sh.closePath();return sh;
-    })()),materials.shirt);collarL.position.set(-.12,.29,.25);collarL.material.side=THREE.DoubleSide;torso.add(collarL);
-    const collarR=collarL.clone();collarR.position.x=.12;collarR.scale.x=-1;torso.add(collarR);
-    const tieShape=new THREE.Shape();tieShape.moveTo(-.055,.29);tieShape.lineTo(.055,.29);tieShape.lineTo(.085,-.25);tieShape.lineTo(0,-.35);tieShape.lineTo(-.085,-.25);tieShape.closePath();
+    const collarShape=new THREE.Shape();
+    collarShape.moveTo(0,.12);collarShape.lineTo(.13,.22);collarShape.lineTo(.09,-.03);collarShape.lineTo(.015,-.14);collarShape.closePath();
+    const collarGeometry=new THREE.ShapeGeometry(collarShape);
+    const collarL=new THREE.Mesh(collarGeometry,materials.shirt);
+    collarL.position.set(-.12,.29,.225);collarL.material.side=THREE.DoubleSide;torso.add(collarL);
+    const collarR=new THREE.Mesh(collarGeometry.clone(),materials.shirt);
+    collarR.position.set(.12,.29,.225);collarR.scale.x=-1;collarR.material.side=THREE.DoubleSide;torso.add(collarR);
+    const tieShape=new THREE.Shape();
+    tieShape.moveTo(-.055,.29);tieShape.lineTo(.055,.29);tieShape.lineTo(.085,-.25);tieShape.lineTo(0,-.35);tieShape.lineTo(-.085,-.25);tieShape.closePath();
     const tie=new THREE.Mesh(new THREE.ShapeGeometry(tieShape),materials.tie);
-    tie.name='BlackTie';tie.position.set(0,.005,.285);tie.material.side=THREE.DoubleSide;torso.add(tie);
-    const knot=new THREE.Mesh(new RoundedBoxGeometry(.13,.12,.075,4,.028),materials.tie);
-    knot.position.set(0,.30,.30);torso.add(knot);
-    for(let y=-.22;y<.23;y+=.15)sphere(torso,.014,materials.shirtShade,0,y,.251,.8,.8,.5);
-    const pocket=new THREE.Mesh(new RoundedBoxGeometry(.14,.15,.035,4,.02),materials.shirtShade);
-    pocket.position.set(.235,.055,.225);torso.add(pocket);
-    const pocketFold=new THREE.Mesh(new RoundedBoxGeometry(.12,.025,.02,3,.008),materials.shirt);
-    pocketFold.position.set(.235,.12,.25);torso.add(pocketFold);
-    // Fine collar stitching and tiny shirt creases.
-    for(const side of [-1,1]){
-      const seam=makeSweptTube([[side*.20,.25,.205],[side*.27,.06,.22],[side*.25,-.2,.19]],.007,materials.shirtShade,8);
-      torso.add(seam);
-    }
-    for(let i=0;i<3;i++){
-      const fold=makeSweptTube([[.12+i*.045,-.28,.19],[.16+i*.04,-.23,.205],[.20+i*.03,-.20,.19]],.009,materials.shirtShade,8);
-      torso.add(fold);
-    }
+    tie.name='BlackTie';tie.position.set(0,.005,.258);tie.material.side=THREE.DoubleSide;torso.add(tie);
+    const knot=new THREE.Mesh(new RoundedBoxGeometry(.13,.12,.065,4,.028),materials.tie);
+    knot.position.set(0,.30,.27);torso.add(knot);
+    for(let y=-.2;y<.23;y+=.17)sphere(torso,.012,materials.shirtShade,0,y,.205,.8,.8,.5);
+    const pocketShape=new THREE.Shape();
+    pocketShape.moveTo(0,0);pocketShape.lineTo(.13,0);pocketShape.lineTo(.13,-.13);pocketShape.lineTo(0,-.13);pocketShape.closePath();
+    const pocket=new THREE.Mesh(new THREE.ShapeGeometry(pocketShape),materials.shirtShade);
+    pocket.position.set(.19,.13,.205);pocket.material.side=THREE.DoubleSide;torso.add(pocket);
   }
   const neck=new THREE.Mesh(new THREE.CylinderGeometry(.12,.145,.22,28),materials.skin);
   neck.position.set(0,.405,.005);neck.castShadow=true;torso.add(neck);
@@ -1577,15 +1575,15 @@ function createCharacter(kind){
     upper.position.set(side*.025,-.18,0);upper.rotation.z=side*-.10;upper.castShadow=true;arm.add(upper);
     const elbow=sphere(arm,.105,girl?materials.pink:materials.shirt,side*.035,-.34,.005,.96,1,.95);
     elbow.material=girl?materials.pink:materials.shirt;
-    const cuff=new THREE.Mesh(new RoundedBoxGeometry(.21,.115,.20,5,.045),girl?materials.pinkLight:materials.shirtShade);
-    cuff.position.set(side*.045,-.425,.012);arm.add(cuff);
-    const hand=sphere(arm,.125,materials.skin,side*.055,-.57,.045,.92,1.04,.82);
-    // Thumb and fingers are separate tapered forms, not a featureless mitten.
-    arm.add(makeSweptTube([[side*.11,-.56,.105],[side*.15,-.61,.12],[side*.14,-.67,.105]],.038,materials.skin,9));
+    const cuff=new THREE.Mesh(new RoundedBoxGeometry(.18,.09,.17,5,.035),girl?materials.pinkLight:materials.shirtShade);
+    cuff.position.set(side*.04,-.425,.012);arm.add(cuff);
+    // Smaller palms and short, tapered fingers keep the hands in proportion with the character.
+    sphere(arm,.086,materials.skin,side*.048,-.565,.045,.94,1.02,.82);
+    arm.add(makeSweptTube([[side*.095,-.55,.105],[side*.125,-.59,.12],[side*.12,-.635,.105]],.024,materials.skin,8));
     for(let f=0;f<4;f++){
-      const fx=side*.055+(f-1.5)*.045;
-      const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.025,.065,5,9),materials.skin);
-      finger.position.set(fx,-.665,.105);finger.rotation.z=(f-1.5)*.07;arm.add(finger);
+      const fx=side*.048+(f-1.5)*.032;
+      const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.045,5,8),materials.skin);
+      finger.position.set(fx,-.645,.105);finger.rotation.z=(f-1.5)*.055;arm.add(finger);
     }
     arms.push(arm);
   }
@@ -1770,23 +1768,26 @@ function createCharacter(kind){
   const skirt=[];
   if(girl){
     const pivot=new THREE.Group();pivot.name='SkirtPivot';pivot.position.set(0,.82,0);root.add(pivot);
-    const inner=makeLoftY([[-.43,.465,.355],[-.36,.45,.345],[-.12,.31,.245],[.10,.23,.19]],materials.skirtShade,48);
-    inner.position.y=-.01;pivot.add(inner);
-    const outer=makeLoftY([[-.405,.485,.37],[-.34,.47,.355],[-.10,.33,.26],[.12,.235,.195]],materials.skirt,56);
-    outer.position.z=.012;pivot.add(outer);
-    const hem=new THREE.Mesh(new THREE.TorusGeometry(.47,.022,10,64),materials.skirtShade);
-    hem.rotation.x=Math.PI/2;hem.position.y=-.405;pivot.add(hem);
-    for(let i=0;i<18;i++){
-      const a=i*Math.PI*2/18;
-      const pleat=makeSweptTube([
-        [Math.sin(a)*.235,.065,Math.cos(a)*.195],
-        [Math.sin(a)*.32,-.12,Math.cos(a)*.25],
-        [Math.sin(a)*.455,-.36,Math.cos(a)*.345]
-      ],.008,materials.skirtShade,6);
-      pivot.add(pleat);
+    const skirtMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.88});
+    const skirtSections=[[-.405,.485,.37],[-.34,.47,.355],[-.10,.33,.26],[.12,.235,.195]];
+    const outer=makeLoftY(skirtSections,skirtMaterial,72);
+    const positions=outer.geometry.attributes.position;
+    const colors=new Float32Array(positions.count*3);
+    const base=materials.skirt.color,shadowTone=materials.skirtShade.color,segments=72;
+    for(let i=0;i<positions.count;i++){
+      let shade=0;
+      if(i<skirtSections.length*segments){
+        const col=i%segments,angle=col/segments*Math.PI*2;
+        shade=Math.pow(Math.max(0,Math.cos(angle*9)),12)*.16;
+      }
+      const c=base.clone().lerp(shadowTone,shade);
+      colors[i*3]=c.r;colors[i*3+1]=c.g;colors[i*3+2]=c.b;
     }
-    // A neat waistband and two tiny cardigan-to-skirt overlap details.
-    const waistband=new THREE.Mesh(new THREE.CylinderGeometry(.245,.255,.075,40),materials.ivory);
+    outer.geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    outer.name='UnifiedPleatedSkirt';outer.position.z=.01;pivot.add(outer);
+    const hem=new THREE.Mesh(new THREE.TorusGeometry(.47,.018,8,56),materials.skirtShade);
+    hem.rotation.x=Math.PI/2;hem.position.y=-.405;pivot.add(hem);
+    const waistband=new THREE.Mesh(new THREE.CylinderGeometry(.245,.255,.065,40),materials.ivory);
     waistband.position.y=.095;pivot.add(waistband);
     skirt.push(pivot);
   }
