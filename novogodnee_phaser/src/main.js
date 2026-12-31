@@ -185,7 +185,8 @@ if(renderer.capabilities.isWebGL2){
 
 const hemi = new THREE.HemisphereLight(0xb9ccdc, 0x526779, 1.45);
 scene.add(hemi);
-scene.add(new THREE.AmbientLight(0xb8c9d8,.28));
+const ambientLight=new THREE.AmbientLight(0xb8c9d8,.28);
+scene.add(ambientLight);
 const sun = new THREE.DirectionalLight(0xc3d7ee, 1.85);
 sun.position.set(-5, 12, 7);
 sun.castShadow = true;
@@ -1972,6 +1973,7 @@ let gameState='ready',staticFrameRendered=false;
 const DAY_NIGHT_CYCLE_SECONDS=180;
 const dayNightEpoch=performance.now()/1000;
 let lastNightFactor=-1;
+let lastTimeOfDayLabel='';
 const dayColors={
   horizon:new THREE.Color(0x8fa9bd),
   mid:new THREE.Color(0x496b87),
@@ -1991,7 +1993,8 @@ const dayColors={
   cloud:new THREE.Color(0xd9e4ed),
   cloudShade:new THREE.Color(0xaebfce),
   offWindow:new THREE.Color(0x71899c),
-  lampGlass:new THREE.Color(0xc9d2d7)
+  lampGlass:new THREE.Color(0xc9d2d7),
+  snowParticles:new THREE.Color(0xffffff)
 };
 const nightColors={
   horizon:new THREE.Color(0x2d4058),
@@ -2012,7 +2015,8 @@ const nightColors={
   cloud:new THREE.Color(0x8290a4),
   cloudShade:new THREE.Color(0x4d5d74),
   offWindow:new THREE.Color(0x192a3d),
-  lampGlass:new THREE.Color(0xffd99b)
+  lampGlass:new THREE.Color(0xffd99b),
+  snowParticles:new THREE.Color(0xb8d3f0)
 };
 const duskColors={
   horizon:new THREE.Color(0xb18a80),
@@ -2047,11 +2051,8 @@ function updateDayNight(nowSeconds){
   hemi.color.copy(dayColors.hemi).lerp(nightColors.hemi,nightFactor);
   hemi.groundColor.copy(dayColors.ground).lerp(nightColors.ground,nightFactor);
   hemi.intensity=THREE.MathUtils.lerp(1.45,.48,nightFactor);
-  const ambientLight=scene.children.find(object=>object.isAmbientLight);
-  if(ambientLight){
-    ambientLight.color.copy(dayColors.ambient).lerp(nightColors.ambient,nightFactor);
-    ambientLight.intensity=THREE.MathUtils.lerp(.28,.15,nightFactor);
-  }
+  ambientLight.color.copy(dayColors.ambient).lerp(nightColors.ambient,nightFactor);
+  ambientLight.intensity=THREE.MathUtils.lerp(.28,.15,nightFactor);
   fill.color.copy(dayColors.fill).lerp(nightColors.fill,nightFactor);
   fill.intensity=THREE.MathUtils.lerp(.62,.78,nightFactor);
 
@@ -2065,7 +2066,7 @@ function updateDayNight(nowSeconds){
   cloudWhite.color.copy(dayColors.cloud).lerp(nightColors.cloud,nightFactor);
   cloudShade.color.copy(dayColors.cloudShade).lerp(nightColors.cloudShade,nightFactor);
   windowOffMat.color.copy(dayColors.offWindow).lerp(nightColors.offWindow,nightFactor);
-  snowPoints.material.color.copy(new THREE.Color(0xffffff)).lerp(new THREE.Color(0xb8d3f0),nightFactor);
+  snowPoints.material.color.copy(dayColors.snowParticles).lerp(nightColors.snowParticles,nightFactor);
   snowPoints.material.opacity=THREE.MathUtils.lerp(.48,.68,nightFactor);
 
   // Coloured panes stay visible by day but do not glow. A subset comes alive at dusk.
@@ -2084,8 +2085,13 @@ function updateDayNight(nowSeconds){
   winterGradePass.uniforms.saturation.value=THREE.MathUtils.lerp(.88,.82,nightFactor)+duskFactor*.025;
   winterGradePass.uniforms.exposure.value=THREE.MathUtils.lerp(.985,.91,nightFactor);
   if(timeOfDayNode){
-    timeOfDayNode.textContent=nightFactor>.67?'☾ НОЧЬ':nightFactor>.27?'◒ СУМЕРКИ':'☀ ДЕНЬ';
-    timeOfDayNode.dataset.phase=nightFactor>.67?'night':nightFactor>.27?'dusk':'day';
+    const label=nightFactor>.67?'☾ НОЧЬ':nightFactor>.27?'◒ СУМЕРКИ':'☀ ДЕНЬ';
+    const phaseName=nightFactor>.67?'night':nightFactor>.27?'dusk':'day';
+    if(label!==lastTimeOfDayLabel){
+      timeOfDayNode.textContent=label;
+      timeOfDayNode.dataset.phase=phaseName;
+      lastTimeOfDayLabel=label;
+    }
   }
   return true;
 }
