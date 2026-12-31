@@ -1682,11 +1682,9 @@ for(const obj of scene.children){
   if(obj===apartment||obj===bench||obj===leftBench||obj===stairFoundation||obj===ground||obj===road)continue;
   if(obj.position && obj.position.z < -1.0) obj.position.x-=.8;
 }
-if(isMobileDevice){
-  for(const root of [distantHouseBatchRoot,distantPineBatchRoot,edgeFirBatchRoot,groundDecorationBatchRoot,lowShrubBatchRoot,clothesRackBatchRoot,distantGazeboBatchRoot,detailedBinBatchRoot]){
-    for(const child of root.children){
-      if(child.position && child.position.z < -1.0)child.position.x-=.8;
-    }
+for(const root of [distantHouseBatchRoot,distantPineBatchRoot,edgeFirBatchRoot,groundDecorationBatchRoot,lowShrubBatchRoot,clothesRackBatchRoot,distantGazeboBatchRoot,detailedBinBatchRoot]){
+  for(const child of root.children){
+    if(child.position && child.position.z < -1.0)child.position.x-=.8;
   }
 }
 // Align the staircase, its approach paths, and the right-side bench/bin with the shifted right entrance.
@@ -4935,6 +4933,7 @@ function renderFrame(){
       const seconds=(now-mobilePerfWindowStart)/1000;
       console.info('[Mobile graphics performance]',{
         fps:Math.round(mobilePerfFrameCount/seconds),
+        averageFrameMs:Math.round(mobileFrameIntervalAverage*10)/10,
         drawCalls:renderer.info.render.calls,
         triangles:renderer.info.render.triangles,
         geometries:renderer.info.memory.geometries,
