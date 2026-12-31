@@ -3135,7 +3135,8 @@ function animate(){
   // Type-specific pickup choreography and facial expression hold briefly, then return to idle.
   if(reactionTimer>0){
     reactionTimer=Math.max(0,reactionTimer-dt);
-    const pulse=Math.sin(((.88-reactionTimer)/.88)*Math.PI);
+    const reactionDuration=reactionKind==='boar'?1:.88;
+    const pulse=Math.sin(((reactionDuration-reactionTimer)/reactionDuration)*Math.PI);
     if(reactionKind==='gift'){
       arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,-.78-pulse*.12,Math.min(1,dt*10));
       arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,.78+pulse*.12,Math.min(1,dt*10));
@@ -3163,6 +3164,7 @@ function animate(){
     arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,0,Math.min(1,dt*8));
     arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,0,Math.min(1,dt*8));
     head.rotation.z=THREE.MathUtils.lerp(head.rotation.z,0,Math.min(1,dt*7));
+    torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,0,Math.min(1,dt*8));
   }
   // Natural blinks at irregular intervals and tiny eye tracking toward movement.
   const blinkCycle=(elapsed+(selectedCharacter==='milanka'?.7:0))%4.2;
