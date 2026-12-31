@@ -1070,6 +1070,38 @@ function mergeApartmentStaticMeshes(){
   apartment.userData.staticMeshCount=1;
 }
 mergeApartmentStaticMeshes();
+// A separate hinged leaf on the right stairwell door stays independent from the
+// merged apartment shell, so it can swing open during the player's entrance.
+const introDoorPivot=new THREE.Group();
+introDoorPivot.name='AnimatedRightEntranceDoor';
+introDoorPivot.position.set(8.26,1.10,-8.16);
+scene.add(introDoorPivot);
+const introDoorPanel=new THREE.Mesh(
+  new RoundedBoxGeometry(.88,2.12,.105,5,.035),
+  mat(0x314d64,.72,.08)
+);
+introDoorPanel.position.set(-.44,1.06,0);
+introDoorPanel.castShadow=false;introDoorPanel.receiveShadow=true;
+introDoorPivot.add(introDoorPanel);
+const introDoorTrim=mat(0x20394d,.64,.12);
+const introDoorInset=mat(0x496a7d,.74,.04);
+const introDoorGlass=new THREE.Mesh(
+  new RoundedBoxGeometry(.54,.48,.025,4,.018),
+  new THREE.MeshStandardMaterial({color:0x9ecbd8,roughness:.3,metalness:.08,emissive:0x274657,emissiveIntensity:.13})
+);
+introDoorGlass.position.set(-.44,1.56,.063);introDoorPivot.add(introDoorGlass);
+const introDoorLowerPanel=new THREE.Mesh(
+  new RoundedBoxGeometry(.59,.66,.025,4,.018),introDoorInset
+);
+introDoorLowerPanel.position.set(-.44,.67,.063);introDoorPivot.add(introDoorLowerPanel);
+for(const y of [.24,1.00,1.87]){
+  const hinge=new THREE.Mesh(new RoundedBoxGeometry(.075,.17,.13,3,.018),introDoorTrim);
+  hinge.position.set(-.015,y,-.005);introDoorPivot.add(hinge);
+}
+const introDoorKnob=new THREE.Mesh(
+  new THREE.SphereGeometry(.055,14,10),mat(0xd9bd77,.28,.72)
+);
+introDoorKnob.position.set(-.77,1.01,.105);introDoorPivot.add(introDoorKnob);
 // Tall rooftop television antenna, visible above the apartment roofline.
 const antennaGroup=new THREE.Group();antennaGroup.position.set(-1.8,9.78,-9.15);scene.add(antennaGroup);
 const antennaMetal=mat(0x596b78,.35,.72);
