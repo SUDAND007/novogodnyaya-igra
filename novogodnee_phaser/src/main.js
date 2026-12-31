@@ -447,6 +447,49 @@ const apartment=new THREE.Group(); apartment.position.set(0,0,-9.2); scene.add(a
 box(26.9,9.5,1.25,mat(0xf0c69d,.92),3.05,4.75,0,apartment);
 box(27.25,.35,1.5,mat(0xffe5bd),3.05,9.62,0,apartment);
 box(27.0,.28,1.34,mat(0x426b80),3.05,.18,.04,apartment);
+// Apartment windows keep their colorful variety, but repeated frames, sills,
+// mullions and curtain panels are batched into InstancedMeshes.
+const windowBatchDefs=new Map();
+const windowBulbDefs=new Map();
+const windowSillMat=mat(0x355d72,.62,.08);
+const windowMullionMat=mat(0x426b80,.5,.08);
+const windowGarlandCordMat=mat(0x344b44,.9);
+function queueWindowBox(key,w,h,d,material,x,y,z){
+  let def=windowBatchDefs.get(key);
+  if(!def){def={w,h,d,material,positions:[]};windowBatchDefs.set(key,def);}
+  def.positions.push([x,y,z]);
+}
+function queueWindowBulb(material,position){
+  let positions=windowBulbDefs.get(material);
+  if(!positions){positions=[];windowBulbDefs.set(material,positions);}
+  positions.push(position);
+}
+function flushApartmentWindowBatches(){
+  const helper=new THREE.Object3D();
+  for(const [key,def] of windowBatchDefs){
+    const geometry=getRoundedBoxGeometry(def.w,def.h,def.d);
+    const batch=new THREE.InstancedMesh(geometry,def.material,def.positions.length);
+    batch.name='ApartmentWindowBatch_'+key;
+    batch.castShadow=false;batch.receiveShadow=true;
+    def.positions.forEach((position,index)=>{
+      helper.position.set(...position);helper.rotation.set(0,0,0);helper.scale.set(1,1,1);
+      helper.updateMatrix();batch.setMatrixAt(index,helper.matrix);
+    });
+    batch.instanceMatrix.needsUpdate=true;apartment.add(batch);
+  }
+  const bulbGeometry=new THREE.SphereGeometry(.035,8,7);
+  sharedGeometrySet.add(bulbGeometry);
+  for(const [material,positions] of windowBulbDefs){
+    const bulbs=new THREE.InstancedMesh(bulbGeometry,material,positions.length);
+    bulbs.name='ApartmentWindowHolidayBulbs';
+    bulbs.castShadow=false;bulbs.receiveShadow=false;
+    positions.forEach((position,index)=>{
+      helper.position.set(...position);helper.rotation.set(0,0,0);helper.scale.setScalar(1);
+      helper.updateMatrix();bulbs.setMatrixAt(index,helper.matrix);
+    });
+    bulbs.instanceMatrix.needsUpdate=true;apartment.add(bulbs);
+  }
+}
 for(let floor=0;floor<5;floor++){
   const y=1.15+floor*1.72;
   for(let col=0;col<13;col++){
@@ -455,36 +498,39 @@ for(let floor=0;floor<5;floor++){
     if(floor<2&&[1,4,5,8].includes(col))continue;
     const pattern=(floor*5+col*7+3)%13;
     const paneMat=pattern<2?windowOffMat:pattern<5?windowCoolMat:pattern===5?windowPinkMat:pattern===6?windowGreenMat:pattern===7?windowAmberMat:windowMat;
-    box(.92,1.12,.075,paneMat,x,y,.67,apartment);
+    queueWindowBox('pane-'+windowChoices.indexOf(paneMat),.92,1.12,.075,paneMat,x,y,.67);
     // Selected windows show softly colored curtains and a slim rail behind the glazing.
     if((floor*3+col*5)%13===2 || (floor*3+col*5)%13===8){
       const curtain=(floor+col)%3===0?curtainMintMat:(floor+col)%3===1?curtainRoseMat:curtainCreamMat;
-      box(.145,.84,.022,curtain,x-.30,y,.714,apartment);
-      box(.145,.84,.022,curtain,x+.30,y,.714,apartment);
-      box(.66,.035,.028,curtainRodMat,x,y+.465,.728,apartment);
+      const curtainKey=curtain===curtainMintMat?'mint':curtain===curtainRoseMat?'rose':'cream';
+      queueWindowBox('curtain-left-'+curtainKey,.145,.84,.022,curtain,x-.30,y,.714);
+      queueWindowBox('curtain-right-'+curtainKey,.145,.84,.022,curtain,x+.30,y,.714);
+      queueWindowBox('curtain-rail-'+curtainKey,.66,.035,.028,curtainRodMat,x,y+.465,.728);
     }
     // A few windows carry tiny indoor holiday lights rather than a uniform flat glow.
     if(pattern>=9 && (floor+col)%2===0){
       const cordPoints=[];
       for(let k=0;k<7;k++)cordPoints.push(new THREE.Vector3(x-.38+k*.127,y-.28+Math.sin(k/6*Math.PI)*.11,.785));
       const cordCurve=new THREE.CatmullRomCurve3(cordPoints);
-      const cord=new THREE.Mesh(new THREE.TubeGeometry(cordCurve,16,.012,5,false),mat(0x344b44,.9));
+      const cord=new THREE.Mesh(new THREE.TubeGeometry(cordCurve,16,.012,5,false),windowGarlandCordMat);
       apartment.add(cord);
       const bulbMats=[windowPinkMat,windowGreenMat,windowAmberMat,windowCoolMat];
       for(let k=0;k<5;k++){
-        const bulb=new THREE.Mesh(new THREE.SphereGeometry(.035,8,7),bulbMats[(k+floor+col)%bulbMats.length]);
-        bulb.position.copy(cordCurve.getPoint(.12+k*.19));bulb.position.z=.81;apartment.add(bulb);
+        const bulbPosition=cordCurve.getPoint(.12+k*.19);
+        bulbPosition.z=.81;
+        queueWindowBulb(bulbMats[(k+floor+col)%bulbMats.length],[bulbPosition.x,bulbPosition.y,bulbPosition.z]);
       }
     }
     // Deep, individually framed double-pane windows with a proper sill and mullion.
-    box(.045,1.2,.085,facadeTrimMat,x-.49,y,.725,apartment);
-    box(.045,1.2,.085,facadeTrimMat,x+.49,y,.725,apartment);
-    box(1.02,.045,.085,facadeTrimMat,x,y+.585,.725,apartment);
-    box(1.08,.085,.13,mat(0x355d72,.62,.08),x,y-.62,.735,apartment);
-    box(.035,1.04,.045,mat(0x426b80,.5,.08),x,y,.765,apartment);
-    box(1.0,.045,.045,mat(0x426b80,.5,.08),x,y-.02,.765,apartment);
+    queueWindowBox('vertical-frame',.045,1.2,.085,facadeTrimMat,x-.49,y,.725);
+    queueWindowBox('vertical-frame',.045,1.2,.085,facadeTrimMat,x+.49,y,.725);
+    queueWindowBox('top-frame',1.02,.045,.085,facadeTrimMat,x,y+.585,.725);
+    queueWindowBox('window-sill',1.08,.085,.13,windowSillMat,x,y-.62,.735);
+    queueWindowBox('vertical-mullion',.035,1.04,.045,windowMullionMat,x,y,.765);
+    queueWindowBox('horizontal-mullion',1.0,.045,.045,windowMullionMat,x,y-.02,.765);
   }
 }
+flushApartmentWindowBatches();
 // Subtle horizontal floor bands and vertical corner pilasters break up the large flat facade.
 for(let floor=1;floor<5;floor++){
   box(27.08,.055,.075,mat(0x8b9fa6,.65,.1),3.05,.34+floor*1.72,.675,apartment);
