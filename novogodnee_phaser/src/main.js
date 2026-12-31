@@ -1307,139 +1307,234 @@ redCar.rotation.y=0.13;
 // Bench is placed beyond the right-hand path, facing across it toward the parked cars.
 const bench=new THREE.Group();bench.position.set(12.25,0,-4.7);bench.rotation.y=-1.43;scene.add(bench);
 // Slats and cast-metal frame are added by detailBench below.
-// Detailed first-generation Nexia-style four-door sedan with a correctly oriented front fascia.
-function chevroletNexia(x,z){
-  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=.12;scene.add(g);
-  const silver=new THREE.MeshStandardMaterial({color:0xb1bbc1,metalness:.34,roughness:.34});
-  const highlight=new THREE.MeshStandardMaterial({color:0xd3d9dd,metalness:.32,roughness:.3});
-  const dark=mat(0x172129,.55,.18), glass=new THREE.MeshStandardMaterial({color:0x20343e,metalness:.12,roughness:.2,transparent:true,opacity:.9});
-  const chrome=new THREE.MeshStandardMaterial({color:0xe1e6e8,metalness:.78,roughness:.2});
-  const tire=mat(0x11161b,.94), alloy=new THREE.MeshStandardMaterial({color:0xc9d0d4,metalness:.7,roughness:.28});
-  const lamp=new THREE.MeshStandardMaterial({color:0xfff3d9,emissive:0xffd18a,emissiveIntensity:.025,roughness:.2});
-  const red=new THREE.MeshStandardMaterial({color:0xb51e2b,emissive:0x35080b,roughness:.3});
-  const rubber=mat(0x313a40,.88);
-  // Slightly rounded lower body but a recognisably squared 1990s three-box silhouette.
+// Chevrolet Aveo T300-style sedan rebuilt from the supplied silver-car reference.
+// Front faces -X; the whole static vehicle is collapsed into one multi-material mesh.
+function chevroletAveoSedan(x,z,bodyColor=0xb6bdc3,scale=1){
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=.12;g.scale.setScalar(scale);scene.add(g);
+  const silver=new THREE.MeshStandardMaterial({color:bodyColor,metalness:.52,roughness:.27});
+  const highlight=new THREE.MeshStandardMaterial({color:0xe0e4e6,metalness:.58,roughness:.24});
+  const midSilver=new THREE.MeshStandardMaterial({color:0x87939b,metalness:.42,roughness:.34});
+  const dark=mat(0x111a20,.66,.12),rubber=mat(0x283139,.92);
+  const glass=new THREE.MeshStandardMaterial({color:0x1b303a,metalness:.22,roughness:.16,transparent:true,opacity:.93,side:THREE.DoubleSide});
+  const chrome=new THREE.MeshStandardMaterial({color:0xe1e6e8,metalness:.82,roughness:.18});
+  const tire=mat(0x111519,.96),alloy=new THREE.MeshStandardMaterial({color:0xd3d9dc,metalness:.72,roughness:.25});
+  const lamp=new THREE.MeshStandardMaterial({color:0xfff8e9,emissive:0xffdba0,emissiveIntensity:.025,roughness:.12,metalness:.08,side:THREE.DoubleSide});
+  const amber=new THREE.MeshStandardMaterial({color:0xffb34d,emissive:0x7a3e0a,emissiveIntensity:.08,roughness:.25,side:THREE.DoubleSide});
+  const red=new THREE.MeshStandardMaterial({color:0xc52d36,emissive:0x37080c,roughness:.25,side:THREE.DoubleSide});
+  const tailWhite=mat(0xe5e8e8,.3,.16);
+  const interior=mat(0x202a31,.92),seatMat=mat(0x3b454d,.92);
+  // One continuous, rounded side silhouette: short nose, sculpted hood, arched roof,
+  // sloping rear screen and a distinct raised sedan boot.
   const bodyShape=new THREE.Shape();
-  bodyShape.moveTo(-2.17,.43);bodyShape.lineTo(-2.17,.78);bodyShape.lineTo(-1.88,.96);
-  bodyShape.lineTo(-1.24,1.025);bodyShape.lineTo(.98,1.025);bodyShape.lineTo(1.48,.99);
-  bodyShape.lineTo(1.96,.84);bodyShape.lineTo(2.03,.54);bodyShape.lineTo(1.9,.42);bodyShape.lineTo(-1.98,.42);bodyShape.closePath();
-  const body=new THREE.Mesh(new THREE.ExtrudeGeometry(bodyShape,{depth:1.78,bevelEnabled:true,bevelSegments:4,steps:1,bevelSize:.065,bevelThickness:.045}),silver);
-  body.position.z=-.89;body.castShadow=true;body.receiveShadow=true;g.add(body);
-  // Bonnet, boot lid, pressed panel creases and chrome window belt.
-  box(1.0,.045,1.66,highlight,-1.62,1.005,0,g);
-  box(.78,.045,1.65,highlight,1.62,.965,0,g);
-  for(const side of [-1,1]){
-    box(1.6,.025,.025,chrome,-1.65,.91,side*.82,g);
-    box(1.25,.025,.025,chrome,1.28,.88,side*.82,g);
-    box(3.28,.045,.035,rubber,0,.68,side*.89,g);
+  bodyShape.moveTo(-2.18,.42);
+  bodyShape.lineTo(-2.22,.65);
+  bodyShape.quadraticCurveTo(-2.20,.84,-2.02,.91);
+  bodyShape.quadraticCurveTo(-1.66,1.04,-1.30,1.08);
+  bodyShape.quadraticCurveTo(-1.16,1.15,-1.05,1.34);
+  bodyShape.lineTo(-.87,1.65);
+  bodyShape.quadraticCurveTo(-.73,1.84,-.47,1.88);
+  bodyShape.lineTo(.48,1.86);
+  bodyShape.quadraticCurveTo(.75,1.82,.88,1.62);
+  bodyShape.lineTo(1.16,1.25);
+  bodyShape.quadraticCurveTo(1.37,1.08,1.68,1.02);
+  bodyShape.lineTo(2.03,.91);
+  bodyShape.quadraticCurveTo(2.16,.82,2.14,.62);
+  bodyShape.lineTo(2.08,.43);
+  bodyShape.lineTo(-1.96,.40);
+  bodyShape.closePath();
+  const shell=new THREE.Mesh(new THREE.ExtrudeGeometry(bodyShape,{
+    depth:1.82,bevelEnabled:true,bevelSegments:4,steps:1,bevelSize:.045,bevelThickness:.035
+  }),silver);
+  shell.position.z=-.91;shell.castShadow=true;shell.receiveShadow=true;g.add(shell);
+
+  function tube(points,radius,material,segments=32){
+    const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+    const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,segments,radius,7,false),material);
+    mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);return mesh;
   }
-  // Tall greenhouse and defined windscreen / rear glass.
-  const cabinShape=new THREE.Shape();
-  cabinShape.moveTo(-1.2,1.0);cabinShape.lineTo(-.79,1.62);cabinShape.lineTo(-.52,1.73);
-  cabinShape.lineTo(.73,1.73);cabinShape.lineTo(1.24,1.38);cabinShape.lineTo(1.35,1.0);cabinShape.closePath();
-  const cabin=new THREE.Mesh(new THREE.ExtrudeGeometry(cabinShape,{depth:1.46,bevelEnabled:true,bevelSegments:3,bevelSize:.035,bevelThickness:.025}),silver);
-  cabin.position.z=-.73;cabin.castShadow=true;g.add(cabin);
-  // Inset glass panes are deliberately lighter than the cabin trim so they read clearly.
-  function glassPanel(points,z){const s=new THREE.Shape();s.moveTo(...points[0]);for(let i=1;i<points.length;i++)s.lineTo(...points[i]);s.closePath();const m=new THREE.Mesh(new THREE.ShapeGeometry(s),glass);m.position.z=z;g.add(m);}
+  function sideGlass(points,zSide){
+    const shape=new THREE.Shape();shape.moveTo(points[0][0],points[0][1]);
+    for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);
+    shape.closePath();
+    const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),glass);
+    mesh.position.z=zSide;g.add(mesh);return mesh;
+  }
+  function quadGlass(points){
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(points.flat(),3));
+    geo.setIndex([0,1,2,0,2,3]);geo.computeVertexNormals();
+    const mesh=new THREE.Mesh(geo,glass);g.add(mesh);return mesh;
+  }
+  function frontPanel(points,material,x=-2.24){
+    const shape=new THREE.Shape();shape.moveTo(points[0][0],points[0][1]);
+    for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);
+    shape.closePath();
+    const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),material);
+    mesh.rotation.y=-Math.PI/2;mesh.position.x=x;g.add(mesh);return mesh;
+  }
+  function rearPanel(points,material,x=2.14){
+    const shape=new THREE.Shape();shape.moveTo(points[0][0],points[0][1]);
+    for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);
+    shape.closePath();
+    const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),material);
+    mesh.rotation.y=Math.PI/2;mesh.position.x=x;g.add(mesh);return mesh;
+  }
+  function smallBox(w,h,d,material,px,py,pz,round=.025){
+    const mesh=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,3,Math.min(round,w*.22,h*.22,d*.22)),material);
+    mesh.position.set(px,py,pz);mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);return mesh;
+  }
+
+  // Large swept side windows, black B-pillar and a separate rear quarter glass.
   for(const side of [-1,1]){
-    const zz=side*.748;
-    glassPanel([[-1.09,1.1],[-.75,1.56],[-.55,1.64],[-.46,1.1]],zz);
-    glassPanel([[-.37,1.12],[-.34,1.64],[.66,1.64],[1.12,1.34],[1.17,1.12]],zz);
-    // Windshield and rear screen glazing on the front and back slopes.
-    if(side===-1){
-      glassPanel([[-1.12,1.12],[-.76,1.57],[-.56,1.65],[-.49,1.12]],-.02);
-      glassPanel([[.76,1.64],[1.16,1.35],[1.23,1.12],[.78,1.12]],-.02);
+    const z=side*.916;
+    sideGlass([[-.96,1.46],[-.77,1.72],[-.56,1.78],[.06,1.77],[.04,1.18],[-.82,1.18]],z);
+    sideGlass([[.18,1.76],[.55,1.72],[.99,1.34],[.99,1.18],[.18,1.18]],z);
+    // Silver A/C pillars and a dark, narrow B-pillar divide the glass cleanly.
+    tube([[-.99,1.43,z],[-.78,1.72,z]],.035,silver,12);
+    tube([[.12,1.18,z],[.12,1.75,z]],.035,dark,12);
+    tube([[1.02,1.18,z],[.86,1.57,z]],.036,silver,12);
+    // Window surrounds and the chrome waist line.
+    tube([[-.99,1.45,z],[ -.77,1.73,z],[-.55,1.80,z],[.55,1.79,z],[1.02,1.36,z]],.018,chrome,36);
+    tube([[-1.98,.86,side*.91],[-1.05,.88,side*.92],[.12,.86,side*.92],[1.95,.83,side*.91]],.014,midSilver,44);
+    // Pressed door seams, lower sill, handles and the two subtle side moldings.
+    tube([[-.20,.67,side*.924],[-.18,.94,side*.927],[-.16,1.13,side*.922]],.009,dark,16);
+    tube([[1.08,.66,side*.922],[1.08,.92,side*.92],[1.07,1.13,side*.915]],.009,dark,16);
+    tube([[-1.00,.60,side*.91],[0,.57,side*.92],[1.3,.58,side*.91]],.025,rubber,30);
+    tube([[-1.03,.77,side*.925],[0,.75,side*.93],[1.22,.75,side*.925]],.012,midSilver,28);
+    for(const hx of [-.52,.62]){
+      smallBox(.22,.055,.04,chrome,hx,1.045,side*.928,.018);
+      smallBox(.105,.022,.018,dark,hx,1.047,side*.953,.008);
     }
-    // A-pillars, B-pillar and rear C-pillar.
-    box(.065,.57,.055,silver,-.76,1.37,side*.765,g);
-    box(.075,.62,.06,mat(0x7d8a91,.46,.3),-.04,1.39,side*.77,g);
-    box(.065,.55,.055,silver,1.17,1.34,side*.765,g);
-    for(const xx of [-.9,.45])box(.018,.58,.018,dark,xx,.79,side*.89,g);
-    for(const xx of [-.58,.65])box(.19,.045,.035,chrome,xx,1.03,side*.9,g);
-    // Compact rectangular mirrors, side repeater and protective moulding.
-    const mirror=new THREE.Mesh(new THREE.BoxGeometry(.23,.13,.19),silver);mirror.position.set(-1.02,1.49,side*.89);mirror.castShadow=true;g.add(mirror);
-    box(.16,.045,.035,chrome,-1.03,1.49,side*.99,g);
-    box(.14,.07,.035,mat(0xe9c57e),-1.42,.91,side*.91,g);
-    // Door handles sit above the beltline; subtle seams outline both doors.
-    for(const xx of [-.58,.72])box(.16,.045,.03,chrome,xx,1.0,side*.91,g);
-    // Wheels, machined rims, lug nuts and raised arch lips.
-    for(const xx of [-1.34,1.34]){
-      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.405,.405,.22,36),tire);
-      wheel.rotation.x=Math.PI/2;wheel.position.set(xx,.445,side*.84);wheel.castShadow=true;g.add(wheel);
-      const sidewall=new THREE.Mesh(new THREE.CylinderGeometry(.335,.335,.225,36),rubber);
+    // Side mirrors have a dark mounting neck and a metallic aerodynamic shell.
+    const mirrorStem=new THREE.Mesh(new RoundedBoxGeometry(.16,.10,.10,3,.025),rubber);
+    mirrorStem.position.set(-1.00,1.44,side*.98);g.add(mirrorStem);
+    const mirror=new THREE.Mesh(new RoundedBoxGeometry(.30,.16,.22,5,.045),silver);
+    mirror.position.set(-1.08,1.51,side*1.045);mirror.castShadow=true;g.add(mirror);
+    smallBox(.21,.105,.018,glass,-1.09,1.51,side*1.16,.03);
+    // Front fender side repeaters.
+    smallBox(.13,.065,.035,amber,-1.55,.91,side*.934,.018);
+  }
+
+  // Front and rear windscreens are separate sloped panes with dark rubber edges.
+  quadGlass([[-1.25,1.17,-.76],[-.91,1.66,-.76],[-.91,1.66,.76],[-1.25,1.17,.76]]);
+  quadGlass([[.84,1.65,-.70],[1.20,1.27,-.70],[1.20,1.27,.70],[.84,1.65,.70]]);
+  tube([[-1.27,1.16,-.77],[-.93,1.66,-.77],[-.93,1.66,.77],[-1.27,1.16,.77]],.026,rubber,32);
+  tube([[.82,1.66,-.71],[1.22,1.26,-.71],[1.22,1.26,.71],[.82,1.66,.71]],.024,rubber,32);
+  // Wipers, rear-view mirror, dashboard edge and front seats are visible through the glazing.
+  tube([[-1.27,1.19,-.52],[-1.25,1.22,-.12],[-1.26,1.19,.18]],.018,dark,18);
+  tube([[-1.28,1.18,.08],[-1.25,1.21,.48],[-1.27,1.18,.63]],.016,dark,18);
+  smallBox(1.05,.12,1.42,interior,-.36,1.18,0,.045);
+  for(const side of [-1,1]){
+    smallBox(.48,.50,.34,seatMat,.43,1.28,side*.37,.07);
+    smallBox(.46,.22,.28,seatMat,.48,1.60,side*.37,.07);
+  }
+  smallBox(.07,.22,.12,dark,-.88,1.52,0,.02);
+
+  // Sculpted bonnet highlights and clearly separated front/rear door panels.
+  for(const side of [-1,1]){
+    tube([[-2.00,1.00,side*.58],[-1.70,1.055,side*.62],[-1.30,1.10,side*.60],[-1.12,1.18,side*.54]],.018,highlight,24);
+    tube([[-1.86,.72,side*.91],[-1.72,.88,side*.918],[-1.45,.94,side*.918]],.012,midSilver,16);
+    tube([[1.45,.96,side*.90],[1.78,.91,side*.89],[2.04,.81,side*.86]],.012,highlight,16);
+  }
+  smallBox(1.12,.055,1.60,highlight,-1.62,1.035,0,.025);
+  smallBox(.72,.045,1.58,highlight,1.67,1.015,0,.02);
+
+  // Five-spoke alloy wheels reproduce the broad Chevrolet wheel covers in the photo.
+  for(const side of [-1,1]){
+    for(const wx of [-1.33,1.30]){
+      const wz=side*.89;
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.425,.425,.25,48),tire);
+      wheel.rotation.x=Math.PI/2;wheel.position.set(wx,.445,wz);wheel.castShadow=true;g.add(wheel);
+      const sidewall=new THREE.Mesh(new THREE.CylinderGeometry(.355,.355,.258,48),rubber);
       sidewall.rotation.x=Math.PI/2;sidewall.position.copy(wheel.position);g.add(sidewall);
-      const rim=new THREE.Mesh(new THREE.CylinderGeometry(.275,.275,.24,24),alloy);
-      rim.rotation.x=Math.PI/2;rim.position.copy(wheel.position);g.add(rim);
-      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.25,16),chrome);
-      hub.rotation.x=Math.PI/2;hub.position.copy(wheel.position);g.add(hub);
-      for(let k=0;k<8;k++){
-        const a=k*Math.PI/4;
-        const spoke=new THREE.Mesh(new THREE.BoxGeometry(.045,.235,.035),highlight);
-        spoke.position.set(xx+Math.sin(a)*.125,.445+Math.cos(a)*.125,side*.967);spoke.rotation.z=-a;g.add(spoke);
-        const lug=new THREE.Mesh(new THREE.SphereGeometry(.022,7,6),dark);
-        lug.position.set(xx+Math.sin(a)*.095,.445+Math.cos(a)*.095,side*.99);g.add(lug);
+      const rim=new THREE.Mesh(new THREE.CylinderGeometry(.30,.30,.045,40),alloy);
+      rim.rotation.x=Math.PI/2;rim.position.set(wx,.445,side*1.045);g.add(rim);
+      const rimEdge=new THREE.Mesh(new THREE.TorusGeometry(.278,.018,8,40),chrome);
+      rimEdge.position.set(wx,.445,side*1.071);g.add(rimEdge);
+      for(let k=0;k<5;k++){
+        const a=k*Math.PI*2/5;
+        const spoke=smallBox(.105,.30,.045,highlight,wx+Math.sin(a)*.155,.445+Math.cos(a)*.155,side*1.074,.025);
+        spoke.rotation.z=-a;
+        const lug=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.025,8),dark);
+        lug.rotation.x=Math.PI/2;lug.position.set(wx+Math.sin(a)*.105,.445+Math.cos(a)*.105,side*1.105);g.add(lug);
       }
-      const arch=new THREE.Mesh(new THREE.TorusGeometry(.435,.045,9,28,Math.PI),highlight);
-      arch.rotation.z=Math.PI;arch.position.set(xx,.445,0);arch.scale.z=1.9;g.add(arch);
+      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,.035,24),chrome);
+      hub.rotation.x=Math.PI/2;hub.position.set(wx,.445,side*1.092);g.add(hub);
+      // Raised arch lip and a dark inner wheel-well shadow.
+      const archShadow=new THREE.Mesh(new THREE.TorusGeometry(.475,.055,8,40,Math.PI),rubber);
+      archShadow.position.set(wx,.445,side*.916);g.add(archShadow);
+      const archTrim=new THREE.Mesh(new THREE.TorusGeometry(.49,.021,8,40,Math.PI),midSilver);
+      archTrim.position.set(wx,.445,side*.935);g.add(archTrim);
     }
   }
-  // Cabin interior glimpses through the glass: dashboard, front seats and steering wheel.
-  const interior=mat(0x303d45,.92), seatMat=mat(0x46525a,.9);
-  box(1.12,.12,1.32,interior,-.34,1.19,0,g);
-  for(const zz of [-.38,.38]){
-    box(.48,.55,.34,seatMat,.43,1.31,zz,g);
-    const back=new THREE.Mesh(new THREE.BoxGeometry(.48,.62,.12),seatMat);back.position.set(.66,1.55,zz);back.rotation.z=-.06;g.add(back);
+
+  // Front bumper and the Aveo's two-level grille: chrome upper frame, black mesh,
+  // gold bow-tie emblem and a broad lower air intake.
+  const bumperMat=new THREE.MeshStandardMaterial({color:bodyColor,metalness:.48,roughness:.31,side:THREE.DoubleSide});
+  frontPanel([[-.98,.47],[-1.00,.69],[-.90,.91],[-.70,1.00],[.70,1.00],[.90,.91],[1.00,.69],[.98,.47],[.70,.40],[-.70,.40]],bumperMat,-2.225);
+  const grilleSilver=new THREE.MeshStandardMaterial({color:0xcdd4d8,metalness:.82,roughness:.20,side:THREE.DoubleSide});
+  const grilleDark=new THREE.MeshStandardMaterial({color:0x10171c,metalness:.28,roughness:.55,side:THREE.DoubleSide});
+  const grilleMeshMat=mat(0x66727a,.44,.28);
+  frontPanel([[-.52,.88],[-.48,1.17],[.48,1.17],[.52,.88]],grilleSilver,-2.245);
+  frontPanel([[-.465,.91],[-.425,1.135],[.425,1.135],[.465,.91]],grilleDark,-2.256);
+  // Small hexagonal apertures give the upper grille visible depth instead of a flat black slab.
+  for(let row=0;row<2;row++)for(let col=0;col<7;col++){
+    const cz=-.36+col*.12+(row%2)*.045,cy=1.00+row*.085,rx=.043,ry=.031,pts=[];
+    for(let k=0;k<6;k++){const a=Math.PI/3*k;pts.push([cz+Math.cos(a)*rx,cy+Math.sin(a)*ry]);}
+    frontPanel(pts,grilleMeshMat,-2.263);
   }
-  const steering=new THREE.Mesh(new THREE.TorusGeometry(.16,.025,8,20),dark);steering.rotation.y=Math.PI/2;steering.position.set(-.6,1.4,.34);g.add(steering);
-  // Correctly oriented YZ front fascia: wide transverse grille, separate lamps and bumper.
-  function frontBox(width,height,depth,material,x,y,z=0){
-    const m=new THREE.Mesh(new THREE.BoxGeometry(depth,height,width),material);
-    m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;
-  }
-  function rearBox(width,height,depth,material,x,y,z=0){
-    const m=new THREE.Mesh(new THREE.BoxGeometry(depth,height,width),material);
-    m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;
-  }
-  frontBox(.92,.285,.07,dark,-2.18,.79,0);
-  frontBox(1.0,.035,.09,chrome,-2.205,.955,0);
-  frontBox(1.0,.035,.09,chrome,-2.205,.625,0);
-  for(let k=0;k<7;k++)frontBox(.022,.22,.04,mat(0x7c898f,.48,.42),-2.225,.79,-.39+k*.13);
-  // Gold Chevrolet bow-tie badge with a chrome perimeter, facing forward (toward -X).
-  function bowtieShape(width,height){
-    const s=new THREE.Shape();
-    s.moveTo(-width/2,0);s.lineTo(-width*.31,-height*.42);s.lineTo(-width*.08,-height*.29);
-    s.lineTo(width*.08,-height*.29);s.lineTo(width*.31,-height*.42);s.lineTo(width/2,0);
-    s.lineTo(width*.31,height*.42);s.lineTo(width*.08,height*.29);s.lineTo(-width*.08,height*.29);
-    s.lineTo(-width*.31,height*.42);s.closePath();return s;
-  }
-  const badgeFrame=new THREE.Mesh(new THREE.ExtrudeGeometry(bowtieShape(.37,.16),{depth:.025,bevelEnabled:true,bevelSegments:2,bevelSize:.008,bevelThickness:.008}),chrome);
-  badgeFrame.rotation.y=-Math.PI/2;badgeFrame.position.set(-2.225,.79,0);badgeFrame.castShadow=true;g.add(badgeFrame);
-  const badgeGold=new THREE.Mesh(new THREE.ExtrudeGeometry(bowtieShape(.30,.115),{depth:.018,bevelEnabled:true,bevelSegments:2,bevelSize:.006,bevelThickness:.006}),new THREE.MeshStandardMaterial({color:0xe1b342,metalness:.72,roughness:.23}));
-  badgeGold.rotation.y=-Math.PI/2;badgeGold.position.set(-2.255,.79,0);badgeGold.castShadow=true;g.add(badgeGold);
+  frontPanel([[-.19,.925],[-.16,1.115],[.16,1.115],[.19,.925]],chrome,-2.274);
+  frontPanel([[-.16,.947],[-.135,1.092],[.135,1.092],[.16,.947]],new THREE.MeshStandardMaterial({color:0xd8ad48,metalness:.72,roughness:.23,side:THREE.DoubleSide}),-2.282);
+  // Recognisable Chevrolet bow-tie, picked out in gold on the centre badge.
+  const bowtie=[
+    [-.15,1.026],[-.095,.985],[-.035,1.002],[.035,1.002],[.095,.985],[.15,1.026],
+    [.095,1.067],[.035,1.050],[-.035,1.050],[-.095,1.067]
+  ];
+  frontPanel(bowtie,new THREE.MeshStandardMaterial({color:0xf0c45a,metalness:.78,roughness:.19,side:THREE.DoubleSide}),-2.291);
+
+  // Large swept-back headlamps with separate clear lenses, reflector bowls and amber tips.
   for(const side of [-1,1]){
-    frontBox(.32,.23,.06,lamp,-2.185,.94,side*.62);
-    frontBox(.23,.09,.055,mat(0xe4a04a,.4,.25),-2.19,.65,side*.64);
-    rearBox(.3,.245,.07,red,2.0,.83,side*.61);
-    rearBox(.23,.085,.075,mat(0xf0bd71),2.01,.68,side*.62);
+    const headOutline=[[side*.95,.91],[side*.91,1.15],[side*.76,1.285],[side*.49,1.255],[side*.34,1.17],[side*.36,.99],[side*.57,.90]];
+    frontPanel(headOutline,chrome,-2.246);
+    const lensShape=[[side*.90,.93],[side*.865,1.145],[side*.755,1.245],[side*.505,1.215],[side*.405,1.15],[side*.42,1.005],[side*.58,.925]];
+    frontPanel(lensShape,lamp,-2.264);
+    frontPanel([[side*.81,.98],[side*.78,1.17],[side*.68,1.20],[side*.57,1.15],[side*.59,1.01]],highlight,-2.273);
+    frontPanel([[side*.48,.965],[side*.47,1.075],[side*.55,1.11],[side*.58,1.00]],amber,-2.278);
+    // Deep lower fog-light pockets on both bumper corners.
+    frontPanel([[side*.88,.46],[side*.84,.70],[side*.64,.73],[side*.54,.66],[side*.56,.49]],dark,-2.252);
+    frontPanel([[side*.82,.49],[side*.79,.66],[side*.66,.68],[side*.60,.63],[side*.62,.51]],chrome,-2.265);
+    frontPanel([[side*.78,.52],[side*.75,.64],[side*.67,.65],[side*.63,.61],[side*.65,.53]],lamp,-2.277);
   }
-  frontBox(1.55,.17,.12,mat(0x858f95,.42,.48),-2.14,.47,0);
-  frontBox(.46,.115,.035,mat(0xe9edef,.48,.18),-2.215,.72,0);
-  rearBox(1.5,.15,.12,mat(0x858f95,.42,.48),2.02,.47,0);
-  rearBox(.46,.11,.035,mat(0xdfe4e6,.48,.18),2.09,.69,0);
-  // Door glass seals, wipers, fuel flap and a fine boot shut-line.
+  // Lower grille with fine horizontal ribs, lower lip and a discreet number plate.
+  frontPanel([[-.60,.53],[-.56,.80],[.56,.80],[.60,.53],[.45,.48],[-.45,.48]],grilleDark,-2.25);
+  for(let i=0;i<5;i++){
+    const y=.535+i*.046;
+    frontPanel([[-.49,y],[-.44,y+.012],[.44,y+.012],[.49,y]],grilleMeshMat,-2.263);
+  }
+  frontPanel([[-.30,.43],[-.27,.50],[.27,.50],[.30,.43]],chrome,-2.271);
+  frontPanel([[-.245,.442],[-.225,.485],[.225,.485],[.245,.442]],mat(0xe6e8e8,.6,.1),-2.279);
+
+  // Rear lamps, trunk seams, bumper insert and a small roof antenna.
   for(const side of [-1,1]){
-    box(.72,.025,.02,dark,-.94,1.045,side*.78,g);
-    box(.72,.025,.02,dark,-.63,1.06,side*.78,g);
+    const rearZ=-side;
+    rearPanel([[rearZ*.93,.66],[rearZ*.88,.98],[rearZ*.70,1.08],[rearZ*.58,1.00],[rearZ*.62,.65]],red,2.15);
+    rearPanel([[rearZ*.86,.74],[rearZ*.78,.94],[rearZ*.70,.98],[rearZ*.67,.77]],tailWhite,2.16);
+    rearPanel([[rearZ*.80,.68],[rearZ*.75,.82],[rearZ*.67,.85],[rearZ*.66,.69]],amber,2.17);
   }
-  box(.24,.18,.025,mat(0x7b858b),1.72,.77,-.91,g);
-  box(.025,.28,.025,dark,1.96,.72,0,g);
-  // Front license plate sits flat on the bumper, not as a large floating block.
-  frontBox(.42,.105,.025,mat(0xe6e9e9,.6,.1),-2.225,.51,0);
+  tube([[2.04,.91,-.76],[2.10,.91,0],[2.04,.91,.76]],.014,midSilver,24);
+  smallBox(1.48,.14,.08,midSilver,2.11,.48,0,.025);
+  smallBox(.48,.105,.035,tailWhite,2.17,.69,0,.018);
+  smallBox(.24,.065,.035,chrome,2.19,1.01,0,.018);
+  smallBox(.045,.22,.05,dark,.36,1.89,0,.015);
+
   g.userData.headlampMaterial=lamp;
-  collapseStaticModel(g,'NexiaMesh');
+  collapseStaticModel(g,'ChevroletAveoT300Mesh');
   return g;
 }
-const nexia=chevroletNexia(11.2,-6.4);
+const nexia=chevroletAveoSedan(10.4,-6.4,0xb6bdc3,1);
+// A second parked sedan gives the opposite entrance side a matching, fully modeled car.
+const blueSedan=chevroletAveoSedan(-9.8,-6.4,0x294761,.82);
+
 // Bin stands beside the bench, farther along toward the road.
 const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),benchGreenMat);bin.position.set(12.35,.4,-2.0);scene.add(bin);
 const binLid=box(.68,.1,.68,mat(0x2e6542),12.35,.84,-2.0);
