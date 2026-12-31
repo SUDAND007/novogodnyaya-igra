@@ -1316,10 +1316,15 @@ buildPathDetailInstances();
 const lampGroup=new THREE.Group(); lampGroup.position.set(-5.4,0,6.15); scene.add(lampGroup);
 const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,4.1,8),mat(0x26394b));pole.position.y=2.05;pole.castShadow=true;lampGroup.add(pole);
 const lampHead=new THREE.Mesh(new THREE.CylinderGeometry(.34,.42,.42,10),mat(0x293d50,.42,.42));lampHead.position.y=4.1;lampHead.castShadow=true;lampGroup.add(lampHead);
-const lampGlass=new THREE.Mesh(new THREE.CylinderGeometry(.255,.285,.31,12),new THREE.MeshStandardMaterial({color:0xffe2a2,emissive:0xffb94d,emissiveIntensity:2.2,transparent:true,opacity:.88}));lampGlass.position.y=4.05;lampGroup.add(lampGlass);
+const lampGlassMaterial=new THREE.MeshStandardMaterial({color:0xc9d2d7,emissive:0xffb94d,emissiveIntensity:.02,transparent:true,opacity:.9});
+const lampGlass=new THREE.Mesh(new THREE.CylinderGeometry(.255,.285,.31,12),lampGlassMaterial);lampGlass.position.y=4.05;lampGroup.add(lampGlass);
 const lampCap=new THREE.Mesh(new THREE.ConeGeometry(.42,.2,10),mat(0x293d50,.4,.42));lampCap.position.y=4.4;lampGroup.add(lampCap);
-const lampBulb=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),new THREE.MeshBasicMaterial({color:0xffe4a8}));lampBulb.position.y=4.03;lampGroup.add(lampBulb);
-const lampLight=new THREE.PointLight(0xffd49a,3.8,7,2);lampLight.position.set(0,3.8,0);lampGroup.add(lampLight);
+const lampBulbMaterial=new THREE.MeshStandardMaterial({color:0xffe4a8,emissive:0xffb94d,emissiveIntensity:.02,roughness:.22});
+const lampBulb=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),lampBulbMaterial);lampBulb.position.y=4.03;lampGroup.add(lampBulb);
+const lampGlowMaterial=new THREE.MeshBasicMaterial({color:0xffc66f,transparent:true,opacity:0,depthWrite:false,toneMapped:false});
+const lampGlow=new THREE.Mesh(new THREE.SphereGeometry(.48,18,12),lampGlowMaterial);
+lampGlow.position.set(0,4.04,0);lampGlow.scale.set(1,.9,.72);lampGroup.add(lampGlow);
+const lampLight=new THREE.PointLight(0xffd49a,0,7,2);lampLight.position.set(0,3.8,0);lampGroup.add(lampLight);
 
 // Brawl-style character art direction: oversized expressive heads, compact bodies,
  // clean layered clothing, rounded silhouettes and deliberately separated parts.
