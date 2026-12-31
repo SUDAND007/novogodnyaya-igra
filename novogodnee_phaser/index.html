@@ -3,48 +3,68 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#101c31" />
+  <meta name="theme-color" content="#102f43" />
   <meta name="description" content="Новогодняя история — зимняя 3D-аркада." />
-  <title>Новогодняя история — 3D</title>
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Новогодняя история</title>
 </head>
 <body>
   <main id="app">
     <div id="game" aria-label="Зимняя 3D-игра"></div>
     <div id="rotate-tip"><strong>Поверни устройство</strong><span>Игра задумана для горизонтального экрана.</span></div>
   </main>
+
+  <section id="boot-screen" role="status" aria-live="polite">
+    <div class="boot-card">
+      <div class="boot-snowflake">❄</div>
+      <div class="boot-title">Новогодняя история</div>
+      <div id="boot-status">Подготавливаем зимний двор…</div>
+      <div class="boot-progress"><span></span></div>
+      <div class="boot-caption">Загружаем игру для телефона</div>
+      <pre id="boot-error-detail" hidden></pre>
+    </div>
+  </section>
+
   <script>
-    // Startup diagnostics: report module, WebGL and runtime failures directly in the preview.
+    // Keep the loading screen visible until the first complete 3D frame is rendered.
     (() => {
       const game = document.getElementById('game');
+      const boot = document.getElementById('boot-screen');
+      const status = document.getElementById('boot-status');
+      const details = document.getElementById('boot-error-detail');
       const report = (title, detail) => {
+        if (game && game.dataset.renderReady === '1') return;
+        if (boot) {
+          boot.classList.remove('is-hidden');
+          if (status) status.textContent = title;
+          if (details) {
+            details.hidden = false;
+            details.textContent = String(detail || 'Нет дополнительных сведений').slice(0, 3500);
+          }
+          return;
+        }
         if (!game || document.getElementById('startup-diagnostic')) return;
         const panel = document.createElement('section');
         panel.id = 'startup-diagnostic';
-        panel.style.cssText = 'position:absolute;z-index:99;inset:12px;overflow:auto;padding:20px;border:3px solid #ffcf5a;border-radius:18px;background:#102b46f2;color:#fff;font:14px/1.5 system-ui,sans-serif;box-shadow:0 12px 36px #0009';
-        const heading = document.createElement('h2');
-        heading.textContent = title;
-        heading.style.cssText = 'margin:0 0 10px;color:#ffdf80;font-size:20px';
-        const message = document.createElement('pre');
-        message.textContent = String(detail || 'Нет дополнительных сведений').slice(0, 5000);
-        message.style.cssText = 'margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 ui-monospace,monospace;color:#e5f3ff';
-        panel.append(heading, message);
+        panel.style.cssText = 'position:absolute;z-index:99;inset:12px;overflow:auto;padding:20px;border:3px solid #ffcf5a;border-radius:18px;background:#102b46f2;color:#fff;font:14px/1.5 system-ui,sans-serif';
+        panel.textContent = title + '\\n' + String(detail || '').slice(0, 3500);
         game.appendChild(panel);
       };
       window.addEventListener('error', event => {
-        report('Ошибка при запуске игры', event.message || event.error?.stack || event.type);
+        report('Не удалось запустить игру', event.message || event.error?.stack || event.type);
       });
       window.addEventListener('unhandledrejection', event => {
         const reason = event.reason;
-        report('Ошибка загрузки модуля', reason?.stack || reason?.message || reason);
+        report('Ошибка подготовки игры', reason?.stack || reason?.message || reason);
       });
       window.setTimeout(() => {
         if (game && game.dataset.renderReady !== '1') {
-          report('3D-сцена не запустилась', 'Этап запуска: ' + (game.dataset.bootState || 'модуль ещё не начал работу') +
-            '\\n\\nКод ошибки не был передан браузером. Этот экран поможет отличить проблему запуска JavaScript от отсутствия WebGL.');
+          report('Игра запускается дольше обычного', '3D-сцена пока не передала первый кадр. Закрой приложение и попробуй открыть его ещё раз. Если сообщение повторится, пришли этот экран с подробностями.');
         }
-      }, 10000);
+      }, 25000);
     })();
   </script>
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>
