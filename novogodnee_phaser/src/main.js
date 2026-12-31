@@ -5057,6 +5057,12 @@ function renderFrame(){
 }
 function updateMobileResolution(frameTime){
   if(!isMobileDevice)return;
+  // Idle menu and pause pacing are intentional; never treat them as gameplay lag.
+  if(gameState!=='running'&&gameState!=='intro'){
+    lastMobileFrameTime=0;
+    mobileSlowFrameStreak=0;
+    return;
+  }
   if(lastMobileFrameTime>0){
     const interval=frameTime-lastMobileFrameTime;
     if(interval>1000){
