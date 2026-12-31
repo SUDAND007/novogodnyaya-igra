@@ -3046,6 +3046,20 @@ const backgroundTracks=[
   '/art/Gazan%20-%2067%20(hitmos.fm).mp3'
 ];
 let backgroundTrackOrder=[],backgroundTrackIndex=0;
+function shuffleBackgroundTracks(){
+  const previousTrack=(()=>{try{return localStorage.getItem('novogodnee_last_background_track')||'';}catch{return '';}})();
+  backgroundTrackOrder=backgroundTracks.slice();
+  for(let i=backgroundTrackOrder.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [backgroundTrackOrder[i],backgroundTrackOrder[j]]=[backgroundTrackOrder[j],backgroundTrackOrder[i]];
+  }
+  // Avoid starting with the same song that played last time, even after a reload.
+  if(backgroundTrackOrder.length>1&&backgroundTrackOrder[0]===previousTrack){
+    const swapIndex=1+Math.floor(Math.random()*(backgroundTrackOrder.length-1));
+    [backgroundTrackOrder[0],backgroundTrackOrder[swapIndex]]=[backgroundTrackOrder[swapIndex],backgroundTrackOrder[0]];
+  }
+  backgroundTrackIndex=0;
+}
 function startBackgroundMusic(){
   if(!backgroundMusic){
     backgroundMusic=new Audio();
@@ -3057,16 +3071,11 @@ function startBackgroundMusic(){
 }
 function playNextBackgroundTrack(){
   if(!backgroundMusic)return;
-  if(backgroundTrackIndex>=backgroundTrackOrder.length){
-    backgroundTrackOrder=backgroundTracks.slice();
-    for(let i=backgroundTrackOrder.length-1;i>0;i--){
-      const j=Math.floor(Math.random()*(i+1));
-      [backgroundTrackOrder[i],backgroundTrackOrder[j]]=[backgroundTrackOrder[j],backgroundTrackOrder[i]];
-    }
-    backgroundTrackIndex=0;
-  }
-  backgroundMusic.src=backgroundTrackOrder[backgroundTrackIndex++];
-  backgroundMusic.play().catch(()=>{});
+  if(backgroundTrackIndex>=backgroundTrackOrder.length)shuffleBackgroundTracks();
+  const nextTrack=backgroundTrackOrder[backgroundTrackIndex++];
+  try{localStorage.setItem('novogodnee_last_background_track',nextTrack);}catch{}
+  backgroundMusic.src=nextTrack;
+  backgroundMusic.play().catch(error=>console.warn('Не удалось запустить фоновую музыку:',error));
 }
 function createQuietMovementLoop(kind){
   if(!gameAudioContext||gameAudioContext.state!=='running')return null;
@@ -3375,19 +3384,22 @@ function createPetrykRabbit(direction){
   return {root,cabbage,legs,head};
 }
 function playPetrykCall(){
-  // Play the original recording from Stanislav Dudik's source video.
-  // No speech synthesis is used here, so voices cannot overlap.
+  // Original recording: "Петрик, капусточка!" by Stanislav Dudik.
+  // Keep the real recording only; never overlay generated speech.
   if(!petrykOriginalAudio){
     petrykOriginalAudio=new Audio('https://pika.net.ua/wp-content/uploads/2026/11/petryk.mp4');
     petrykOriginalAudio.preload='auto';
     petrykOriginalAudio.volume=1;
+    petrykOriginalAudio.muted=false;
+    petrykOriginalAudio.playsInline=true;
     petrykOriginalAudio.addEventListener('error',()=>{
       console.warn('Не удалось загрузить оригинальную запись Петрика:',petrykOriginalAudio.error);
     });
   }
   petrykOriginalAudio.pause();
+  petrykOriginalAudio.volume=1;
+  petrykOriginalAudio.muted=false;
   try{petrykOriginalAudio.currentTime=0;}catch{}
-  petrykOriginalAudio.load();
   const playback=petrykOriginalAudio.play();
   if(playback&&typeof playback.catch==='function'){
     playback.catch(error=>console.warn('Не удалось воспроизвести оригинальную запись Петрика:',error));
