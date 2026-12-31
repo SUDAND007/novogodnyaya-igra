@@ -13,7 +13,7 @@ if (!host) throw new Error('В index.html не найден контейнер #
 host.dataset.bootState = 'module-loaded';
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8299ae);
-scene.fog = new THREE.Fog(0x8299ad, 34, 118);
+scene.fog = new THREE.Fog(0x91abc4, 52, 205);
 
 const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 240);
 camera.position.set(0, 7.6, 19.5);
@@ -24,10 +24,10 @@ camera.lookAt(0, 3.4, 0);
 const skyGeometry=new THREE.SphereGeometry(180,40,24);
 const skyMaterial=new THREE.ShaderMaterial({
   uniforms:{
-    horizonColor:{value:new THREE.Color(0xe4edf2)}, 
-    midColor:{value:new THREE.Color(0xb9d3e2)}, 
-    topColor:{value:new THREE.Color(0x83b1cf)}, 
-    warmHaze:{value:new THREE.Color(0xf0f1eb)}
+    horizonColor:{value:new THREE.Color(0xb9dcf1)}, 
+    midColor:{value:new THREE.Color(0x82bce3)}, 
+    topColor:{value:new THREE.Color(0x397db9)}, 
+    warmHaze:{value:new THREE.Color(0xc9e1f1)}
   },
   vertexShader:`
     varying float vHeight;
@@ -532,7 +532,7 @@ for(let floor=0;floor<5;floor++){
   for(let col=0;col<13;col++){
     const x=-9.15+col*2.03;
     // Keep only the ground-floor window bays beside all three entrances clear.
-    if(floor<2&&[1,4,5,8].includes(col))continue;
+    if((floor<2&&[1,4,5,8].includes(col)) || (floor===0&&col>=10))continue;
     const pattern=(floor*5+col*7+3)%13;
     const paneMat=pattern<7?windowOffMat:pattern<9?windowCoolMat:pattern===9?windowPinkMat:pattern===10?windowGreenMat:pattern===11?windowAmberMat:windowMat;
     queueWindowBox('pane-'+windowChoices.indexOf(paneMat),.92,1.12,.075,paneMat,x,y,.67);
@@ -1993,11 +1993,11 @@ const dayNightEpoch=performance.now()/1000;
 let lastNightFactor=-1;
 let lastTimeOfDayLabel='';
 const dayColors={
-  horizon:new THREE.Color(0xe4edf2),
-  mid:new THREE.Color(0xb9d3e2),
-  top:new THREE.Color(0x83b1cf),
-  haze:new THREE.Color(0xf0f1eb),
-  fog:new THREE.Color(0xa8c1d0),
+  horizon:new THREE.Color(0xb9dcf1),
+  mid:new THREE.Color(0x82bce3),
+  top:new THREE.Color(0x397db9),
+  haze:new THREE.Color(0xc9e1f1),
+  fog:new THREE.Color(0x91abc4),
   sun:new THREE.Color(0xc3d7ee),
   hemi:new THREE.Color(0xb9ccdc),
   ground:new THREE.Color(0x526779),
@@ -2062,8 +2062,8 @@ function updateDayNight(nowSeconds){
   scene.fog.color.copy(dayColors.fog).lerp(nightColors.fog,nightFactor)
     .lerp(duskColors.fog,duskFactor*.16);
   // Keep the horizon readable; the old short fog range created a pale veil over the whole view.
-  scene.fog.near=THREE.MathUtils.lerp(46,42,nightFactor);
-  scene.fog.far=THREE.MathUtils.lerp(172,148,nightFactor);
+  scene.fog.near=THREE.MathUtils.lerp(58,52,nightFactor);
+  scene.fog.far=THREE.MathUtils.lerp(220,190,nightFactor);
 
   // The key light keeps its direction, preserving the baked static shadow map.
   sun.color.copy(dayColors.sun).lerp(nightColors.sun,nightFactor).lerp(duskColors.sun,duskFactor*.46);
@@ -2090,7 +2090,7 @@ function updateDayNight(nowSeconds){
   snowPoints.material.opacity=THREE.MathUtils.lerp(.42,.52,nightFactor);
 
   // Coloured panes stay visible by day but do not glow. A subset comes alive at dusk.
-  windowMat.emissiveIntensity=.015+.42*lampFactor;
+  windowMat.emissiveIntensity=.015+.52*lampFactor;
   windowCoolMat.emissiveIntensity=.01+.30*lampFactor;
   windowPinkMat.emissiveIntensity=.01+.27*lampFactor;
   windowGreenMat.emissiveIntensity=.01+.28*lampFactor;
