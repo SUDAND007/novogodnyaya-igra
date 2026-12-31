@@ -2297,24 +2297,36 @@ function makeItem(type,x,y,z){
   const lemonSlice=new THREE.Mesh(new THREE.CircleGeometry(.105,20),mat(0xffe36e,.45));lemonSlice.position.set(0,.02,.218);g.add(lemonSlice);
   for(let i=0;i<4;i++){const bubble=new THREE.Mesh(new THREE.SphereGeometry(.025+i%2*.012,8,6),mat(0xffffff,.25));bubble.position.set(Math.sin(i*2.1)*.09,-.18+i*.105,.18);g.add(bubble);}
  }else if(type==='sushi'){
-  const nori=mat(0x263c32,.88),rice=mat(0xf5f0e2,.96),fish=mat(0xf28b70,.62);
-  for(let i=-1;i<=1;i++){
-    const piece=new THREE.Group();piece.position.set(i*.37,.02,0);g.add(piece);
-    const seaweed=new THREE.Mesh(new THREE.CylinderGeometry(.245,.245,.18,24),nori);seaweed.rotation.x=Math.PI/2;piece.add(seaweed);
-    const center=new THREE.Mesh(new THREE.CylinderGeometry(.194,.194,.184,24),rice);center.rotation.x=Math.PI/2;piece.add(center);
-    const topping=new THREE.Mesh(new THREE.CircleGeometry(.145,24),fish);topping.position.z=.096;piece.add(topping);
-    const garnish=new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),mat(0x5a9a60,.76));garnish.position.set(.03,.055,.11);piece.add(garnish);
-  }
- }else if(type==='nuggets'){
-  const crusts=[mat(0xd9983e,.86),mat(0xe5ad55,.84),mat(0xc98734,.9)];
+  const plateMat=mat(0xf4f5f2,.42),rice=mat(0xf7f1df,.96),salmon=mat(0xf18a69,.58),salmonLight=mat(0xffb18a,.62),seaweed=mat(0x253b30,.9),avocado=mat(0x65a66a,.72);
+  const plate=new THREE.Mesh(new THREE.CylinderGeometry(.72,.76,.10,40),plateMat);plate.position.y=-.12;plate.scale.z=.72;g.add(plate);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.68,.025,8,40),mat(0xd6dedc,.4));rim.rotation.x=Math.PI/2;rim.position.y=-.055;rim.scale.z=.72;g.add(rim);
   for(let i=0;i<3;i++){
-    const nugget=new THREE.Mesh(getRoundedBoxGeometry(.43,.27,.32,4),crusts[i]);
-    nugget.position.set((i-1)*.30,.02+(i%2)*.10,(i%2)*.12);nugget.rotation.set(.16*i,.2*i,-.12*i);g.add(nugget);
-    for(let crumb=0;crumb<4;crumb++){
-      const dot=new THREE.Mesh(new THREE.SphereGeometry(.018,6,5),mat(0xffdfa0,.92));
-      dot.position.set(nugget.position.x+(Math.random()-.5)*.24,.17+(i%2)*.1,nugget.position.z+(Math.random()-.5)*.15);g.add(dot);
+    const piece=new THREE.Group();piece.position.set((i-1)*.39,.015,(i%2)*.10-.04);piece.rotation.y=(i-1)*-.10;g.add(piece);
+    const riceBase=new THREE.Mesh(new THREE.SphereGeometry(.22,20,14),rice);riceBase.scale.set(1,.58,.76);riceBase.position.y=.08;piece.add(riceBase);
+    const fishTop=new THREE.Mesh(new THREE.SphereGeometry(.205,20,14),salmon);fishTop.scale.set(1,.34,.78);fishTop.position.set(0,.205,0);piece.add(fishTop);
+    for(let stripe=0;stripe<3;stripe++){
+      const line=new THREE.Mesh(new THREE.BoxGeometry(.025,.012,.27),salmonLight);line.position.set((stripe-1)*.075,.292,.0);line.rotation.z=-.12;piece.add(line);
+    }
+    const seaweedBand=new THREE.Mesh(new THREE.BoxGeometry(.075,.19,.32),seaweed);seaweedBand.position.set(.13,.10,0);piece.add(seaweedBand);
+    const greenFilling=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),avocado);greenFilling.position.set(-.04,.245,.02);greenFilling.scale.set(1,.45,1);piece.add(greenFilling);
+  }
+  const wasabi=new THREE.Mesh(new THREE.SphereGeometry(.10,12,8),avocado);wasabi.position.set(.54,.015,-.30);wasabi.scale.set(1,.55,1);g.add(wasabi);
+ }else if(type==='nuggets'){
+  const crusts=[mat(0xd99a43,.88),mat(0xe8b45f,.86),mat(0xc98232,.9)];
+  const crumbLight=mat(0xffd88b,.94),crumbDark=mat(0xb8752c,.94),trayMat=mat(0xf1eee5,.72),sauceMat=mat(0xc94f32,.55);
+  const tray=new THREE.Mesh(new THREE.CylinderGeometry(.70,.73,.11,36),trayMat);tray.position.y=-.12;tray.scale.z=.72;g.add(tray);
+  const nuggetShapes=[[.32,.22,.25],[.29,.21,.24],[.34,.20,.25]];
+  for(let i=0;i<3;i++){
+    const nugget=new THREE.Mesh(new THREE.DodecahedronGeometry(1,2),crusts[i]);
+    nugget.scale.set(...nuggetShapes[i]);nugget.position.set((i-1)*.39,.12+(i%2)*.08,(i%2)*.12);nugget.rotation.set(.18*i,.2*i,-.12*i);g.add(nugget);
+    const crust=new THREE.Mesh(new THREE.DodecahedronGeometry(1,1),crumbLight);crust.scale.set(nuggetShapes[i][0]*.91,.055,nuggetShapes[i][2]*.86);crust.position.set(nugget.position.x,nugget.position.y+.16,nugget.position.z);crust.rotation.y=i*.4;g.add(crust);
+    for(let crumb=0;crumb<12;crumb++){
+      const dot=new THREE.Mesh(new THREE.SphereGeometry(.018+Math.random()*.012,7,5),crumb%3?crumbLight:crumbDark);
+      dot.position.set(nugget.position.x+(Math.random()-.5)*.48,nugget.position.y+.10+(Math.random()-.5)*.18,nugget.position.z+(Math.random()-.5)*.34);g.add(dot);
     }
   }
+  const sauceCup=new THREE.Mesh(new THREE.CylinderGeometry(.15,.12,.16,18),mat(0xe9e1d3,.68));sauceCup.position.set(.52,.01,-.30);g.add(sauceCup);
+  const sauce=new THREE.Mesh(new THREE.CircleGeometry(.125,18),sauceMat);sauce.position.set(.52,.096,-.30);g.add(sauce);
  }else if(type==='cactus'){
   const green=itemMaterials.cactus,light=mat(0x58b879,.72),pot=mat(0xb85d3e,.72),rimMat=mat(0xe4a36a,.68);
   const body=new THREE.Mesh(new THREE.CylinderGeometry(.19,.23,.92,20,5),green);body.position.y=.48;body.castShadow=true;g.add(body);
@@ -2614,7 +2626,7 @@ function disposeFizzyEffectVisual(){
   scene.remove(fizzyEffectVisual.sprite);fizzyEffectVisual.texture.dispose();fizzyEffectVisual.material.dispose();fizzyEffectVisual=null;
 }
 function activateSodaEffect(){
-  controlsReversedTimer=6;fizzyEffectTimer=6;
+  controlsReversedTimer=5;fizzyEffectTimer=5;
   setHeroTint(0xffdf55,1);playSodaSipSound();
 }
 function setFaceExpression(kind='neutral'){
@@ -3258,8 +3270,8 @@ function playBoarEntranceVoice(){
   sayGameLine(lines[Math.floor(Math.random()*lines.length)],.82,1.12,1);
 }
 function playPoleAcrobatVoice(){
-  sayGameLine('Мне пересадили сердца!',.94,.96,.9);
-  sayGameLine('Ох, Полиночка, давненько не виделись!',.94,1,.9,true);
+  const lines=['Мне пересадили сердца!','Ох, Полиночка, давненько не виделись!'];
+  sayGameLine(lines[Math.floor(Math.random()*lines.length)],.94,1,.9);
 }
 function playCactusVoice(){
   if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return;
@@ -3839,7 +3851,7 @@ function animate(){
   move=(right?1:0)-(left?1:0);
   controlsReversedTimer=Math.max(0,controlsReversedTimer-dt);
   updateFizzyEffectVisual(dt);
-   if(boarHitTimer>0){boarHitTimer=Math.max(0,boarHitTimer-dt);if(boarHitTimer===0){slowTimer+=10;slowSource='boar';boarSlowActive=true;}}
+   if(boarHitTimer>0){boarHitTimer=Math.max(0,boarHitTimer-dt);if(boarHitTimer===0){slowTimer+=6.7;slowSource='boar';boarSlowActive=true;}}
    else if(slowTimer>0)slowTimer=Math.max(0,slowTimer-dt);
    updateHeroTint(dt);
    if(poleSitTimer>0)poleSitTimer=Math.max(0,poleSitTimer-dt);
@@ -4129,7 +4141,7 @@ function animate(){
     const itemRadius=item.userData.type==='icicle'?.48:item.userData.type==='cactus'?.52:item.userData.type==='alarm'?.55:item.userData.type==='soda'?.50:item.userData.type==='sushi'?.50:item.userData.type==='nuggets'?.50:.43;
     if(dx<.9+itemRadius&&dz<.72+itemRadius&&dy>-1.45-itemRadius&&dy<1.95+itemRadius){
       const type=item.userData.type;
-      if(type==='cactus'){slowTimer+=5;slowSource='cactus';cactusSlowActive=true;attachStuckCactus();setHeroTint(0x43c96b,1);burstEffect(type,item.position.x,item.position.y,item.position.z);reactToPickup(type);playCactusVoice();}
+      if(type==='cactus'){slowTimer+=3.5;slowSource='cactus';cactusSlowActive=true;attachStuckCactus();setHeroTint(0x43c96b,1);burstEffect(type,item.position.x,item.position.y,item.position.z);reactToPickup(type);playCactusVoice();}
       else{
         if(type==='icicle'){setHeroTint(0x75d9f4,1);playIceCrackSound();}
         const points=type==='gift'||type==='sushi'||type==='nuggets'?15:type==='mandarin'?10:type==='soda'?-5:type==='alarm'?-10:-20;
