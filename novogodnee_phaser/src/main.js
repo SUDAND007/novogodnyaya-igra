@@ -2364,9 +2364,6 @@ function showScorePopup(points,x,y,z){
   ctx.fillStyle=fill;
   ctx.fillText(label,480,112);
   ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
-  ctx.font='900 30px Inter, system-ui, sans-serif';
-  ctx.fillStyle='#f8fdff';
-  ctx.fillText('ОЧКОВ',480,235);
   const texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;
   texture.minFilter=THREE.LinearMipmapLinearFilter;
@@ -2452,27 +2449,33 @@ function updateHeroTint(dt){
   if(heroTintTimer===0)clearHeroTint();
 }
 function removeStuckCactus(){if(stuckCactus){stuckCactus.parent?.remove(stuckCactus);disposeTransientObject(stuckCactus);stuckCactus=null;}}
-function attachStuckCactus(){removeStuckCactus();stuckCactus=makeItem('cactus',0,0,0);stuckCactus.position.set(.03,-.52,-.30);stuckCactus.rotation.set(.25,0,-.55);stuckCactus.scale.setScalar(.58);hero.add(stuckCactus);}
+function attachStuckCactus(){removeStuckCactus();stuckCactus=makeItem('cactus',0,0,0);stuckCactus.position.set(.02,.92,-.34);stuckCactus.rotation.set(.18,0,-.48);stuckCactus.scale.setScalar(.52);hero.add(stuckCactus);}
 function drawSlowTimerVisual(remaining){
   if(!slowTimerVisual){
-    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=150;
+    const canvas=document.createElement('canvas');canvas.width=640;canvas.height=190;
     const ctx=canvas.getContext('2d');if(!ctx)return;
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
     const material=new THREE.SpriteMaterial({map:texture,transparent:true,opacity:0,depthTest:false,depthWrite:false,toneMapped:false});
-    const sprite=new THREE.Sprite(material);sprite.scale.set(1.48,.46,1);sprite.renderOrder=23;scene.add(sprite);
-    slowTimerVisual={canvas,ctx,texture,material,sprite,refresh:0,intro:0,baseScale:new THREE.Vector3(1.48,.46,1)};
+    const sprite=new THREE.Sprite(material);sprite.scale.set(1.95,.58,1);sprite.renderOrder=23;scene.add(sprite);
+    slowTimerVisual={canvas,ctx,texture,material,sprite,refresh:0,intro:0,baseScale:new THREE.Vector3(1.95,.58,1)};
   }
-  const v=slowTimerVisual,ctx=v.ctx;ctx.clearRect(0,0,512,150);ctx.save();ctx.lineJoin='round';
+  const v=slowTimerVisual,ctx=v.ctx;ctx.clearRect(0,0,640,190);ctx.save();
+  ctx.shadowColor='rgba(0,0,0,.95)';ctx.shadowBlur=22;
+  ctx.beginPath();ctx.roundRect(5,5,630,180,34);ctx.fillStyle='rgba(9,13,20,.96)';ctx.fill();
+  ctx.lineWidth=10;ctx.strokeStyle='rgba(255,255,255,.98)';ctx.stroke();
   const arrow=(x,color)=>{
-    ctx.fillStyle=color;ctx.shadowColor=color;ctx.shadowBlur=15;
-    ctx.beginPath();ctx.moveTo(x-13,18);ctx.lineTo(x+13,18);ctx.lineTo(x+13,82);
-    ctx.lineTo(x+39,82);ctx.lineTo(x,137);ctx.lineTo(x-39,82);ctx.lineTo(x-13,82);ctx.closePath();ctx.fill();
+    ctx.save();ctx.shadowColor=color;ctx.shadowBlur=28;ctx.fillStyle=color;
+    ctx.beginPath();ctx.moveTo(x-23,24);ctx.lineTo(x+23,24);ctx.lineTo(x+23,100);
+    ctx.lineTo(x+58,100);ctx.lineTo(x,166);ctx.lineTo(x-58,100);ctx.lineTo(x-23,100);ctx.closePath();ctx.fill();
+    ctx.lineWidth=5;ctx.strokeStyle='#fff';ctx.stroke();ctx.restore();
   };
-  if(cactusSlowActive)arrow(125,'#48d66b');
-  if(boarSlowActive)arrow(cactusSlowActive?255:185,'#a86a3c');
-  ctx.shadowColor='rgba(0,0,0,.9)';ctx.shadowBlur=10;
-  ctx.fillStyle='#fff';ctx.font='bold 82px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(Math.ceil(remaining)),425,75);
-  ctx.restore();v.texture.needsUpdate=true;v.refresh=.06;
+  if(cactusSlowActive)arrow(125,'#36ff68');
+  if(boarSlowActive)arrow(cactusSlowActive?285:175,'#c27a43');
+  ctx.save();ctx.shadowColor='#000';ctx.shadowBlur=12;
+  ctx.beginPath();ctx.roundRect(405,25,205,140,24);ctx.fillStyle='#171d27';ctx.fill();
+  ctx.lineWidth=6;ctx.strokeStyle='#fff';ctx.stroke();
+  ctx.fillStyle='#fff';ctx.font='bold 112px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(Math.ceil(remaining)),507,94);
+  ctx.restore();ctx.restore();v.texture.needsUpdate=true;v.refresh=.06;
 }
 function updateSlowTimerVisual(dt){
   if(slowTimer<=0){
