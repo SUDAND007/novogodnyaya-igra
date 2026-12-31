@@ -252,7 +252,74 @@ snowTexture.magFilter=THREE.LinearFilter;
 snowTexture.generateMipmaps=true;
 snowTexture.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());
 const groundSnowMat=snowMat.clone();
+
 groundSnowMat.map=snowTexture;groundSnowMat.bumpMap=snowTexture;groundSnowMat.bumpScale=.012;groundSnowMat.needsUpdate=true;
+
+// Fine, material-specific surface detail. These are texture maps on existing meshes,
+// not extra scene geometry: timber grain, painted metal, concrete and coated facade.
+function makeSurfaceMaps(kind){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=512;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#dedede';ctx.fillRect(0,0,512,512);
+  if(kind==='wood'){
+    for(let i=0;i<150;i++){
+      const y=Math.random()*512;
+      ctx.strokeStyle=`rgba(65,42,27,${.035+Math.random()*.10})`;
+      ctx.lineWidth=Math.random()*2.2+.35;
+      ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(120,y-5,330,y+5,512,y+Math.random()*5-2);ctx.stroke();
+    }
+    for(let i=0;i<2600;i++){
+      const v=110+Math.random()*115;
+      ctx.fillStyle=`rgba(${v},${v},${v},.10)`;
+      ctx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*3,.5+Math.random()*1.5);
+    }
+  }else if(kind==='paint'){
+    for(let i=0;i<12500;i++){
+      const v=135+Math.random()*105;
+      ctx.fillStyle=`rgba(${v},${v},${v},.10)`;
+      ctx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*2,1+Math.random()*2);
+    }
+    for(let i=0;i<70;i++){
+      ctx.strokeStyle='rgba(255,255,255,.045)';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(Math.random()*512,Math.random()*512);ctx.lineTo(Math.random()*512,Math.random()*512);ctx.stroke();
+    }
+  }else{
+    for(let i=0;i<10500;i++){
+      const v=115+Math.random()*125;
+      ctx.fillStyle=`rgba(${v},${v},${v},.12)`;
+      const size=Math.random()*2.4+.35;
+      ctx.fillRect(Math.random()*512,Math.random()*512,size,size);
+    }
+    for(let i=0;i<180;i++){
+      ctx.fillStyle='rgba(75,90,100,.045)';
+      ctx.beginPath();ctx.ellipse(Math.random()*512,Math.random()*512,Math.random()*10+2,Math.random()*3+1,Math.random()*Math.PI,0,Math.PI*2);ctx.fill();
+    }
+  }
+  const map=new THREE.CanvasTexture(canvas);
+  map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  map.repeat.set(kind==='wood'?2.4:3.2,kind==='wood'?1.5:3.2);
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.minFilter=THREE.LinearMipmapLinearFilter;
+  map.magFilter=THREE.LinearFilter;
+  map.generateMipmaps=true;
+  map.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());
+  const bump=map.clone();bump.colorSpace=THREE.NoColorSpace;bump.needsUpdate=true;
+  return {map,bump};
+}
+function addSurfaceDetail(material,kind,bumpScale){
+  const maps=makeSurfaceMaps(kind);
+  material.map=maps.map;
+  material.bumpMap=maps.bump;
+  material.bumpScale=bumpScale;
+  material.roughness=Math.min(.98,material.roughness+.035);
+  material.needsUpdate=true;
+}
+addSurfaceDetail(woodMat,'wood',.035);
+addSurfaceDetail(benchGreenMat,'paint',.012);
+addSurfaceDetail(wallMat,'concrete',.022);
+addSurfaceDetail(facadeTrimMat,'paint',.009);
+addSurfaceDetail(darkSnowMat,'concrete',.008);
 // Fine asphalt grain for the broad courtyard road.
 const asphaltCanvas=document.createElement('canvas');asphaltCanvas.width=asphaltCanvas.height=512;
 const asphaltCtx=asphaltCanvas.getContext('2d');asphaltCtx.fillStyle='#718da3';asphaltCtx.fillRect(0,0,512,512);
