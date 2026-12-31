@@ -372,3 +372,50 @@ body { min-width:320px; background:radial-gradient(ellipse at 50% 18%,#a7dcf7,#3
   .hud-help { display:none !important; }
   .hud-card { max-width:48vw !important; }
 }
+
+
+/* Pause must never show the character picker button; only the start menu may show it. */
+.overlay-panel #choose-character[hidden],
+.overlay-panel #exit-menu[hidden],
+.overlay-panel .character-picker[hidden] {
+  display:none !important;
+}
+.overlay-panel #choose-character:not([hidden]),
+.overlay-panel #overlay-action:not([hidden]),
+.overlay-panel #exit-menu:not([hidden]) {
+  display:flex !important;
+}
+
+/* Preserve the native canvas pixel grid; do not soften the whole game surface. */
+#game,
+#game canvas {
+  filter:none !important;
+  image-rendering:auto;
+  -webkit-filter:none !important;
+}
+@media (orientation:portrait) and (max-width:900px) {
+  #game { filter:none !important; -webkit-filter:none !important; }
+}
+
+/* Crisp, compact touch controls with independent hit areas. */
+#controls {
+  gap:clamp(16px,4vw,36px) !important;
+  align-items:flex-end !important;
+}
+#controls .control-pad {
+  gap:10px !important;
+  padding:4px !important;
+  background:rgba(13,54,75,.3) !important;
+  backdrop-filter:blur(4px) !important;
+}
+#controls .control-btn,
+#controls .jump-btn {
+  box-sizing:border-box !important;
+  flex:0 0 auto !important;
+  margin:0 !important;
+  transform:none;
+}
+#controls .control-btn.pressed,
+#controls .jump-btn.pressed {
+  transform:translateY(2px) scale(.97) !important;
+}
