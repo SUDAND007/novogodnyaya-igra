@@ -18,6 +18,7 @@ body { min-width:320px; background:radial-gradient(ellipse at 50% 18%,#a7dcf7,#3
 .hud-value { display:block; margin-top:2px; color:#ffdc62; font-size:clamp(20px,2.6vw,30px); line-height:1.1; font-weight:900; font-variant-numeric:tabular-nums; transition:color .15s; }
 .hud-value.score-negative { color:#9fe5f5; }
 .hud-note { display:block; margin-top:5px; color:#d5e4ed; font-size:clamp(8px,.85vw,10px); font-weight:700; white-space:nowrap; }
+.time-of-day { display:inline-flex; align-items:center; gap:5px; margin-top:7px; padding:3px 8px; border:1px solid #ffffff35; border-radius:999px; background:#0b294866; color:#e7f2ff; font-size:clamp(8px,.85vw,10px); font-weight:900; letter-spacing:.08em; }
 .hud-help { padding:8px 11px; border:2px solid #8bdcff; border-radius:15px; background:#174c89ed; color:#f1f6fa; font-size:clamp(9px,.95vw,11px); line-height:1.45; text-align:right; text-shadow:0 2px 6px #000; backdrop-filter:blur(7px); }
 .hud-help span { color:#c6d9e6; font-size:.9em; }
 .hud-help b { color:#ffe0a2; }
