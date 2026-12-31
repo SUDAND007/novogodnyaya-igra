@@ -3245,8 +3245,10 @@ function updateDayNight(nowSeconds){
     lampSpotLight.intensity=56*lampFactor;
   }
   additionalLampSources.forEach(source=>{
-    if(source.point)source.point.intensity=23*lampFactor;
-    if(source.spot)source.spot.intensity=49*lampFactor;
+    if(!isMobileDevice){
+      source.point.intensity=23*lampFactor;
+      source.spot.intensity=49*lampFactor;
+    }
     source.glassMat.emissiveIntensity=.02+2.1*lampFactor;
     source.bulbMat.emissiveIntensity=.02+2.3*lampFactor;
     source.glowMat.opacity=.2*lampFactor;
@@ -5827,6 +5829,9 @@ if(isMobileDevice){
     if(object.isMesh){object.castShadow=false;object.receiveShadow=false;}
   });
   for(const light of mobileLightsToRemove)light.parent?.remove(light);
+  // Drop references to removed light objects; keep lamp materials for their visible glow.
+  additionalLampSources.forEach(source=>{source.point=null;source.spot=null;});
+  carHeadlightSources.length=0;
   // The lights are gone on mobile, so do not keep updating detached window-light objects.
   windowLightSources.length=0;
   backgroundHouseLights.length=0;
