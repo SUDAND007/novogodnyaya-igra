@@ -178,11 +178,11 @@ if(renderer.capabilities.isWebGL2){
   composer.renderTarget2.samples=samples;
 }
 
-const hemi = new THREE.HemisphereLight(0xb9ccdc, 0x526779, 1.45);
+const hemi = new THREE.HemisphereLight(0xd0e3f2, 0x687d91, 2.15);
 scene.add(hemi);
-const ambientLight=new THREE.AmbientLight(0xb8c9d8,.28);
+const ambientLight=new THREE.AmbientLight(0xc9d9e8,.48);
 scene.add(ambientLight);
-const sun = new THREE.DirectionalLight(0xc3d7ee, 1.85);
+const sun = new THREE.DirectionalLight(0xe0edff, 3.2);
 sun.position.set(-5, 12, 7);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048);
@@ -195,7 +195,7 @@ sun.shadow.bias = -0.0002;
 sun.shadow.autoUpdate = false;
 sun.shadow.needsUpdate = true;
 scene.add(sun);
-const fill = new THREE.DirectionalLight(0x82a8ca, .62);
+const fill = new THREE.DirectionalLight(0xa6c8e8, 1.0);
 fill.position.set(7,5,-8); scene.add(fill);
 
 const mat = (color, roughness=.8, metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
@@ -1412,18 +1412,7 @@ const lampSpotLight=new THREE.SpotLight(0xffd49a,0,13,Math.PI*.25,.82,2);
 lampSpotLight.position.set(0,3.8,0);
 lampSpotLight.target=lampSpotTarget;
 lampGroup.add(lampSpotLight);
-// A subtle translucent light shaft is paired with the real point/spot lights.
-// It is a cone volume, not a flat circular decal on the snow.
-const lampBeamMaterial=new THREE.ShaderMaterial({
-  uniforms:{color:{value:new THREE.Color(0xffd18a)},opacity:{value:0}},
-  vertexShader:`varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-  fragmentShader:`uniform vec3 color;uniform float opacity;varying vec2 vUv;void main(){float fade=pow(max(0.0,1.0-vUv.y),1.25);float alpha=opacity*fade*.72;gl_FragColor=vec4(color,alpha);}`,
-  transparent:true,depthWrite:false,side:THREE.DoubleSide,
-  blending:THREE.AdditiveBlending,toneMapped:false
-});
-const lampBeam=new THREE.Mesh(new THREE.ConeGeometry(2.15,4.0,32,1,true),lampBeamMaterial);
-lampBeam.position.y=2.03;lampBeam.renderOrder=2;lampGroup.add(lampBeam);
-
+// The real point and spot lights illuminate surfaces; no visible beam mesh is used.
 // A matching roadside lamp stands near the right-side firs.
 const additionalLampSources=[];
 function addRoadsideLamp(x,z){
@@ -1454,11 +1443,7 @@ function addRoadsideLamp(x,z){
   target.position.set(0,.03,4.25);group.add(target);
   const spot=new THREE.SpotLight(0xffd49a,0,13,Math.PI*.25,.82,2);
   spot.position.set(0,3.8,0);spot.target=target;group.add(spot);
-  const beamMat=lampBeamMaterial.clone();
-  beamMat.uniforms.opacity.value=0;
-  const beam=new THREE.Mesh(new THREE.ConeGeometry(2.0,4.0,32,1,true),beamMat);
-  beam.position.y=2.03;beam.renderOrder=2;group.add(beam);
-  additionalLampSources.push({point,spot,glassMat,bulbMat,glowMat,beamMat});
+  additionalLampSources.push({point,spot,glassMat,bulbMat,glowMat});
   return group;
 }
 addRoadsideLamp(15.8,6.05);
@@ -1598,7 +1583,7 @@ function makeHairShell(isGirl,baseHex,highlightHex){
     const t=row/rings;
     const eased=Math.pow(t,.94);
     // Slightly oversize the continuous scalp shell so no skin-colored gaps show through.
-    const radial=.012+.505*Math.sin(Math.min(1,t*1.52)*Math.PI*.5);
+    const radial=.012+.57*Math.sin(Math.min(1,t*1.52)*Math.PI*.5);
     for(let col=0;col<segments;col++){
       const phi=col/segments*Math.PI*2;
       const sideWeight=Math.pow(Math.abs(Math.cos(phi)),isGirl?1.65:2.1);
@@ -1606,11 +1591,12 @@ function makeHairShell(isGirl,baseHex,highlightHex){
       const lengthWeight=isGirl
         ?THREE.MathUtils.clamp(sideWeight*.92+backWeight*.86,0,1)
         :THREE.MathUtils.clamp(sideWeight*.30+backWeight*.20,0,.38);
-      const edgeY=isGirl?.25-1.12*lengthWeight:.24-.48*lengthWeight;
+      const frontFringe=isGirl?.23*Math.pow(Math.max(0,Math.sin(phi)),8):0;
+      const edgeY=(isGirl?.25-1.12*lengthWeight:.24-.48*lengthWeight)-frontFringe;
       const ripple=(Math.sin(phi*10.0+1.1)+Math.sin(phi*17.0+.6))*.009*lengthWeight;
-      const y=THREE.MathUtils.lerp(.655,edgeY+ripple,eased);
+      const y=THREE.MathUtils.lerp(isGirl?.72:.655,edgeY+ripple,eased);
       const wave=Math.sin(phi*8+t*4)*.006;
-      const rx=radial+wave,rz=radial*.76+wave*.6;
+      const rx=radial+wave,rz=radial*.90+wave*.6;
       const x=Math.cos(phi)*rx;
       const z=-.012+Math.sin(phi)*rz;
       vertices.push(x,y,z);
@@ -2074,10 +2060,10 @@ const dayColors={
   haze:new THREE.Color(0xc9e1f1),
   fog:new THREE.Color(0x91abc4),
   sun:new THREE.Color(0xc3d7ee),
-  hemi:new THREE.Color(0xb9ccdc),
+  hemi:new THREE.Color(0xd0e3f2),
   ground:new THREE.Color(0x526779),
-  ambient:new THREE.Color(0xb8c9d8),
-  fill:new THREE.Color(0x82a8ca),
+  ambient:new THREE.Color(0xc9d9e8),
+  fill:new THREE.Color(0xa6c8e8),
   snow:new THREE.Color(0xcbd8e4),
   darkSnow:new THREE.Color(0xc1d4e1),
   road:new THREE.Color(0xffffff),
@@ -2142,14 +2128,14 @@ function updateDayNight(nowSeconds){
 
   // The key light keeps its direction, preserving the baked static shadow map.
   sun.color.copy(dayColors.sun).lerp(nightColors.sun,nightFactor).lerp(duskColors.sun,duskFactor*.46);
-  sun.intensity=THREE.MathUtils.lerp(1.85,.13,nightFactor)*(1-duskFactor*.16);
+  sun.intensity=THREE.MathUtils.lerp(3.2,.13,nightFactor)*(1-duskFactor*.16);
   hemi.color.copy(dayColors.hemi).lerp(nightColors.hemi,nightFactor);
   hemi.groundColor.copy(dayColors.ground).lerp(nightColors.ground,nightFactor);
-  hemi.intensity=THREE.MathUtils.lerp(1.45,.82,nightFactor);
+  hemi.intensity=THREE.MathUtils.lerp(2.15,.82,nightFactor);
   ambientLight.color.copy(dayColors.ambient).lerp(nightColors.ambient,nightFactor);
-  ambientLight.intensity=THREE.MathUtils.lerp(.28,.34,nightFactor);
+  ambientLight.intensity=THREE.MathUtils.lerp(.48,.34,nightFactor);
   fill.color.copy(dayColors.fill).lerp(nightColors.fill,nightFactor);
-  fill.intensity=THREE.MathUtils.lerp(.62,.96,nightFactor);
+  fill.intensity=THREE.MathUtils.lerp(1.0,.96,nightFactor);
 
   // Snow, road and cloud materials darken gradually instead of switching abruptly.
   snowMat.color.copy(dayColors.snow).lerp(nightColors.snow,nightFactor);
@@ -2174,8 +2160,7 @@ function updateDayNight(nowSeconds){
   lampGlassMaterial.emissiveIntensity=.015+2.7*lampFactor;
   lampBulbMaterial.emissiveIntensity=.015+2.9*lampFactor;
   lampGlowMaterial.opacity=.22*lampFactor;
-  lampBeamMaterial.uniforms.opacity.value=.052*lampFactor;
-  lampLight.intensity=27*lampFactor;
+    lampLight.intensity=27*lampFactor;
   lampSpotLight.intensity=56*lampFactor;
   additionalLampSources.forEach(source=>{
     source.point.intensity=23*lampFactor;
@@ -2183,7 +2168,6 @@ function updateDayNight(nowSeconds){
     source.glassMat.emissiveIntensity=.02+2.1*lampFactor;
     source.bulbMat.emissiveIntensity=.02+2.3*lampFactor;
     source.glowMat.opacity=.2*lampFactor;
-    source.beamMat.uniforms.opacity.value=.046*lampFactor;
   });
   windowLightSources.forEach(light=>{light.intensity=light.userData.nightIntensity*lampFactor;});
   backgroundHouseLights.forEach(light=>{light.intensity=light.userData.nightIntensity*lampFactor;});
@@ -2197,7 +2181,7 @@ function updateDayNight(nowSeconds){
   bloomPass.strength=.022+.045*lampFactor;
 
   winterGradePass.uniforms.saturation.value=THREE.MathUtils.lerp(.88,.82,nightFactor)+duskFactor*.025;
-  winterGradePass.uniforms.exposure.value=THREE.MathUtils.lerp(.985,.91,nightFactor);
+  winterGradePass.uniforms.exposure.value=THREE.MathUtils.lerp(1.16,.91,nightFactor);
   if(timeOfDayNode){
     const label=nightFactor>.67?'☾ НОЧЬ':nightFactor>.27?'◒ СУМЕРКИ':'☀ ДЕНЬ';
     const phaseName=nightFactor>.67?'night':nightFactor>.27?'dusk':'day';
