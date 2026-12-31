@@ -173,9 +173,13 @@ jobs:
               tag = re.sub(r'android:screenOrientation="[^"]+"', 'android:screenOrientation="sensorLandscape"', tag)
           else:
               tag = tag[:-1] + ' android:screenOrientation="sensorLandscape">'
+          if "android:launchMode=" in tag:
+              tag = re.sub(r'android:launchMode="[^"]+"', 'android:launchMode="singleTask"', tag)
+          else:
+              tag = tag[:-1] + ' android:launchMode="singleTask">'
           xml = xml[:target.start()] + tag + xml[target.end():]
           manifest.write_text(xml, encoding="utf-8")
-          print("Configured landscape orientation, immersive system bars and keep-screen-on.")
+          print("Configured single-instance landscape activity, immersive system bars and keep-screen-on.")
           PY
 
       - name: Build debug APK
