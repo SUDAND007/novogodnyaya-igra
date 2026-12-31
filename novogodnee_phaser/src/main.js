@@ -1602,7 +1602,7 @@ function createCharacter(kind){
         const angle=col/segments*Math.PI*2;
         const front=Math.sin(angle)>.84 && Math.abs(Math.cos(angle))<.235;
         const y=torsoSections[row][0];
-        if(front && y>-.31 && y<.30)color=ivoryColor;
+        if(front && y>-.31 && y<.36)color=ivoryColor;
       }
       colors[i*3]=color.r;colors[i*3+1]=color.g;colors[i*3+2]=color.b;
     }
@@ -2017,7 +2017,7 @@ const duskColors={
 function updateDayNight(nowSeconds){
   const phase=((nowSeconds-dayNightEpoch)%DAY_NIGHT_CYCLE_SECONDS)/DAY_NIGHT_CYCLE_SECONDS;
   const nightFactor=(1-Math.cos(phase*Math.PI*2))*.5;
-  if(Math.abs(nightFactor-lastNightFactor)<.00022)return false;
+  if(Math.abs(nightFactor-lastNightFactor)<.00068)return false;
   lastNightFactor=nightFactor;
   const duskFactor=Math.pow(Math.abs(Math.sin(phase*Math.PI*2)),8);
   const lampFactor=THREE.MathUtils.smoothstep(nightFactor,.24,.78);
