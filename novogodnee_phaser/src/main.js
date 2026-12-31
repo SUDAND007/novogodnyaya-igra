@@ -1074,7 +1074,7 @@ mergeApartmentStaticMeshes();
 // merged apartment shell, so it can swing open during the player's entrance.
 const introDoorPivot=new THREE.Group();
 introDoorPivot.name='AnimatedRightEntranceDoor';
-introDoorPivot.position.set(8.26,1.10,-8.38);
+introDoorPivot.position.set(5.56,1.10,-8.38);
 scene.add(introDoorPivot);
 const introDoorPanel=new THREE.Mesh(
   new RoundedBoxGeometry(.88,2.12,.105,5,.035),
@@ -4342,7 +4342,7 @@ function beginGameIntro(){
   resetGameRun();
   clearInputState();
   hero.visible=true;
-  hero.position.set(7.35,1.19,-8.95);
+  hero.position.set(4.65,1.19,-8.95);
   hero.rotation.set(0,0,0);
   heroY=0;move=0;isCrouching=false;
   introDoorPivot.rotation.set(0,0,0);
@@ -4351,17 +4351,17 @@ function beginGameIntro(){
   const stairPoints=[];
   for(let stairIndex=10;stairIndex>=0;stairIndex--){
     stairPoints.push(new THREE.Vector3(
-      10.05-stairIndex*.245,
+      7.35-stairIndex*.245,
       .13+stairIndex*.095+.11,
       -7.55
     ));
   }
   const roadCurve=new THREE.CatmullRomCurve3([
-    new THREE.Vector3(10.05,.24,-7.55),
-    new THREE.Vector3(9.55,.02,-5.55),
-    new THREE.Vector3(8.05,0,-2.85),
-    new THREE.Vector3(5.15,0,-.15),
-    new THREE.Vector3(2.45,0,2.25),
+    new THREE.Vector3(7.35,.24,-7.55),
+    new THREE.Vector3(6.85,.02,-5.55),
+    new THREE.Vector3(5.35,0,-2.85),
+    new THREE.Vector3(3.05,0,-.15),
+    new THREE.Vector3(1.05,0,2.25),
     new THREE.Vector3(0,0,4)
   ],false,'centripetal',.5);
   gameIntro={phase:'doorOpen',time:0,stairPoints,roadCurve,doorOpenAngle:-1.36};
@@ -4391,7 +4391,7 @@ function updateGameIntro(dt){
   }else if(intro.phase==='doorExit'){
     const p=smooth(intro.time/.62);
     hero.position.set(
-      THREE.MathUtils.lerp(7.35,7.60,p),
+      THREE.MathUtils.lerp(4.65,4.90,p),
       1.19,
       THREE.MathUtils.lerp(-8.95,-7.55,p)
     );
