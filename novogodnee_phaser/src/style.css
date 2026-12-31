@@ -445,3 +445,30 @@ body { min-width:320px; background:radial-gradient(ellipse at 50% 18%,#a7dcf7,#3
   #app { opacity:1; animation:none; }
   #game { transition:none; }
 }
+
+
+/* Paired score and lives cards; both reuse the existing game HUD skin. */
+.hud-cards {
+  display:flex;
+  align-items:flex-start;
+  gap:8px;
+  min-width:0;
+}
+.hud-life-card {
+  min-width:76px !important;
+  max-width:96px !important;
+  padding-inline:8px !important;
+}
+.hud-life-value {
+  color:#ffb9c9 !important;
+  font-size:clamp(17px,2.25vw,27px) !important;
+  letter-spacing:.02em;
+  white-space:nowrap;
+}
+.hud-note {
+  white-space:normal;
+}
+@media (max-width:520px) {
+  .hud-cards { gap:6px; }
+  .hud-life-card { min-width:70px !important; }
+}
