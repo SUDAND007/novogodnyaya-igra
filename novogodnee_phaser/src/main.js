@@ -17,6 +17,7 @@ scene.fog = new THREE.Fog(0x91abc4, 52, 205);
 
 const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 240);
 const heroViewPositionScratch = new THREE.Vector3();
+const poleWarningAnchorViewScratch = new THREE.Vector3();
 const neutralTorsoScale = new THREE.Vector3(1,1,1);
 camera.position.set(0, 7.6, 19.5);
 camera.lookAt(0, 3.4, 0);
@@ -3854,7 +3855,6 @@ function startPetrykEvent(roadScreenLimit){
   // anywhere along the upper edge, or either ground-level side of the road.
   const isTop=Math.random()<.52;
   const spawnZ=THREE.MathUtils.randFloat(3.45,4.85);
-  camera.updateMatrixWorld(true);
   let direction,startX,targetX,startY=0,targetY=0;
   if(isTop){
     const edgeNdcX=THREE.MathUtils.randFloat(-.92,.92);
@@ -4551,6 +4551,54 @@ let controlsReversedTimer=0,fizzyEffectTimer=0,fizzyEffectVisual=null,spawnInter
 const footprints=[];
 const movingFootprintGeometry=new THREE.CircleGeometry(.105,12);
 sharedGeometrySet.add(movingFootprintGeometry);
+const mobileFootprintCapacity=24;
+let mobileFootprintMesh=null,mobileFootprintFadeAttribute=null,mobileFootprintNextSlot=0;
+const mobileFootprintFadeValues=isMobileDevice?new Float32Array(mobileFootprintCapacity):null;
+const mobileFootprintTransform=new THREE.Object3D();
+if(isMobileDevice){
+  movingFootprintGeometry.setAttribute(
+    'instanceFade',
+    new THREE.InstancedBufferAttribute(mobileFootprintFadeValues,1)
+  );
+  const footprintMaterial=new THREE.MeshBasicMaterial({
+    color:0x7895a8,transparent:true,opacity:.34,depthWrite:false
+  });
+  footprintMaterial.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace(
+      '#include <common>',
+      '#include <common>\nattribute float instanceFade;\nvarying float vInstanceFade;'
+    );
+    shader.vertexShader=shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvInstanceFade = instanceFade;'
+    );
+    shader.fragmentShader=shader.fragmentShader.replace(
+      '#include <common>',
+      '#include <common>\nvarying float vInstanceFade;'
+    );
+    shader.fragmentShader=shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\ndiffuseColor.a *= vInstanceFade;'
+    );
+  };
+  footprintMaterial.customProgramCacheKey=()=> 'mobile-footprint-instance-fade-v1';
+  mobileFootprintMesh=new THREE.InstancedMesh(
+    movingFootprintGeometry,footprintMaterial,mobileFootprintCapacity
+  );
+  mobileFootprintMesh.name='MobileInstancedFootprints';
+  mobileFootprintMesh.count=0;
+  mobileFootprintMesh.frustumCulled=false;
+  mobileFootprintFadeAttribute=movingFootprintGeometry.getAttribute('instanceFade');
+  scene.add(mobileFootprintMesh);
+}
+function resetMobileFootprints(){
+  if(!mobileFootprintMesh)return;
+  footprints.length=0;
+  mobileFootprintNextSlot=0;
+  mobileFootprintFadeValues.fill(0);
+  mobileFootprintFadeAttribute.needsUpdate=true;
+  mobileFootprintMesh.count=0;
+}
 const held={left:false,right:false,crouch:false};
 const keys={};
 let isCrouching=false;
@@ -4595,7 +4643,6 @@ function spawn(){
   let roll=Math.random()*100,type='gift';
   for(const [candidate,weight] of weightedTypes){roll-=weight;if(roll<0){type=candidate;break;}}
   const spawnZ=4.0;
-  camera.updateMatrixWorld(true);
   const left=pointOnSpawnPlane(-.96,0,spawnZ);
   const right=pointOnSpawnPlane(.96,0,spawnZ);
   const top=pointOnSpawnPlane(0,.98,spawnZ);
@@ -4636,11 +4683,15 @@ function resetGameRun(){
   }
   activeEffects.length=0;
   disposeSlowTimerVisual();
-  for(const footprint of footprints){
-    scene.remove(footprint.mesh);
-    footprint.mesh.material.dispose();
+  if(mobileFootprintMesh){
+    resetMobileFootprints();
+  }else{
+    for(const footprint of footprints){
+      scene.remove(footprint.mesh);
+      footprint.mesh.material.dispose();
+    }
+    footprints.length=0;
   }
-  footprints.length=0;
   score=0;lives=3;animalCatchPoseTimer=0;updateScoreHud();setHeroDeadFace(false);
   removeBoar();removePoleActor();disposePoleWarning();disposePoleDizzyVisual();poleWarningTimer=0;boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);boarHitTimer=0;boarKnockbackVelocity=0;poleSitTimer=0;poleKnockbackVelocity=0;poleEventClock=0;poleEventInterval=THREE.MathUtils.randFloat(19,27);slowSource='';cactusSlowActive=false;boarSlowActive=false;clearHeroTint();removeStuckCactus();
   spawnClock=0;spawnInterval=THREE.MathUtils.randFloat(1.4,1.75);elapsed=0;jumpVelocity=0;heroY=0;move=0;stepClock=0;slowTimer=0;cactusSlowActive=false;boarSlowActive=false;clearHeroTint();removeStuckCactus();
@@ -4917,7 +4968,7 @@ function createPoleWarning(direction){
   texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
   const material=new THREE.SpriteMaterial({map:texture,transparent:true,opacity:1,depthTest:false,depthWrite:false,toneMapped:false});
   const sprite=new THREE.Sprite(material);sprite.scale.set(2.15,.76,1);sprite.renderOrder=24;scene.add(sprite);
-  poleWarning={canvas,ctx,texture,material,sprite,direction,refresh:0,blinkTime:0,baseScale:new THREE.Vector3(2.15,.76,1)};
+  poleWarning={canvas,ctx,texture,material,sprite,direction,blinkTime:0,baseScale:new THREE.Vector3(2.15,.76,1)};
   drawPoleWarning();
 }
 function drawPoleWarning(){
@@ -4935,16 +4986,15 @@ function drawPoleWarning(){
 }
 function updatePoleWarning(dt){
   if(!poleWarning)return;
-  poleWarning.refresh-=dt;poleWarning.blinkTime+=dt;camera.updateMatrixWorld();
+  poleWarning.blinkTime+=dt;
   const warningZ=4;
-  const anchorView=new THREE.Vector3(0,1,warningZ).applyMatrix4(camera.matrixWorldInverse);
+  const anchorView=poleWarningAnchorViewScratch.set(0,1,warningZ).applyMatrix4(camera.matrixWorldInverse);
   const half=(-anchorView.z)*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*camera.aspect;
   const flash=Math.sin(poleWarning.blinkTime*15);
   poleWarning.sprite.material.opacity=flash>0?.98:.26;
   const pulse=flash>0?1.06:.96;
   poleWarning.sprite.scale.copy(poleWarning.baseScale).multiplyScalar(pulse);
   poleWarning.sprite.position.set(poleWarning.direction>0?-half*.74:half*.74,3.65,warningZ);
-  if(poleWarning.refresh<=0){drawPoleWarning();poleWarning.refresh=.08;}
 }
 function disposePoleWarning(){
   if(!poleWarning)return;
@@ -5295,7 +5345,6 @@ function animate(){
    else if(slowTimer>0)slowTimer=Math.max(0,slowTimer-dt);
    updateHeroTint(dt);
    if(poleSitTimer>0)poleSitTimer=Math.max(0,poleSitTimer-dt);
-  camera.updateMatrixWorld();
   const heroViewPosition=heroViewPositionScratch.set(hero.position.x,1.0,hero.position.z).applyMatrix4(camera.matrixWorldInverse);
   const visibleHalfWidth=(-heroViewPosition.z)*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*camera.aspect;
   const roadScreenLimit=Math.min(16.15,Math.max(9.2,visibleHalfWidth*.985));
@@ -5442,16 +5491,57 @@ function animate(){
   }
   hero.rotation.z=THREE.MathUtils.lerp(hero.rotation.z,poleSitTimer>0?.06:boarHitTimer>0?-.22:-move*.12,Math.min(1,dt*8));
   if(tie)tie.rotation.z=Math.sin(elapsed*8.5)*.018+(run?stride*.025:0);
-  // Alternating soft footprints are left on the snow while walking.
-  if(run){stepClock+=dt;if(stepClock>.32){stepClock=0;const side=footprints.length%2===0?-.2:.2;
-    const mark=new THREE.Mesh(movingFootprintGeometry,new THREE.MeshBasicMaterial({color:0x7895a8,transparent:true,opacity:.34,depthWrite:false}));
-    mark.rotation.x=-Math.PI/2;mark.rotation.z=(Math.random()-.5)*.25;
-    mark.position.set(hero.position.x-move*.34+side,.002,4.0+side*.65);mark.scale.set(.72,1.35,1);scene.add(mark);footprints.push({mesh:mark,age:0});
-    if(footprints.length>24){const old=footprints.shift();scene.remove(old.mesh);old.mesh.material.dispose();}
-  }}
+  // Soft footprints: one instanced draw on mobile, original meshes on desktop.
+  if(run){
+    stepClock+=dt;
+    if(stepClock>.32){
+      stepClock=0;
+      const side=footprints.length%2===0?-.2:.2;
+      if(mobileFootprintMesh){
+        const slot=mobileFootprintNextSlot;
+        mobileFootprintNextSlot=(mobileFootprintNextSlot+1)%mobileFootprintCapacity;
+        const oldIndex=footprints.findIndex(entry=>entry.slot===slot);
+        if(oldIndex>=0)footprints.splice(oldIndex,1);
+        mobileFootprintTransform.position.set(hero.position.x-move*.34+side,.002,4.0+side*.65);
+        mobileFootprintTransform.rotation.set(-Math.PI/2,0,(Math.random()-.5)*.25);
+        mobileFootprintTransform.scale.set(.72,1.35,1);
+        mobileFootprintTransform.updateMatrix();
+        mobileFootprintMesh.setMatrixAt(slot,mobileFootprintTransform.matrix);
+        mobileFootprintFadeValues[slot]=1;
+        mobileFootprintMesh.count=Math.max(mobileFootprintMesh.count,slot+1);
+        mobileFootprintMesh.instanceMatrix.needsUpdate=true;
+        mobileFootprintFadeAttribute.needsUpdate=true;
+        footprints.push({slot,age:0});
+      }else{
+        const mark=new THREE.Mesh(movingFootprintGeometry,new THREE.MeshBasicMaterial({color:0x7895a8,transparent:true,opacity:.34,depthWrite:false}));
+        mark.rotation.x=-Math.PI/2;mark.rotation.z=(Math.random()-.5)*.25;
+        mark.position.set(hero.position.x-move*.34+side,.002,4.0+side*.65);mark.scale.set(.72,1.35,1);scene.add(mark);footprints.push({mesh:mark,age:0});
+        if(footprints.length>24){const old=footprints.shift();scene.remove(old.mesh);old.mesh.material.dispose();}
+      }
+    }
+  }
+  let mobileFootprintFadeDirty=false;
   for(let i=footprints.length-1;i>=0;i--){
-    const fp=footprints[i];fp.age+=dt;fp.mesh.material.opacity=Math.max(0,.34-fp.age*.035);
-    if(fp.age>6){scene.remove(fp.mesh);fp.mesh.material.dispose();footprints.splice(i,1);}
+    const fp=footprints[i];fp.age+=dt;
+    if(mobileFootprintMesh){
+      mobileFootprintFadeValues[fp.slot]=Math.max(0,(.34-fp.age*.035)/.34);
+      mobileFootprintFadeDirty=true;
+    }else{
+      fp.mesh.material.opacity=Math.max(0,.34-fp.age*.035);
+    }
+    if(fp.age>6){
+      if(mobileFootprintMesh)mobileFootprintFadeValues[fp.slot]=0;
+      else{scene.remove(fp.mesh);fp.mesh.material.dispose();}
+      footprints.splice(i,1);
+      mobileFootprintFadeDirty=!!mobileFootprintMesh||mobileFootprintFadeDirty;
+    }
+  }
+  if(mobileFootprintMesh&&mobileFootprintFadeDirty){
+    mobileFootprintFadeAttribute.needsUpdate=true;
+    if(footprints.length===0){
+      mobileFootprintMesh.count=0;
+      mobileFootprintNextSlot=0;
+    }
   }
   shadow.position.x=hero.position.x;shadow.scale.setScalar(1-heroY*.045);
   shadow.material.opacity=.2/(1+heroY*.18);
@@ -5694,6 +5784,7 @@ if(isMobileDevice){
   collapseDirectStaticMeshes(lampGroup,'MainLanternStatic');
   collapseDirectStaticMeshes(roadsideLampNear,'NearRoadsideLanternStatic');
   collapseDirectStaticMeshes(roadsideLampFar,'FarRoadsideLanternStatic');
+  collapseDirectStaticMeshes(antennaGroup,'AntennaStatic');
   // These tree groups were flattened into static meshes above; stop updating their detached pivots.
   for(let i=swayingTrees.length-1;i>=0;i--){
     if(!swayingTrees[i].parent)swayingTrees.splice(i,1);
@@ -5714,6 +5805,26 @@ if(isMobileDevice){
   // The lights are gone on mobile, so do not keep updating detached window-light objects.
   windowLightSources.length=0;
   backgroundHouseLights.length=0;
+  scene.updateMatrixWorld(true);
+  camera.updateMatrixWorld(true);
+  const mobileAnimatedRoots=new Set([
+    introDoorPivot,shadow,characters.nikitka.root,characters.milanka.root
+  ]);
+  let frozenMobileTransforms=0;
+  const freezeStaticTree=(object,dynamicAncestor=false)=>{
+    const dynamic=dynamicAncestor||mobileAnimatedRoots.has(object);
+    if(!dynamic&&object!==scene){
+      object.updateMatrix();
+      object.matrixAutoUpdate=false;
+      object.matrixWorldAutoUpdate=false;
+      frozenMobileTransforms++;
+    }
+    for(const child of object.children)freezeStaticTree(child,dynamic);
+  };
+  for(const child of scene.children)freezeStaticTree(child,false);
+  camera.matrixAutoUpdate=false;
+  camera.matrixWorldAutoUpdate=false;
+  console.info('[Mobile static transforms frozen]',{objects:frozenMobileTransforms});
   console.info('Mobile performance mode enabled',{
     pixelRatio:renderer.getPixelRatio(),
     removedDecorativeLights:mobileLightsToRemove.length
