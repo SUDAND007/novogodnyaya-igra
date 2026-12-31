@@ -2463,7 +2463,9 @@ function showScorePopup(points,x,y,z,type='gift'){
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.textAlign='center';ctx.textBaseline='middle';
   const label=(points>0?'+':'−')+Math.abs(points);
-  const palette=type==='sushi'
+  const palette=type==='animalPenalty'
+    ?{top:'#fff1f1',middle:'#ff7777',bottom:'#d60018',glow:'rgba(255,24,48,.98)'}
+    :type==='sushi'
     ?{top:'#555b62',middle:'#24282d',bottom:'#050607',glow:'rgba(30,35,40,.72)'}
     :type==='mandarin'
     ?{top:'#fff1d8',middle:'#ffc16e',bottom:'#ff7b20',glow:'rgba(255,132,34,.86)'}
@@ -2472,10 +2474,10 @@ function showScorePopup(points,x,y,z,type='gift'){
       :type==='alarm'
         ?{top:'#fffde0',middle:'#ffe45c',bottom:'#f4b900',glow:'rgba(255,218,40,.92)'}
         :{top:'#fffde2',middle:'#ffe77a',bottom:'#ffbd19',glow:'rgba(255,210,48,.9)'};
-  ctx.font='1000 132px Inter, system-ui, sans-serif';
+  ctx.font=type==='animalPenalty'?'1000 174px Inter, system-ui, sans-serif':'1000 132px Inter, system-ui, sans-serif';
   ctx.lineJoin='round';
-  ctx.lineWidth=type==='sushi'?19:15;
-  ctx.strokeStyle=type==='sushi'?'rgba(255,255,255,.98)':'rgba(4,24,39,.96)';
+  ctx.lineWidth=type==='animalPenalty'?22:type==='sushi'?19:15;
+  ctx.strokeStyle=type==='animalPenalty'?'rgba(65,0,10,.98)':type==='sushi'?'rgba(255,255,255,.98)':'rgba(4,24,39,.96)';
   ctx.shadowColor=palette.glow;
   ctx.shadowBlur=28;
   ctx.shadowOffsetY=7;
@@ -2498,7 +2500,7 @@ function showScorePopup(points,x,y,z,type='gift'){
   });
   const sprite=new THREE.Sprite(material);
   sprite.position.set(x,y,z);
-  sprite.scale.set(1.72,.52,1);
+  sprite.scale.set(type==='animalPenalty'?2.34:1.72,type==='animalPenalty'?.72:.52,1);
   sprite.userData.baseScale=sprite.scale.clone();
   sprite.renderOrder=20;
   scene.add(sprite);
@@ -3298,7 +3300,7 @@ function updateAnimalCharacters(dt){
       // The player can catch the companion during the final part of its descent.
       const dx=Math.abs(animal.root.position.x-hero.position.x);
       const dz=Math.abs(animal.root.position.z-hero.position.z);
-      if(animal.root.position.y<1.5&&dx<1.35&&dz<1.2&&heroY<.82){
+      if(animal.root.position.y<1.12&&dx<.76&&dz<.68&&heroY<.62){
         catchAnimal(animal);
       }else if(progress>=1){
         animal.root.position.y=0;
@@ -3322,7 +3324,7 @@ function updateAnimalCharacters(dt){
         animal.damageApplied=true;animal.phase='bite';animal.biteTimer=.42;
         animal.root.position.y=0;
         const previousScore=score;score-=50;updateScoreHud();
-        showScorePopup(-50,hero.position.x,heroY+2.45,hero.position.z,'alarm');
+        showScorePopup(-50,hero.position.x,heroY+2.45,hero.position.z,'animalPenalty');
         playAnimalBiteSound();playCartoonImpactSound();
         reactionTimer=.55;reactionKind='animal';setFaceExpression('surprised');
         torso.scale.set(.96,.91,.96);
@@ -3639,8 +3641,8 @@ function playAnimalAngrySound(kind){
     growl.type='sawtooth';growl.frequency.setValueAtTime(118,now);growl.frequency.exponentialRampToValueAtTime(78,now+.48);
     vibrato.type='sine';vibrato.frequency.value=18;vibratoGain.gain.value=10;vibrato.connect(vibratoGain);vibratoGain.connect(growl.frequency);
     filter.type='lowpass';filter.frequency.value=430;
-    gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.12,now+.07);
-    gain.gain.exponentialRampToValueAtTime(.0001,now+.55);
+    gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.20,now+.055);
+    gain.gain.exponentialRampToValueAtTime(.0001,now+.62);
     growl.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);
     vibrato.start(now);growl.start(now);vibrato.stop(now+.58);growl.stop(now+.58);
   }else{
@@ -3648,8 +3650,8 @@ function playAnimalAngrySound(kind){
     const buffer=gameAudioContext.createBuffer(1,Math.floor(sampleRate*duration),sampleRate),data=buffer.getChannelData(0);
     for(let i=0;i<data.length;i++){const t=i/sampleRate;data[i]=(Math.random()*2-1)*Math.min(1,t/.09)*(1-t/duration);}
     const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
-    noise.buffer=buffer;filter.type='highpass';filter.frequency.value=920;
-    gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.105,now+.08);
+    noise.buffer=buffer;filter.type='bandpass';filter.frequency.value=1350;filter.Q.value=.72;
+    gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.19,now+.055);
     gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
     noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
   }
@@ -3668,12 +3670,12 @@ function playAnimalBiteSound(){
   }
   const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
   noise.buffer=buffer;filter.type='lowpass';filter.frequency.value=1250;
-  gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.16,now+.012);
+  gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.23,now+.012);
   gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
   noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
   const thump=gameAudioContext.createOscillator(),thumpGain=gameAudioContext.createGain();
   thump.type='triangle';thump.frequency.setValueAtTime(145,now);thump.frequency.exponentialRampToValueAtTime(68,now+.11);
-  thumpGain.gain.setValueAtTime(.0001,now);thumpGain.gain.linearRampToValueAtTime(.09,now+.01);
+  thumpGain.gain.setValueAtTime(.0001,now);thumpGain.gain.linearRampToValueAtTime(.14,now+.01);
   thumpGain.gain.exponentialRampToValueAtTime(.0001,now+.13);
   thump.connect(thumpGain);thumpGain.connect(gameAudioContext.destination);thump.start(now);thump.stop(now+.14);
 }
@@ -4658,7 +4660,7 @@ function animate(){
     const dy=item.position.y-(heroY+1.45);
     const dz=Math.abs(item.position.z-hero.position.z);
     const itemRadius=item.userData.type==='icicle'?.48:item.userData.type==='cactus'?.52:item.userData.type==='alarm'?.55:item.userData.type==='soda'?.50:item.userData.type==='sushi'?.50:item.userData.type==='nuggets'?.50:.43;
-    if(dx<.80+itemRadius&&dz<.64+itemRadius&&dy>-1.45-itemRadius&&dy<1.95+itemRadius){
+    if(dx<.42+itemRadius*.55&&dz<.34+itemRadius*.55&&dy>-.62-itemRadius*.5&&dy<.58+itemRadius*.5){
       const type=item.userData.type;
       if(type==='cactus'){slowTimer+=3.5;slowSource='cactus';cactusSlowActive=true;attachStuckCactus();setHeroTint(0x43c96b,1);burstEffect(type,item.position.x,item.position.y,item.position.z);reactToPickup(type);playCactusVoice();}
       else{
