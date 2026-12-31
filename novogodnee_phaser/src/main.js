@@ -595,36 +595,6 @@ for(let floor=0;floor<5;floor++){
   }
 }
 flushApartmentWindowBatches();
-// Snow-dusted balconies add depth to the upper facade without crowding the entrances.
-const balconyMetal=mat(0x526d7d,.42,.42);
-const balconySnow=mat(0xeaf2f5,.96);
-const balconyGlass=new THREE.MeshStandardMaterial({color:0xb8dce8,roughness:.26,metalness:.12,transparent:true,opacity:.38,depthWrite:false});
-for(const floor of [2,3,4]){
-  const y=1.15+floor*1.72;
-  for(const col of [1,4,7,10]){
-    const x=-9.15+col*2.03;
-    const platformY=y-.62;
-    box(1.38,.13,.76,balconyMetal,x,platformY,1.08,apartment);
-    box(1.34,.045,.73,balconySnow,x,platformY+.085,1.08,apartment);
-    // Front glass balustrade with a dark metal cap and slim uprights.
-    box(1.20,.32,.045,balconyGlass,x,platformY+.34,1.43,apartment);
-    box(1.32,.065,.075,balconyMetal,x,platformY+.53,1.43,apartment);
-    box(1.32,.055,.075,balconyMetal,x,platformY+.15,1.43,apartment);
-    for(const dx of [-.60,0,.60])box(.045,.43,.055,balconyMetal,x+dx,platformY+.34,1.43,apartment);
-    // Short side returns visually connect the rail to the building wall.
-    for(const side of [-1,1]){
-      box(.045,.38,.48,balconyMetal,x+side*.65,platformY+.34,1.18,apartment);
-      box(.07,.055,.55,balconyMetal,x+side*.65,platformY+.53,1.18,apartment);
-      box(.07,.055,.55,balconyMetal,x+side*.65,platformY+.15,1.18,apartment);
-    }
-    // A compact planter gives a few balconies a lived-in winter detail.
-    if(col===1||col===10){
-      box(.32,.17,.24,mat(0x8a654d,.88),x+.39,platformY+.18,1.12,apartment);
-      const shrub=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),mat(0x376b50,.92));
-      shrub.scale.set(1.15,.72,.8);shrub.position.set(x+.39,platformY+.34,1.12);apartment.add(shrub);
-    }
-  }
-}
 // Real warm/cool point lights behind selected illuminated windows. Emissive panes alone
 // cannot light nearby snow or the facade, so these restrained local sources do that work.
 const windowLightSources=[];
@@ -972,7 +942,7 @@ signCtx.font='bold 23px Arial';signCtx.fillText('ПУНКТ ВЫДАЧИ',256,11
 const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
 const signMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.58,.4),new THREE.MeshBasicMaterial({map:signTexture}));
 signMesh.position.set(0,2.76,1.055);apartment.add(signMesh);
-// Consolidate the complete static apartment shell, facade trim, balconies, doors,
+// Consolidate the complete static apartment shell, facade trim, doors,
 // holiday decor and sign into one multi-material mesh. Only independently animated
 // window panes and the real point lights remain separate so their effects still work.
 function mergeApartmentStaticMeshes(){
@@ -1532,8 +1502,6 @@ function chevroletAveoSedan(x,z,bodyColor=0xb6bdc3,scale=1){
   return g;
 }
 const nexia=chevroletAveoSedan(10.4,-6.4,0xb6bdc3,1);
-// A second parked sedan gives the opposite entrance side a matching, fully modeled car.
-const blueSedan=chevroletAveoSedan(-9.8,-6.4,0x294761,.82);
 
 // Bin stands beside the bench, farther along toward the road.
 const bin=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.82,10),benchGreenMat);bin.position.set(12.35,.4,-2.0);scene.add(bin);
