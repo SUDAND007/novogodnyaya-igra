@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
 
 const host = document.querySelector('#game');
@@ -25,7 +26,11 @@ try {
   console.warn('Не удалось создать WebGL-контекст с высокопроизводительными настройками; пробую безопасный режим.', primaryError);
   renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'default', failIfMajorPerformanceCaveat:false });
 }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const deviceCores = navigator.hardwareConcurrency || 4;
+const deviceMemory = navigator.deviceMemory || 4;
+const lowPowerDevice = deviceCores <= 4 || deviceMemory <= 4;
+const renderPixelRatioCap = lowPowerDevice ? 1.25 : 1.65;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderPixelRatioCap));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -36,14 +41,20 @@ host.dataset.bootState = 'renderer-created';
 // Subtle cinematic finish: restrained bloom on lamps/windows plus a soft edge vignette.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .075, .2, .96);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .065, .18, .97);
 composer.addPass(bloomPass);
 const vignettePass = new ShaderPass(VignetteShader);
 vignettePass.uniforms.offset.value = .96;
 vignettePass.uniforms.darkness.value = .025;
 composer.addPass(vignettePass);
-// Multisampled composer buffers soften the hard edges without an extra full-screen shader pass.
-if(renderer.capabilities.isWebGL2){composer.renderTarget1.samples=4;composer.renderTarget2.samples=4;}
+// Final output stage applies the renderer's ACES tone mapping and sRGB conversion.
+composer.addPass(new OutputPass());
+// Two-sample MSAA gives clean edges while keeping full-screen render targets affordable.
+if(renderer.capabilities.isWebGL2){
+  const samples = lowPowerDevice ? 0 : 2;
+  composer.renderTarget1.samples=samples;
+  composer.renderTarget2.samples=samples;
+}
 
 const hemi = new THREE.HemisphereLight(0xf4fbff, 0x8097a4, 2.7);
 scene.add(hemi);
@@ -54,8 +65,12 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left = -26; sun.shadow.camera.right = 26;
 sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
-sun.shadow.radius = 2.2;
-sun.shadow.bias = -0.00025;
+sun.shadow.radius = 2.0;
+sun.shadow.bias = -0.0002;
+// Most of the courtyard is static. Bake its shadow map once; moving characters use
+// a lightweight blob shadow beneath the feet instead of redrawing the full shadow map.
+sun.shadow.autoUpdate = false;
+sun.shadow.needsUpdate = true;
 scene.add(sun);
 const fill = new THREE.DirectionalLight(0xc8eaff, 1.65);
 fill.position.set(7,5,-8); scene.add(fill);
@@ -118,11 +133,39 @@ box(34,.22,.22,mat(0x416b83),0,.02,5.7);
 for(let x=-16;x<17;x+=4) box(2.1,.018,.12,mat(0xffe6a3),x,-.0,3.0);
 // Removed the artificial row of chunky snow mounds across the courtyard.
 
-function box(w,h,d,material,x,y,z, parent=scene) {
+const roundedBoxGeometryCache = new Map();
+const sharedGeometrySet = new Set();
+function getRoundedBoxGeometry(w,h,d,segments=3){
   const bevel=Math.max(.006,Math.min(.11,w*.16,h*.16,d*.16));
-  const geometry=new RoundedBoxGeometry(w,h,d,3,bevel);
+  const key=[w,h,d,segments,bevel].map(v=>Number(v).toFixed(4)).join(':');
+  let geometry=roundedBoxGeometryCache.get(key);
+  if(!geometry){
+    geometry=new RoundedBoxGeometry(w,h,d,segments,bevel);
+    roundedBoxGeometryCache.set(key,geometry);
+    sharedGeometrySet.add(geometry);
+  }
+  return geometry;
+}
+const sphereGeometryCache = new Map();
+function getSphereGeometry(radius,widthSegments=28,heightSegments=20){
+  const key=[radius,widthSegments,heightSegments].join(':');
+  let geometry=sphereGeometryCache.get(key);
+  if(!geometry){
+    geometry=new THREE.SphereGeometry(radius,widthSegments,heightSegments);
+    sphereGeometryCache.set(key,geometry);
+    sharedGeometrySet.add(geometry);
+  }
+  return geometry;
+}
+function box(w,h,d,material,x,y,z, parent=scene) {
+  const geometry=getRoundedBoxGeometry(w,h,d);
   const mesh=new THREE.Mesh(geometry,material);
-  mesh.position.set(x,y,z); mesh.castShadow=(w*h*d)>.12; mesh.receiveShadow=true; parent.add(mesh); return mesh;
+  mesh.position.set(x,y,z);
+  // Tiny window frames, trim and surface markings do not need to be shadow casters.
+  mesh.castShadow=(w*h*d)>.42;
+  mesh.receiveShadow=true;
+  parent.add(mesh);
+  return mesh;
 }
 function tree(x,z,scale=1) {
   const group=new THREE.Group(); group.position.set(x,0,z); group.scale.setScalar(scale); scene.add(group);
@@ -992,7 +1035,7 @@ const lampLight=new THREE.PointLight(0xffc979,16,8,2);lampLight.position.set(0,3
 const skinMat=mat(0xd99b78,.72), skinShade=mat(0xb8755b,.78);
 const eyeMat=mat(0x263039,.42), shirtWhite=mat(0xf5f2e9,.72);
 function sphere(parent,r,material,x,y,z,sx=1,sy=1,sz=1){
-  const m=new THREE.Mesh(new THREE.SphereGeometry(r,28,20),material);
+  const m=new THREE.Mesh(getSphereGeometry(r,28,20),material);
   m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;parent.add(m);return m;
 }
 function limb(parent,a,b,r,material){
@@ -1538,7 +1581,6 @@ window.addEventListener('resize',resize);new ResizeObserver(resize).observe(host
 const clock=new THREE.Clock();
 let landingTimer=0,jumpPoseTimer=0,jumpWasDown=false;
 function animate(){
-  requestAnimationFrame(animate);
   const rawDt=clock.getDelta();
   if(gameState!=='running'){
     composer.render();
@@ -1685,6 +1727,6 @@ function animate(){
 }
 host.dataset.bootState = 'scene-built';
 setGameState('ready');
-spawn();spawn();animate();
+spawn();spawn();renderer.setAnimationLoop(animate);
 
 console.info('Winter 3D prototype ready: Three.js scene, player controls, falling collectibles and score.');
