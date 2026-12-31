@@ -2343,9 +2343,9 @@ function showScorePopup(points,x,y,z){
   ctx.textAlign='center';ctx.textBaseline='middle';
   const positive=points>0;
   const label=(positive?'+':'−')+Math.abs(points);
-  ctx.font='1000 168px Inter, system-ui, sans-serif';
+  ctx.font='1000 132px Inter, system-ui, sans-serif';
   ctx.lineJoin='round';
-  ctx.lineWidth=22;
+  ctx.lineWidth=15;
   ctx.strokeStyle='rgba(4,24,39,.96)';
   ctx.shadowColor=positive?'rgba(73,255,211,.72)':'rgba(255,97,135,.72)';
   ctx.shadowBlur=28;
@@ -2364,7 +2364,7 @@ function showScorePopup(points,x,y,z){
   ctx.fillStyle=fill;
   ctx.fillText(label,480,112);
   ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
-  ctx.font='900 38px Inter, system-ui, sans-serif';
+  ctx.font='900 30px Inter, system-ui, sans-serif';
   ctx.fillStyle='#f8fdff';
   ctx.fillText('ОЧКОВ',480,235);
   const texture=new THREE.CanvasTexture(canvas);
@@ -2378,7 +2378,7 @@ function showScorePopup(points,x,y,z){
   });
   const sprite=new THREE.Sprite(material);
   sprite.position.set(x,y,z);
-  sprite.scale.set(2.2,.66,1);
+  sprite.scale.set(1.72,.52,1);
   sprite.userData.baseScale=sprite.scale.clone();
   sprite.renderOrder=20;
   scene.add(sprite);
@@ -2415,60 +2415,41 @@ function showStatusPopup(title,subtitle,x,y,z){
   activeEffects.push({group:sprite,age:0,duration:1.55,simple:true,floatText:true});
 }
 let slowTimerVisual=null;
-function drawSlowTimerVisual(remaining,mode){
-  const width=1200,height=420;
+function drawSlowTimerVisual(remaining,source){
+  const width=960,height=180;
   if(!slowTimerVisual){
     const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
     const ctx=canvas.getContext('2d');if(!ctx)return;
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
     texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
     const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
-    const sprite=new THREE.Sprite(material);sprite.scale.set(3.55,1.24,1);sprite.renderOrder=23;scene.add(sprite);
-    slowTimerVisual={canvas,ctx,texture,material,sprite,refresh:0,mode:''};
+    const sprite=new THREE.Sprite(material);sprite.scale.set(2.5,.47,1);sprite.renderOrder=23;scene.add(sprite);
+    slowTimerVisual={canvas,ctx,texture,material,sprite,refresh:0,source:''};
   }
   const v=slowTimerVisual,ctx=v.ctx;
-  const hit=mode==='hit';
-  const accent=hit?'#ff8b67':'#61f59a';
-  const accentBright=hit?'#ffd0b6':'#caffd9';
-  const dark=hit?'rgba(48,20,20,.96)':'rgba(10,39,29,.96)';
+  const fromBoar=source==='boar';
+  const main=fromBoar?'#d59a68':'#74f3a5';
+  const glow=fromBoar?'rgba(181,111,63,.9)':'rgba(55,255,133,.86)';
   ctx.clearRect(0,0,width,height);
   ctx.save();
-  ctx.shadowColor=hit?'rgba(255,87,64,.55)':'rgba(52,255,128,.5)';ctx.shadowBlur=36;
-  ctx.beginPath();ctx.roundRect(28,26,width-56,height-52,66);
-  const bg=ctx.createLinearGradient(0,25,0,height-25);
-  bg.addColorStop(0,hit?'rgba(74,29,25,.97)':'rgba(19,63,43,.97)');
-  bg.addColorStop(1,dark);
-  ctx.fillStyle=bg;ctx.fill();
-  ctx.lineWidth=12;ctx.strokeStyle=accent;ctx.stroke();
-  ctx.shadowBlur=0;
-  ctx.beginPath();ctx.roundRect(45,42,width-90,7,4);
-  ctx.fillStyle=hit?'rgba(255,190,154,.5)':'rgba(188,255,211,.45)';ctx.fill();
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='1000 72px Inter, system-ui, sans-serif';
-  ctx.lineJoin='round';ctx.lineWidth=14;ctx.strokeStyle='rgba(0,0,0,.62)';
-  const heading=hit?'УДАР!':'ЗАМЕДЛЕНИЕ';
-  ctx.strokeText(heading,width/2,126);
-  ctx.fillStyle=accentBright;ctx.shadowColor=accent;ctx.shadowBlur=22;
-  ctx.fillText(heading,width/2,120);
-  ctx.shadowBlur=0;
-  ctx.font='1000 136px Inter, system-ui, sans-serif';
-  ctx.lineWidth=15;ctx.strokeStyle='rgba(0,0,0,.65)';
-  const seconds=remaining.toFixed(1)+' сек';
-  ctx.strokeText(seconds,width/2,258);
-  ctx.fillStyle='#ffffff';ctx.shadowColor=accent;ctx.shadowBlur=20;
-  ctx.fillText(seconds,width/2,250);
-  ctx.shadowBlur=0;
-  const progress=Math.max(0,Math.min(1,remaining/(hit?1:10)));
-  ctx.beginPath();ctx.roundRect(105,344,990,24,12);
-  ctx.fillStyle='rgba(255,255,255,.18)';ctx.fill();
-  ctx.beginPath();ctx.roundRect(105,344,990*progress,24,12);
-  ctx.fillStyle=accent;ctx.shadowColor=accent;ctx.shadowBlur=14;ctx.fill();
+  ctx.textBaseline='middle';
+  ctx.textAlign='center';
+  ctx.lineJoin='round';
+  ctx.shadowColor=glow;ctx.shadowBlur=22;
+  ctx.font='1000 58px Inter, system-ui, sans-serif';
+  ctx.lineWidth=13;ctx.strokeStyle='rgba(20,18,17,.92)';
+  ctx.strokeText('ЗАМЕДЛЕНИЕ',330,91);
+  ctx.fillStyle=main;ctx.fillText('ЗАМЕДЛЕНИЕ',330,86);
+  ctx.font='1000 56px Inter, system-ui, sans-serif';
+  ctx.lineWidth=11;ctx.strokeText(remaining.toFixed(1)+' сек',735,91);
+  ctx.fillStyle=fromBoar?'#edc39f':'#caffdc';
+  ctx.fillText(remaining.toFixed(1)+' сек',735,86);
   ctx.restore();
-  v.texture.needsUpdate=true;v.mode=mode;v.refresh=.08;
+  v.texture.needsUpdate=true;v.source=source;v.refresh=.07;
 }
 function updateSlowTimerVisual(dt){
-  const mode=boarHitTimer>0?'hit':slowTimer>0?'slow':'';
-  if(!mode){
+  const source=slowTimer>0?slowSource:'';
+  if(!source){
     if(slowTimerVisual){
       scene.remove(slowTimerVisual.sprite);
       slowTimerVisual.texture.dispose();slowTimerVisual.material.dispose();
@@ -2476,12 +2457,11 @@ function updateSlowTimerVisual(dt){
     }
     return;
   }
-  const remaining=mode==='hit'?boarHitTimer:slowTimer;
-  if(!slowTimerVisual||slowTimerVisual.mode!==mode||slowTimerVisual.refresh<=0){
-    drawSlowTimerVisual(remaining,mode);
+  if(!slowTimerVisual||slowTimerVisual.source!==source||slowTimerVisual.refresh<=0){
+    drawSlowTimerVisual(slowTimer,source);
   }
   if(!slowTimerVisual)return;
-  slowTimerVisual.sprite.position.set(hero.position.x,heroY+3.42,hero.position.z);
+  slowTimerVisual.sprite.position.set(hero.position.x,heroY+3.0,hero.position.z);
   slowTimerVisual.refresh-=dt;
 }
 function disposeSlowTimerVisual(){
@@ -2821,7 +2801,7 @@ pauseButton.addEventListener('click',()=>{
 exitMenuButton.addEventListener('click',()=>{
   if(gameState==='paused')returnToMenu();
 });
-let score=0, spawnClock=0, elapsed=0, jumpVelocity=0, heroY=0, move=0, stepClock=0, slowTimer=0, boarHitTimer=0, boarKnockbackVelocity=0, boar=null, boarSpawnClock=0, boarSpawnInterval=8.5;
+let score=0, spawnClock=0, elapsed=0, jumpVelocity=0, heroY=0, move=0, stepClock=0, slowTimer=0, slowSource='', boarHitTimer=0, boarKnockbackVelocity=0, boar=null, boarSpawnClock=0, boarSpawnInterval=8.5;
 const footprints=[];
 const movingFootprintGeometry=new THREE.CircleGeometry(.105,12);
 sharedGeometrySet.add(movingFootprintGeometry);
@@ -2908,7 +2888,7 @@ function resetGameRun(){
   }
   footprints.length=0;
   score=0;scoreNode.textContent='0';scoreNode.classList.remove('score-negative');
-  removeBoar();boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);boarHitTimer=0;boarKnockbackVelocity=0;
+  removeBoar();boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);boarHitTimer=0;boarKnockbackVelocity=0;slowSource='';
   spawnClock=0;elapsed=0;jumpVelocity=0;heroY=0;move=0;stepClock=0;slowTimer=0;
   landingTimer=0;jumpPoseTimer=0;jumpWasDown=false;
   reactionTimer=0;reactionKind='';
@@ -2926,80 +2906,104 @@ function resetGameRun(){
 }
 let returningToMenu=false;
 function createBoar(direction,roadLimit){
-  const group=new THREE.Group();group.name='RunningWinterBoar';
-  const fur=mat(0x573522,.91),furLight=mat(0x795039,.9),furDark=mat(0x302018,.96);
-  const muzzleMat=mat(0xb97870,.72),innerEar=mat(0xc78278,.78);
-  const ivory=mat(0xffe9c9,.35),eyeMat=mat(0x17131a,.24),eyeLight=mat(0xffffff,.2);
-  const hoofMat=mat(0x28232a,.86),scarfMat=mat(Math.random()<.5?0xb92f48:0x287a58,.62);
-  const scarfGold=mat(0xffd77e,.42);
-  const parts=[];
-  const add=(geometry,material,x,y,z,sx=1,sy=1,sz=1,rx=0,ry=0,rz=0)=>{
-    const mesh=new THREE.Mesh(geometry,material);
-    mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);mesh.rotation.set(rx,ry,rz);
-    mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);parts.push(mesh);return mesh;
+  const group=new THREE.Group();group.name='BrawlStyleWinterBoar';
+  const outline=mat(0x261a21,.96),fur=mat(0x9a542d,.88),furLight=mat(0xc27a3c,.82),furDark=mat(0x63321f,.9);
+  const bellyMat=mat(0xf1c78b,.92),muzzleShadow=mat(0x7d3940,.84),muzzleMat=mat(0xe98b83,.68);
+  const snoutLight=mat(0xffb0a1,.58),innerEar=mat(0xc66a66,.82);
+  const ivory=mat(0xffedc9,.3),eyeWhite=mat(0xfff8e9,.22),eyeMat=mat(0x1d1922,.18),shine=mat(0xffffff,.16);
+  const hoofMat=mat(0x382a2a,.8),hoofLight=mat(0x66504a,.74);
+  const scarfMat=mat(0xe4464b,.62),scarfDark=mat(0x9c2639,.68),scarfGold=mat(0xffd75d,.36);
+  const hatMat=mat(0x386fd2,.5),hatLight=mat(0x79b9ff,.42);
+  const groupParts=[];
+  const oval=(parent,material,x,y,z,sx,sy,sz)=>{
+    const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),material);
+    mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);mesh.castShadow=true;mesh.receiveShadow=true;
+    parent.add(mesh);groupParts.push(mesh);return mesh;
   };
-  const oval=(material,x,y,z,sx,sy,sz)=>add(new THREE.SphereGeometry(1,24,18),material,x,y,z,sx,sy,sz);
-  // Rounded body, broad shoulders and raised rump.
-  oval(fur,-.12,.88,0,.91,.55,.49);
-  oval(furLight,-.55,.91,0,.48,.51,.47);
-  oval(fur,.48,.91,0,.57,.53,.48);
-  oval(furDark,-.05,.51,0,.55,.13,.35);
-  // Head and cheeks.
-  const head=new THREE.Group();head.position.set(.66,1.02,0);group.add(head);
-  const hOval=(material,x,y,z,sx,sy,sz)=>{
-    const m=new THREE.Mesh(new THREE.SphereGeometry(1,22,16),material);
-    m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;head.add(m);return m;
+  const rounded=(parent,material,x,y,z,sx,sy,sz)=>{
+    const mesh=new THREE.Mesh(new RoundedBoxGeometry(sx,sy,sz,5,.12),material);
+    mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);groupParts.push(mesh);return mesh;
   };
-  hOval(fur,0,0,0,.48,.43,.39);
-  hOval(furLight,.22,-.16,0,.36,.25,.32);
-  // Soft snout, nostrils, eyes and little catchlights.
-  hOval(muzzleMat,.46,-.13,0,.28,.22,.30);
+  // Compact, toy-like silhouette with a dark cartoon edge and oversized shapes.
+  oval(group,outline,-.08,.83,0,1.04,.64,.59);
+  oval(group,fur,-.08,.86,0,.98,.59,.54);
+  oval(group,furLight,-.58,.91,.015,.42,.48,.48);
+  oval(group,furDark,-.05,.48,.015,.68,.16,.39);
+  oval(group,bellyMat,-.05,.62,.47,.49,.30,.075);
+  // A large expressive head, deliberately larger than realistic proportions.
+  const head=new THREE.Group();head.position.set(.62,1.08,0);group.add(head);
+  oval(head,outline,0,0,0,.60,.55,.49);
+  oval(head,fur,0,.015,0,.56,.51,.455);
+  oval(head,furLight,-.16,-.18,.32,.28,.22,.11);
+  // Broad snout with a dark contour and a glossy rose nose pad.
+  oval(head,muzzleShadow,.43,-.17,.035,.36,.29,.39);
+  oval(head,muzzleMat,.46,-.135,.045,.325,.255,.36);
+  oval(head,snoutLight,.49,-.075,.335,.20,.115,.045);
   for(const side of [-1,1]){
-    hOval(furDark,.16,-.02,side*.305,.12,.15,.075);
-    hOval(eyeMat,.09,.13,side*.335,.065,.078,.035);
-    hOval(eyeLight,.11,.16,side*.363,.022,.025,.012);
-    const nostril=hOval(furDark,.64,-.10,side*.13,.035,.065,.028);nostril.rotation.z=-.25;
-    const tusk=new THREE.Mesh(new THREE.ConeGeometry(.085,.29,12),ivory);
-    tusk.position.set(.37,-.29,side*.22);tusk.rotation.z=-.32;tusk.castShadow=true;head.add(tusk);
-    const ear=hOval(fur,.02,.36,side*.29,.16,.22,.105);ear.rotation.x=side*.32;ear.rotation.z=-.32;
-    const earInset=hOval(innerEar,.035,.38,side*.365,.085,.13,.025);earInset.rotation.z=-.32;
+    const nostril=oval(head,muzzleShadow,.57,-.115,side*.19,.052,.075,.035);
+    nostril.rotation.z=-.2;
+    // Large eye whites and dark pupils give the boar a readable game-character expression.
+    oval(head,outline,-.03,.17,side*.365,.17,.19,.075);
+    oval(head,eyeWhite,-.035,.18,side*.398,.145,.16,.055);
+    oval(head,eyeMat,.015,.17,side*.445,.083,.105,.032);
+    oval(head,shine,.035,.215,side*.474,.031,.038,.016);
+    const brow=rounded(head,furDark,-.035,.36,side*.39,.31,.095,.105);
+    brow.rotation.z=side>0?-.2:.2;
+    // Chunky upward tusks, with a dark base to keep their outline visible.
+    const tuskBase=oval(head,outline,.28,-.39,side*.265,.12,.17,.10);
+    const tusk=new THREE.Mesh(new ConeGeometry(.12,.38,12),ivory);
+    tusk.position.set(.31,-.40,side*.28);tusk.rotation.z=-.30;tusk.castShadow=true;head.add(tusk);groupParts.push(tusk);
+    const ear=oval(head,outline,-.21,.47,side*.30,.20,.27,.15);ear.rotation.z=-.34;
+    const earFill=oval(head,furLight,-.20,.47,side*.34,.15,.21,.115);earFill.rotation.z=-.34;
+    const earInner=oval(head,innerEar,-.18,.46,side*.405,.085,.14,.035);earInner.rotation.z=-.34;
   }
-  // Bristly winter mane along the spine.
-  for(let i=0;i<8;i++){
-    const x=-.48+i*.16;
-    const spike=new THREE.Mesh(new THREE.ConeGeometry(.055,.20+(i%3)*.025,7),i%2?furDark:furLight);
-    spike.position.set(x,1.37-(Math.abs(i-3.5)*.012),0);
-    spike.rotation.z=-.22;spike.castShadow=true;group.add(spike);
-  }
-  // A knitted-looking festive scarf with a hanging end and golden stitch.
-  const wrap=new THREE.Mesh(new THREE.TorusGeometry(.39,.085,12,32),scarfMat);
-  wrap.rotation.x=Math.PI/2;wrap.position.set(.43,.92,0);group.add(wrap);
-  const scarfEnd=new THREE.Mesh(new RoundedBoxGeometry(.17,.43,.10,5,.045),scarfMat);
-  scarfEnd.position.set(.23,.66,.34);scarfEnd.rotation.z=-.18;group.add(scarfEnd);
-  const scarfStripe=new THREE.Mesh(new RoundedBoxGeometry(.18,.055,.108,4,.02),scarfGold);
-  scarfStripe.position.set(.23,.69,.397);scarfStripe.rotation.z=-.18;group.add(scarfStripe);
-  // Four articulated legs with cloven-looking hooves.
+  // Smile curve sits on the front of the snout.
+  const smileCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(.26,-.32,.34),new THREE.Vector3(.43,-.39,.37),
+    new THREE.Vector3(.59,-.34,.31)
+  ]);
+  const smile=new THREE.Mesh(new THREE.TubeGeometry(smileCurve,16,.025,7,false),outline);
+  smile.castShadow=true;head.add(smile);groupParts.push(smile);
+  // Bright blue winter cap with a cream roll, yellow badge and pom-pom.
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.39,20,14),hatMat);
+  cap.position.set(-.12,.48,0);cap.scale.set(1.12,.63,.95);cap.rotation.z=-.12;cap.castShadow=true;head.add(cap);groupParts.push(cap);
+  const capBrim=new THREE.Mesh(new TorusGeometry(.34,.075,10,26),hatLight);
+  capBrim.position.set(-.12,.36,0);capBrim.rotation.x=Math.PI/2;head.add(capBrim);groupParts.push(capBrim);
+  oval(head,scarfGold,-.10,.74,.03,.095,.095,.095);
+  const badge=oval(head,scarfGold,.12,.40,.39,.105,.105,.04);
+  const badgeStar=new THREE.Mesh(new THREE.OctahedronGeometry(.075,0),scarfMat);
+  badgeStar.position.set(.12,.40,.435);badgeStar.rotation.z=Math.PI/4;head.add(badgeStar);groupParts.push(badgeStar);
+  // Thick festive scarf, wide tail and contrasting stripes.
+  const scarfRing=new THREE.Mesh(new TorusGeometry(.43,.11,12,30),scarfMat);
+  scarfRing.rotation.x=Math.PI/2;scarfRing.position.set(.43,.91,0);group.add(scarfRing);groupParts.push(scarfRing);
+  const scarfTail=rounded(group,scarfMat,.13,.61,.43,.22,.48,.14);scarfTail.rotation.z=-.16;
+  const stripe1=rounded(group,scarfGold,.13,.72,.508,.23,.055,.025);stripe1.rotation.z=-.16;
+  const stripe2=rounded(group,scarfDark,.13,.58,.508,.23,.045,.025);stripe2.rotation.z=-.16;
+  // Four short, thick legs with oversized split-looking boots.
   const legs=[];
-  for(const x of [-.62,.50])for(const z of [-.29,.29]){
-    const pivot=new THREE.Group();pivot.position.set(x,.56,z);group.add(pivot);
-    const upper=new THREE.Mesh(new THREE.CylinderGeometry(.105,.092,.34,14),fur);
-    upper.position.y=-.15;upper.castShadow=true;pivot.add(upper);
-    const lower=new THREE.Mesh(new THREE.SphereGeometry(.115,14,10),furLight);
-    lower.position.y=-.32;lower.scale.set(.88,1.25,.9);lower.castShadow=true;pivot.add(lower);
-    const hoof=new THREE.Mesh(new THREE.CylinderGeometry(.105,.13,.13,12),hoofMat);
-    hoof.position.set(.025,-.46,0);hoof.castShadow=true;pivot.add(hoof);
+  for(const x of [-.61,.48])for(const z of [-.34,.34]){
+    const pivot=new THREE.Group();pivot.position.set(x,.54,z);group.add(pivot);
+    const legOutline=new THREE.Mesh(new CylinderGeometry(.145,.13,.40,12),outline);legOutline.position.y=-.17;pivot.add(legOutline);groupParts.push(legOutline);
+    const upper=new THREE.Mesh(new CylinderGeometry(.12,.11,.39,14),fur);upper.position.set(0,-.16,.02);upper.castShadow=true;pivot.add(upper);groupParts.push(upper);
+    const sock=new THREE.Mesh(new CylinderGeometry(.12,.12,.10,14),furLight);sock.position.set(.015,-.32,.02);pivot.add(sock);groupParts.push(sock);
+    const hoof=new THREE.Mesh(new RoundedBoxGeometry(.27,.18,.27,5,.07),hoofMat);hoof.position.set(.045,-.43,.04);hoof.castShadow=true;pivot.add(hoof);groupParts.push(hoof);
+    const hoofFront=oval(pivot,hoofLight,.09,-.42,.155,.09,.055,.025);
     legs.push(pivot);
   }
-  // Curled tail with a small tuft.
+  // Curled tail with a heart-shaped tuft and decorative back tufts.
   const tailCurve=new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-.92,1.03,0),new THREE.Vector3(-1.12,1.10,0),
-    new THREE.Vector3(-1.18,1.28,0),new THREE.Vector3(-1.05,1.32,0)
+    new THREE.Vector3(-.96,1.02,0),new THREE.Vector3(-1.16,1.08,0),
+    new THREE.Vector3(-1.23,1.27,0),new THREE.Vector3(-1.08,1.34,0)
   ]);
-  const tail=new THREE.Mesh(new THREE.TubeGeometry(tailCurve,18,.035,8,false),furDark);
-  tail.castShadow=true;group.add(tail);
-  oval(furLight,-1.05,1.32,0,.075,.075,.075);
+  const tail=new THREE.Mesh(new THREE.TubeGeometry(tailCurve,20,.045,9,false),furDark);tail.castShadow=true;group.add(tail);groupParts.push(tail);
+  oval(group,furLight,-1.08,1.34,0,.09,.08,.08);
+  for(let i=0;i<5;i++){
+    const quill=new THREE.Mesh(new ConeGeometry(.065,.19,7),i%2?furDark:furLight);
+    quill.position.set(-.62+i*.17,1.38-Math.abs(2-i)*.02,-.02);quill.rotation.z=-.18;group.add(quill);groupParts.push(quill);
+  }
+  group.scale.setScalar(1.12);
   group.rotation.y=direction>0?0:Math.PI;
-  group.position.set(direction>0?-roadLimit-2.4:roadLimit+2.4,0,hero.position.z);
+  group.position.set(direction>0?-roadLimit-2.7:roadLimit+2.7,0,hero.position.z);
   scene.add(group);
   return {group,direction,speed:THREE.MathUtils.randFloat(9.2,10.8),time:0,dustClock:0,legs,head,tail,phase:Math.random()*Math.PI*2};
 }
@@ -3088,7 +3092,7 @@ function animate(){
   const right=keys.ArrowRight||keys.KeyD||held.right;
   const jumpDown=keys.Space||keys.ArrowUp||keys.KeyW;
   move=(right?1:0)-(left?1:0);
-   if(boarHitTimer>0){boarHitTimer=Math.max(0,boarHitTimer-dt);if(boarHitTimer===0)slowTimer=10;}
+   if(boarHitTimer>0){boarHitTimer=Math.max(0,boarHitTimer-dt);if(boarHitTimer===0){slowTimer=10;slowSource='boar';}}
    else if(slowTimer>0)slowTimer=Math.max(0,slowTimer-dt);
   camera.updateMatrixWorld();
   const heroViewPosition=new THREE.Vector3(hero.position.x,1.0,hero.position.z).applyMatrix4(camera.matrixWorldInverse);
@@ -3271,7 +3275,7 @@ function animate(){
     const itemRadius=item.userData.type==='icicle'?.48:item.userData.type==='cactus'?.52:.43;
     if(dx<.9+itemRadius&&dz<.72+itemRadius&&dy>-1.45-itemRadius&&dy<1.95+itemRadius){
       const type=item.userData.type;
-      if(type==='cactus'){slowTimer=5;burstEffect(type,item.position.x,item.position.y,item.position.z);reactToPickup(type);}
+      if(type==='cactus'){slowTimer=5;slowSource='cactus';burstEffect(type,item.position.x,item.position.y,item.position.z);reactToPickup(type);}
       else{const points=type==='gift'?15:type==='mandarin'?10:-20;score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);burstEffect(type,item.position.x,item.position.y,item.position.z);showScorePopup(points,item.position.x,item.position.y+1.05,item.position.z);reactToPickup(type);}
       scene.remove(item);disposeTransientObject(item);items.splice(i,1);continue;
     }
