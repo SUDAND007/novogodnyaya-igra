@@ -124,13 +124,16 @@ function updateCloudMotion(dt){
 }
 
 const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.matchMedia('(pointer: coarse)').matches;
+const deviceCores = navigator.hardwareConcurrency || 4;
+const deviceMemory = navigator.deviceMemory || 4;
+const lowPowerDevice = isMobileDevice || deviceCores <= 4 || deviceMemory <= 4;
 const proceduralTextureSize = 512;
 const proceduralTextureScale = proceduralTextureSize / 512;
 let lastMobileFrameTime = 0;
-let lastMobileIdleRenderTime = 0;
-let mobilePixelRatio = 1.5;
-const mobilePixelRatioMax = 1.5;
-const mobilePixelRatioMin = 1.0;
+let lastIdleRenderTime = 0;
+let mobilePixelRatio = isMobileDevice ? 1.25 : lowPowerDevice ? 1.0 : 1.5;
+const mobilePixelRatioMax = isMobileDevice ? 1.25 : lowPowerDevice ? 1.0 : 1.5;
+const mobilePixelRatioMin = isMobileDevice ? 0.9 : lowPowerDevice ? 0.75 : 1.0;
 let mobileFrameIntervalAverage = 16.7;
 let mobileSlowFrameStreak = 0;
 let mobileFastFrameStreak = 0;
@@ -143,11 +146,8 @@ try {
   console.warn('Не удалось создать WebGL-контекст с высокопроизводительными настройками; пробую безопасный режим.', primaryError);
   renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'default', failIfMajorPerformanceCaveat:false });
 }
-const deviceCores = navigator.hardwareConcurrency || 4;
-const deviceMemory = navigator.deviceMemory || 4;
-const lowPowerDevice = isMobileDevice || deviceCores <= 4 || deviceMemory <= 4;
-// Mobile WebViews often report a high devicePixelRatio; cap it to avoid GPU memory spikes.
-const renderPixelRatioCap = isMobileDevice ? mobilePixelRatioMax : lowPowerDevice ? 1.0 : 2.0;
+// Cap render resolution before it creates unnecessarily large GPU framebuffers.
+const renderPixelRatioCap = mobilePixelRatioMax;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderPixelRatioCap));
 renderer.shadowMap.enabled = !isMobileDevice;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -157,7 +157,7 @@ renderer.toneMappingExposure = .94;
 host.appendChild(renderer.domElement);
 host.dataset.bootState = 'renderer-created';
 // Restrained cinematic finish: a small bloom halo around actual light sources, without a screen vignette.
-const composer = isMobileDevice ? null : new EffectComposer(renderer);
+const composer = lowPowerDevice ? null : new EffectComposer(renderer);
 if (composer) composer.addPass(new RenderPass(scene, camera));
 const bloomPass = composer ? new UnrealBloomPass(new THREE.Vector2(1, 1), .006, .10, 1.22) : null;
 if (composer) composer.addPass(bloomPass);
@@ -216,7 +216,7 @@ scene.add(ambientLight);
 const sun = new THREE.DirectionalLight(0xe0edff, 3.2);
 sun.position.set(-5, 12, 7);
 sun.castShadow = !isMobileDevice;
-sun.shadow.mapSize.set(2048,2048);
+sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.left = -26; sun.shadow.camera.right = 26;
 sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
 sun.shadow.radius = 1.35;
@@ -1465,7 +1465,7 @@ function collapseDirectStaticMeshes(group,name,excluded=[],log=true,disposeUnuse
     merged.computeBoundingSphere();
     const mesh=new THREE.Mesh(merged,bucket.material);
     mesh.name=name+'_MaterialBatch';
-    mesh.castShadow=false;mesh.receiveShadow=false;
+    mesh.castShadow=!isMobileDevice;mesh.receiveShadow=!isMobileDevice;
     bucket.sources.forEach(source=>{
       source.parent?.remove(source);
       if(!sharedGeometrySet.has(source.geometry))source.geometry.dispose();
@@ -1527,7 +1527,7 @@ function batchMobileStaticSceneMeshes(){
     merged.computeBoundingSphere();
     const mesh=new THREE.Mesh(merged,bucket.material);
     mesh.name='MobileStaticCell_'+bucket.cellX+'_'+bucket.cellZ;
-    mesh.castShadow=false;mesh.receiveShadow=false;
+    mesh.castShadow=!isMobileDevice;mesh.receiveShadow=!isMobileDevice;
     bucket.sources.forEach(source=>{
       source.parent?.remove(source);
       if(!sharedGeometrySet.has(source.geometry))source.geometry.dispose();
@@ -3061,7 +3061,7 @@ starField.frustumCulled=false;
 starField.renderOrder=-900;
 scene.add(starField);
 
-const snowCount=isMobileDevice?96:520, snowPositions=new Float32Array(snowCount*3);
+const snowCount=isMobileDevice?72:360, snowPositions=new Float32Array(snowCount*3);
 for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*27;snowPositions[i*3+1]=Math.random()*15;snowPositions[i*3+2]=(Math.random()-.5)*25;}
 const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));
 const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.075,transparent:true,opacity:.56,depthWrite:false}));scene.add(snowPoints);
@@ -5329,8 +5329,8 @@ function renderFrame(){
   if(!firstFrameReady)completeBootScreen();
 }
 function updateMobileResolution(frameTime){
-  if(!isMobileDevice)return;
-  // Idle menu and pause pacing are intentional; never treat them as gameplay lag.
+  if(!lowPowerDevice)return;
+  // Adapt render resolution only for constrained devices during active gameplay.
   if(gameState!=='running'&&gameState!=='intro'){
     lastMobileFrameTime=0;
     mobileSlowFrameStreak=0;
@@ -5367,10 +5367,10 @@ function updateMobileResolution(frameTime){
 }
 function animate(){
   const frameTime=performance.now();
-  // The idle menu and pause screen do not need a full 60 FPS on mobile.
-  // Keep the active game and entrance animation at the display's full rate.
-  if(isMobileDevice&&gameState!=='running'&&gameState!=='intro'&&frameTime-lastMobileIdleRenderTime<32)return;
-  if(isMobileDevice&&gameState!=='running'&&gameState!=='intro')lastMobileIdleRenderTime=frameTime;
+  // Menus and pause screens are comfortably animated at 30 FPS on every device.
+  // Active gameplay and the entrance animation continue at the display's full rate.
+  if(gameState!=='running'&&gameState!=='intro'&&frameTime-lastIdleRenderTime<33)return;
+  if(gameState!=='running'&&gameState!=='intro')lastIdleRenderTime=frameTime;
   updateMobileResolution(frameTime);
   const rawDt=clock.getDelta();
   // Sky details keep moving on the menu and during pause as well as in active play.
@@ -5829,50 +5829,40 @@ function animate(){
   host.dataset.renderReady = '1';
   host.dataset.bootState = 'first-frame-rendered';
 }
+// Shared static-scene batching: desktop now gets the same proven draw-call
+// reductions as Android. Preserve PC static shadows while mobile keeps them off.
+const optimizedStaticBatches=[
+  ['DistantHousesBatch',distantHouseBatchRoot],
+  ['DistantPinesBatch',distantPineBatchRoot],
+  ['EdgeFirsBatch',edgeFirBatchRoot],
+  ['GroundDecorBatch',groundDecorationBatchRoot],
+  ['LowShrubsBatch',lowShrubBatchRoot],
+  ['ClothesRacksBatch',clothesRackBatchRoot],
+  ['DistantGazeboBatch',distantGazeboBatchRoot],
+  ['DetailedBinsBatch',detailedBinBatchRoot],
+  ['RightBenchBatch',bench],
+  ['LeftBenchBatch',leftBench]
+];
+for(const [name,root] of optimizedStaticBatches)collapseStaticModel(root,name);
+collapseDirectStaticMeshes(apartment,'ApartmentFacadeStatic');
+collapseDirectStaticMeshes(lampGroup,'MainLanternStatic');
+collapseDirectStaticMeshes(roadsideLampNear,'NearRoadsideLanternStatic');
+collapseDirectStaticMeshes(roadsideLampFar,'FarRoadsideLanternStatic');
+collapseDirectStaticMeshes(antennaGroup,'AntennaStatic');
+for(let i=swayingTrees.length-1;i>=0;i--){
+  if(!swayingTrees[i].parent)swayingTrees.splice(i,1);
+}
+batchMobileStaticSceneMeshes();
+
 if(isMobileDevice){
-  // Merge distant static scenery by material to cut mobile draw calls. UVs are
-  // retained so snow and wood grain remain visible on the consolidated geometry.
-  const mobileStaticBatches=[
-    ['DistantHousesMobileBatch',distantHouseBatchRoot],
-    ['DistantPinesMobileBatch',distantPineBatchRoot],
-    ['EdgeFirsMobileBatch',edgeFirBatchRoot],
-    ['GroundDecorMobileBatch',groundDecorationBatchRoot],
-    ['LowShrubsMobileBatch',lowShrubBatchRoot],
-    ['ClothesRacksMobileBatch',clothesRackBatchRoot],
-    ['DistantGazeboMobileBatch',distantGazeboBatchRoot],
-    ['DetailedBinsMobileBatch',detailedBinBatchRoot],
-    ['RightBenchMobileBatch',bench],
-    ['LeftBenchMobileBatch',leftBench]
-  ];
-  for(const [name,root] of mobileStaticBatches)collapseStaticModel(root,name);
-  // Preserve InstancedMesh window panes and point lights, but merge ordinary
-  // static facade details and lantern housings by material.
-  collapseDirectStaticMeshes(apartment,'ApartmentFacadeStatic');
-  collapseDirectStaticMeshes(lampGroup,'MainLanternStatic');
-  collapseDirectStaticMeshes(roadsideLampNear,'NearRoadsideLanternStatic');
-  collapseDirectStaticMeshes(roadsideLampFar,'FarRoadsideLanternStatic');
-  collapseDirectStaticMeshes(antennaGroup,'AntennaStatic');
-  // These tree groups were flattened into static meshes above; stop updating their detached pivots.
-  for(let i=swayingTrees.length-1;i>=0;i--){
-    if(!swayingTrees[i].parent)swayingTrees.splice(i,1);
-  }
-  // Batch small static top-level details in spatial cells; large terrain and moving objects stay separate.
-  batchMobileStaticSceneMeshes();
-  // The courtyard contains decorative point/spot lights that are expensive on
-  // entry-level mobile GPUs even when their intensity is zero. Keep the main
-  // hemisphere and directional lighting, and remove only those extra lights.
   const mobileLightsToRemove=[];
   scene.traverse(object=>{
-    if(object.isPointLight||object.isSpotLight||object.isRectAreaLight){
-      mobileLightsToRemove.push(object);
-    }
+    if(object.isPointLight||object.isSpotLight||object.isRectAreaLight)mobileLightsToRemove.push(object);
     if(object.isMesh){object.castShadow=false;object.receiveShadow=false;}
   });
   for(const light of mobileLightsToRemove)light.parent?.remove(light);
-  // Drop references to removed light objects; keep lamp materials for their visible glow.
   additionalLampSources.forEach(source=>{source.point=null;source.spot=null;});
   carHeadlightSources.length=0;
-  // The lights are gone on mobile, so do not keep updating detached window-light objects.
   windowLightSources.length=0;
   backgroundHouseLights.length=0;
   scene.updateMatrixWorld(true);
@@ -5899,9 +5889,29 @@ if(isMobileDevice){
     pixelRatio:renderer.getPixelRatio(),
     removedDecorativeLights:mobileLightsToRemove.length
   });
+}else{
+  scene.updateMatrixWorld(true);
+  console.info('[Desktop static scene batching enabled]',{pixelRatio:renderer.getPixelRatio()});
 }
+
 host.dataset.bootState = 'scene-built';
 setGameState('ready');
-spawn();spawn();renderer.setAnimationLoop(animate);
+spawn();spawn();
+
+let renderPausedForVisibility=false;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){
+    renderPausedForVisibility=true;
+    clearInputState();
+    renderer.setAnimationLoop(null);
+  }else if(renderPausedForVisibility){
+    renderPausedForVisibility=false;
+    clock.start();
+    lastMobileFrameTime=0;
+    lastIdleRenderTime=0;
+    renderer.setAnimationLoop(animate);
+  }
+});
+renderer.setAnimationLoop(animate);
 
 console.info('Winter 3D prototype ready: Three.js scene, player controls, falling collectibles and score.');
