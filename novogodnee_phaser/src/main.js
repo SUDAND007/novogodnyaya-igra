@@ -208,12 +208,12 @@ const darkSnowMat = mat(0xc1d4e1);
 const woodMat = mat(0x8b6d52);
 const benchGreenMat = mat(0x28a45d);
 const wallMat = mat(0x31566e);
-const windowMat = new THREE.MeshStandardMaterial({color:0xe5c995,emissive:0x9b682e,emissiveIntensity:.46});
-const windowOffMat=mat(0x29465c,.32,.12);
-const windowCoolMat=new THREE.MeshStandardMaterial({color:0x9be5ff,emissive:0x267ca8,emissiveIntensity:.22});
-const windowPinkMat=new THREE.MeshStandardMaterial({color:0xff9fbd,emissive:0xb83c68,emissiveIntensity:.18});
-const windowGreenMat=new THREE.MeshStandardMaterial({color:0xb4ee9a,emissive:0x3d8b47,emissiveIntensity:.18});
-const windowAmberMat=new THREE.MeshStandardMaterial({color:0xffd36b,emissive:0xc87518,emissiveIntensity:.24});
+const windowMat = new THREE.MeshStandardMaterial({color:0xd9c38f,emissive:0x9b682e,emissiveIntensity:.01});
+const windowOffMat=mat(0x71899c,.48,.06);
+const windowCoolMat=new THREE.MeshStandardMaterial({color:0x9be5ff,emissive:0x267ca8,emissiveIntensity:.01});
+const windowPinkMat=new THREE.MeshStandardMaterial({color:0xff9fbd,emissive:0xb83c68,emissiveIntensity:.01});
+const windowGreenMat=new THREE.MeshStandardMaterial({color:0xb4ee9a,emissive:0x3d8b47,emissiveIntensity:.01});
+const windowAmberMat=new THREE.MeshStandardMaterial({color:0xffd36b,emissive:0xc87518,emissiveIntensity:.01});
 const windowChoices=[windowOffMat,windowMat,windowCoolMat,windowPinkMat,windowGreenMat,windowAmberMat];
 const facadeTrimMat = mat(0x416b7d,.62,.08);
 const curtainCreamMat=mat(0xf2e5cf,.96);
@@ -538,7 +538,7 @@ for(let floor=0;floor<5;floor++){
     // Keep only the ground-floor window bays beside all three entrances clear.
     if(floor<2&&[1,4,5,8].includes(col))continue;
     const pattern=(floor*5+col*7+3)%13;
-    const paneMat=pattern<2?windowOffMat:pattern<5?windowCoolMat:pattern===5?windowPinkMat:pattern===6?windowGreenMat:pattern===7?windowAmberMat:windowMat;
+    const paneMat=pattern<7?windowOffMat:pattern<9?windowCoolMat:pattern===9?windowPinkMat:pattern===10?windowGreenMat:pattern===11?windowAmberMat:windowMat;
     queueWindowBox('pane-'+windowChoices.indexOf(paneMat),.92,1.12,.075,paneMat,x,y,.67);
     // Selected windows show softly colored curtains and a slim rail behind the glazing.
     if((floor*3+col*5)%13===2 || (floor*3+col*5)%13===8){
@@ -1939,12 +1939,13 @@ for(let row=0;row<5;row++){
 tireTracks.instanceMatrix.needsUpdate=true;
 scene.add(tireTracks);
 
-const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-card"><span class="hud-label">ТВОИ ОЧКИ</span><strong class="hud-value" id="score">0</strong><span class="hud-note">🎁 +15　🍊 +10　🧊 −20</span></div><div class="hud-actions"><div class="hud-help"><b>← →</b> или <b>A / D</b> — ходить<br><b>ПРОБЕЛ</b> или <b>↑</b> — прыгать</div><button class="touch-btn game-pause" id="pause-button">Ⅱ Пауза</button></div>';
+const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-card"><span class="hud-label">ТВОИ ОЧКИ</span><strong class="hud-value" id="score">0</strong><span class="hud-note">🎁 +15　🍊 +10　🧊 −20</span><span class="time-of-day" id="time-of-day">☀ ДЕНЬ</span></div><div class="hud-actions"><div class="hud-help"><b>← →</b> или <b>A / D</b> — ходить<br><b>ПРОБЕЛ</b> или <b>↑</b> — прыгать</div><button class="touch-btn game-pause" id="pause-button">Ⅱ Пауза</button></div>';
 host.appendChild(hud);
 const overlay=document.createElement('div');overlay.className='game-overlay';overlay.innerHTML='<div class="overlay-panel"><div class="overlay-kicker">ЗИМНИЙ ДВОР</div><h1 id="overlay-title">Новогодняя история</h1><p id="overlay-text">Выбери персонажа и отправляйся собирать подарки!</p><div class="character-picker" id="character-picker" hidden><button class="character-choice selected" data-character="nikitka"><span class="character-preview nikitka-preview">Н</span><strong>Никитка</strong><small>Белая рубашка, галстук и чёрные брюки</small></button><button class="character-choice" data-character="milanka"><span class="character-preview milanka-preview">М</span><strong>Миланка</strong><small>Розовый кардиган, очки и светлая юбка</small></button></div><button class="touch-btn secondary-action" id="choose-character">Выбор персонажа</button><button class="touch-btn primary-action" id="overlay-action">Играть</button></div></div>';
 host.appendChild(overlay);
 const controls=document.createElement('div');controls.id='controls';controls.innerHTML='<div class="control-side"><button class="touch-btn" data-key="left">←</button><button class="touch-btn" data-key="right">→</button></div><button class="touch-btn" data-key="jump">↑</button>';host.appendChild(controls);
 const scoreNode=hud.querySelector('#score');
+const timeOfDayNode=hud.querySelector('#time-of-day');
 const pauseButton=hud.querySelector('#pause-button');
 const overlayTitle=overlay.querySelector('#overlay-title'),overlayText=overlay.querySelector('#overlay-text'),overlayAction=overlay.querySelector('#overlay-action');
 const characterPicker=overlay.querySelector('#character-picker');
