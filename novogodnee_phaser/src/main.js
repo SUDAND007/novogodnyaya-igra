@@ -3038,6 +3038,177 @@ function animateBoar(boarState,dt){
   boarState.group.rotation.z=Math.sin(beat)*.018;
 }
 
+function createPumaDecalTexture(){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=160;
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,512,160);
+  ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='900 112px Arial, sans-serif';ctx.fillText('PUMA',256,86);
+  ctx.beginPath();ctx.moveTo(185,30);ctx.quadraticCurveTo(228,4,270,24);
+  ctx.lineTo(316,8);ctx.lineTo(282,43);ctx.lineTo(238,40);ctx.closePath();ctx.fill();
+  return new THREE.CanvasTexture(canvas);
+}
+function createPoleWarning(direction){
+  disposePoleWarning();
+  const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=190;
+  const ctx=canvas.getContext('2d');if(!ctx)return;
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+  const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
+  const sprite=new THREE.Sprite(material);sprite.scale.set(3.2,.61,1);sprite.renderOrder=24;scene.add(sprite);
+  poleWarning={canvas,ctx,texture,material,sprite,direction,refresh:0};
+  drawPoleWarning(3);
+}
+function drawPoleWarning(seconds){
+  if(!poleWarning)return;
+  const {canvas,ctx,direction,texture}=poleWarning;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save();ctx.textBaseline='middle';ctx.textAlign='center';ctx.lineJoin='round';
+  ctx.shadowColor='rgba(15,18,30,.8)';ctx.shadowBlur=22;
+  ctx.font='1000 67px Inter, Arial, sans-serif';ctx.lineWidth=15;ctx.strokeStyle='rgba(20,25,36,.94)';
+  const label=direction>0?'СЛЕВА':'СПРАВА';
+  ctx.strokeText(label,300,92);ctx.fillStyle='#ffdb76';ctx.fillText(label,300,86);
+  ctx.font='1000 78px Inter, Arial, sans-serif';ctx.strokeText(String(Math.max(1,Math.ceil(seconds))),820,92);
+  ctx.fillStyle='#ffffff';ctx.fillText(String(Math.max(1,Math.ceil(seconds))),820,86);
+  ctx.shadowBlur=0;ctx.strokeStyle='#ffffff';ctx.lineWidth=13;ctx.lineCap='round';ctx.lineJoin='round';
+  const ax=direction>0?500:640,ay=86,tip=direction>0?720:420,sign=direction>0?1:-1;
+  ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(tip,ay);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(tip-sign*34,ay-29);ctx.lineTo(tip,ay);ctx.lineTo(tip-sign*34,ay+29);ctx.stroke();
+  ctx.restore();texture.needsUpdate=true;
+}
+function updatePoleWarning(dt){
+  if(!poleWarning)return;
+  poleWarning.refresh-=dt;
+  poleWarning.sprite.position.set(0,heroY+4.05,hero.position.z);
+  if(poleWarning.refresh<=0){drawPoleWarning(poleWarningTimer);poleWarning.refresh=.08;}
+}
+function disposePoleWarning(){
+  if(!poleWarning)return;
+  scene.remove(poleWarning.sprite);poleWarning.texture.dispose();poleWarning.material.dispose();poleWarning=null;
+}
+function createPoleAthlete(direction,roadLimit){
+  const group=new THREE.Group();group.name='PumaPoleAcrobat';
+  const chrome=new THREE.MeshPhysicalMaterial({color:0xb8c5d3,metalness:.88,roughness:.2,clearcoat:1});
+  const chromeDark=new THREE.MeshStandardMaterial({color:0x536273,metalness:.72,roughness:.28});
+  const platformMat=new THREE.MeshStandardMaterial({color:0x222a37,roughness:.42,metalness:.35});
+  const blue=new THREE.MeshPhysicalMaterial({color:0x1261c9,roughness:.55,clearcoat:.4});
+  const blueLight=new THREE.MeshStandardMaterial({color:0x52a5f8,roughness:.5});
+  const dark=new THREE.MeshStandardMaterial({color:0x202633,roughness:.78});
+  const pantsMat=new THREE.MeshStandardMaterial({color:0x20232b,roughness:.84});
+  const skin=new THREE.MeshStandardMaterial({color:0xd9a17f,roughness:.82});
+  const hair=new THREE.MeshStandardMaterial({color:0x3b241d,roughness:.95});
+  const hairLight=new THREE.MeshStandardMaterial({color:0x65402e,roughness:.92});
+  const white=new THREE.MeshStandardMaterial({color:0xf7f7f2,roughness:.46});
+  const accent=new THREE.MeshStandardMaterial({color:0xffd64b,roughness:.4,metalness:.08});
+  const oval=(parent,material,x,y,z,sx,sy,sz)=>{
+    const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,20,16),material);
+    mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+  };
+  const tube=(parent,points,radius,material)=>{
+    const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+    const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,16,radius,8,false),material);
+    mesh.castShadow=true;parent.add(mesh);return mesh;
+  };
+  // Compact rolling stage and metal pole.
+  const deck=new THREE.Mesh(new THREE.CylinderGeometry(.68,.75,.19,32),platformMat);
+  deck.position.y=.16;deck.castShadow=true;group.add(deck);
+  const deckRing=new THREE.Mesh(new THREE.TorusGeometry(.61,.035,8,36),accent);
+  deckRing.rotation.x=Math.PI/2;deckRing.position.y=.26;group.add(deckRing);
+  for(const side of [-1,1]){
+    const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.12,18),chromeDark);
+    wheel.rotation.z=Math.PI/2;wheel.position.set(side*.68,.13,0);group.add(wheel);
+  }
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,4.85,24,1),chrome);
+  pole.position.y=2.58;pole.castShadow=true;group.add(pole);
+  const poleBase=new THREE.Mesh(new THREE.CylinderGeometry(.19,.24,.18,24),chromeDark);
+  poleBase.position.y=.31;group.add(poleBase);
+  const poleTop=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),accent);
+  poleTop.position.y=5.02;group.add(poleTop);
+  const spinPivot=new THREE.Group();spinPivot.position.y=2.5;group.add(spinPivot);
+  const performer=new THREE.Group();performer.position.set(.82,-.92,0);spinPivot.add(performer);
+  // Fully clothed athlete in a logo-marked sports jacket and tapered skinny track pants.
+  oval(performer,dark,0,.79,0,.34,.43,.23);
+  oval(performer,blue,0,.83,.005,.325,.425,.225);
+  const jacketHem=new THREE.Mesh(new THREE.CylinderGeometry(.255,.285,.10,20),dark);
+  jacketHem.position.y=.47;performer.add(jacketHem);
+  tube(performer,[[0,1.18,.215],[0,.92,.235],[0,.54,.24]],.012,white);
+  for(const side of [-1,1]){
+    tube(performer,[[side*.27,1.13,.02],[side*.31,.91,.06],[side*.27,.59,.08]],.035,blueLight);
+    tube(performer,[[side*.18,.55,.18],[side*.28,.51,.15]],.018,accent);
+  }
+  const logoTexture=createPumaDecalTexture();
+  const logoMaterial=new THREE.MeshBasicMaterial({map:logoTexture,transparent:true,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
+  const chestLogo=new THREE.Mesh(new THREE.PlaneGeometry(.46,.145),logoMaterial);
+  chestLogo.position.set(.015,.96,.232);performer.add(chestLogo);
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.17,16),skin);neck.position.y=1.28;performer.add(neck);
+  const head=new THREE.Group();head.position.set(0,1.49,0);performer.add(head);
+  oval(head,skin,0,0,0,.205,.26,.19);
+  oval(head,skin,0,-.10,.14,.15,.13,.09);
+  oval(head,hair,0,.17,-.015,.225,.16,.205);
+  // Tight curls around the crown and temples.
+  for(let i=0;i<22;i++){
+    const angle=i/22*Math.PI*2;
+    const ring=i<14?.185:.145;
+    const y=i<14?.22:.29+Math.sin(angle*3)*.035;
+    const curl=oval(head,i%4===0?hairLight:hair,Math.cos(angle)*ring,y,Math.sin(angle)*ring*.88,.065,.067,.064);
+    curl.rotation.z=Math.sin(angle)*.4;
+  }
+  for(const side of [-1,1]){
+    oval(head,dark,side*.075,.04,.163,.025,.038,.018);
+    oval(head,white,side*.068,.055,.178,.012,.014,.008);
+  }
+  oval(head,dark,0,-.06,.22,.07,.018,.012);
+  // One arm grips the pole; the other is extended for balance.
+  const armIn=new THREE.Group();armIn.position.set(-.25,1.12,0);performer.add(armIn);
+  const innerSleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.43,6,12),blue);
+  innerSleeve.rotation.z=-Math.PI/2;innerSleeve.position.x=-.30;innerSleeve.position.y=.12;armIn.add(innerSleeve);
+  oval(armIn,skin,-.61,.12,.015,.075,.075,.07);
+  tube(armIn,[[-.56,.12,.02],[-.65,.18,.015],[-.75,.28,0]],.018,skin);
+  const armOut=new THREE.Group();armOut.position.set(.25,1.12,0);performer.add(armOut);
+  const outerSleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.48,6,12),blue);
+  outerSleeve.rotation.z=-1.05;outerSleeve.position.set(.28,.18,0);armOut.add(outerSleeve);
+  oval(armOut,skin,.51,.42,.015,.075,.075,.07);
+  const legPivots=[];
+  for(const side of [-1,1]){
+    const leg=new THREE.Group();leg.position.set(side*.14,.49,0);performer.add(leg);
+    const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.34,8,12),pantsMat);
+    thigh.position.set(0,-.22,0);leg.add(thigh);
+    const shin=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.34,8,12),pantsMat);
+    shin.position.set(side*.025,-.58,.015);shin.rotation.z=side*.035;leg.add(shin);
+    tube(leg,[[side*.04,-.10,.068],[side*.04,-.35,.067],[side*.04,-.59,.065]],.007,blueLight);
+    const shoe=new THREE.Group();shoe.position.set(side*.035,-.82,.09);leg.add(shoe);
+    const sole=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.20,6,10),white);
+    sole.rotation.x=Math.PI/2;sole.scale.set(1,.62,1);sole.position.z=.035;shoe.add(sole);
+    oval(shoe,dark,0,.015,.025,.105,.09,.19);
+    tube(shoe,[[-.06,.035,.16],[0,.08,.19],[.06,.035,.16]],.014,accent);
+    const shoeLogo=new THREE.Mesh(new THREE.PlaneGeometry(.12,.045),logoMaterial);
+    shoeLogo.position.set(0,.075,.165);shoe.add(shoeLogo);
+    legPivots.push(leg);
+  }
+  group.userData.ownedTextures=[logoTexture];
+  group.position.set(direction>0?-roadLimit-2.4:roadLimit+2.4,0,hero.position.z);
+  const targetX=direction>0?roadLimit*.40:-roadLimit*.40;
+  scene.add(group);
+  return {group,direction,speed:THREE.MathUtils.randFloat(10.2,11.3),targetX,spinPivot,performer,head,legs:legPivots,time:0,dustClock:0,hit:false,phase:Math.random()*Math.PI*2};
+}
+function animatePoleAthlete(actor,dt){
+  actor.time+=dt;
+  actor.spinPivot.rotation.y=actor.time*9.5*actor.direction+actor.phase;
+  actor.performer.rotation.z=.10*Math.sin(actor.time*4.4);
+  actor.performer.rotation.x=.08*Math.sin(actor.time*3.1);
+  actor.head.rotation.z=.055*Math.sin(actor.time*6.2);
+  actor.legs[0].rotation.x=.75*Math.sin(actor.time*8.5);
+  actor.legs[1].rotation.x=-.75*Math.sin(actor.time*8.5+.7);
+  actor.legs[0].rotation.z=.15;actor.legs[1].rotation.z=-.12;
+}
+function removePoleActor(){
+  if(!poleActor)return;
+  scene.remove(poleActor.group);
+  disposeTransientObject(poleActor.group);
+  poleActor.group.userData.ownedTextures?.forEach(texture=>texture.dispose());
+  poleActor=null;boarSpawnClock=0;
+}
+
 function returnToMenu(){
   if(gameState!=='paused'||returningToMenu)return;
   returningToMenu=true;
