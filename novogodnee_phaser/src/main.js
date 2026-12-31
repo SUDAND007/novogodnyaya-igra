@@ -2534,7 +2534,7 @@ function makeItem(type,x,y,z){
   const dimple=new THREE.Mesh(new THREE.CircleGeometry(.075,12),mat(0xd56b1d));dimple.position.set(0,.326,0);g.add(dimple);
   const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.09,8),mat(0x5b482b));stem.position.y=.36;g.add(stem);
   const leaf=new THREE.Mesh(new THREE.SphereGeometry(.15,12,8),mat(0x39744c));leaf.position.set(.15,.39,0);leaf.scale.set(1.35,.28,.62);leaf.rotation.z=-.3;g.add(leaf);
-  for(let i=0;i<8;i++){const a=i*Math.PI/4;const pore=new THREE.Mesh(new THREE.SphereGeometry(.012,6,5),mat(0xffbd68));pore.position.set(Math.cos(a)*.29,Math.sin(a)*.25,.25);g.add(pore);}
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;const pore=new THREE.Mesh(getSphereGeometry(.012,6,5),mat(0xffbd68));pore.position.set(Math.cos(a)*.29,Math.sin(a)*.25,.25);g.add(pore);}
  }else if(type==='alarm'){
   const casing=itemMaterials.alarm,chrome=mat(0x8498a7,.28,.7),darkMetal=mat(0x536879,.36,.62);
   const dialMat=new THREE.MeshStandardMaterial({color:0xfff4d5,roughness:.68});
@@ -2546,7 +2546,7 @@ function makeItem(type,x,y,z){
   dial.position.set(0,.10,.106);g.add(dial);
   for(let i=0;i<12;i++){
     const a=i/12*Math.PI*2;
-    const mark=new THREE.Mesh(new THREE.SphereGeometry(i%3===0?.025:.014,8,6),darkMetal);
+    const mark=new THREE.Mesh(getSphereGeometry(i%3===0?.025:.014,8,6),darkMetal);
     mark.position.set(Math.sin(a)*.265,.10+Math.cos(a)*.265,.117);
     g.add(mark);
   }
@@ -2578,7 +2578,7 @@ function makeItem(type,x,y,z){
   const lid=new THREE.Mesh(new THREE.CylinderGeometry(.105,.11,.105,20),cap);lid.position.y=.715;g.add(lid);
   const paperLabel=new THREE.Mesh(new THREE.CylinderGeometry(.211,.211,.25,24,1,true),label);paperLabel.position.y=.02;g.add(paperLabel);
   const lemonSlice=new THREE.Mesh(new THREE.CircleGeometry(.105,20),mat(0xffe36e,.45));lemonSlice.position.set(0,.02,.218);g.add(lemonSlice);
-  for(let i=0;i<4;i++){const bubble=new THREE.Mesh(new THREE.SphereGeometry(.025+i%2*.012,8,6),mat(0xffffff,.25));bubble.position.set(Math.sin(i*2.1)*.09,-.18+i*.105,.18);g.add(bubble);}
+  for(let i=0;i<4;i++){const bubble=new THREE.Mesh(getSphereGeometry(.025+i%2*.012,8,6),mat(0xffffff,.25));bubble.position.set(Math.sin(i*2.1)*.09,-.18+i*.105,.18);g.add(bubble);}
  }else if(type==='sushi'){
   const plateMat=mat(0xf4f5f2,.42),rice=mat(0xf7f1df,.96),salmon=mat(0xf18a69,.58),salmonLight=mat(0xffb18a,.62),seaweed=mat(0x253b30,.9),avocado=mat(0x65a66a,.72);
   const plate=new THREE.Mesh(new THREE.CylinderGeometry(.72,.76,.10,40),plateMat);plate.position.y=-.12;plate.scale.z=.72;g.add(plate);
@@ -2626,14 +2626,14 @@ function makeItem(type,x,y,z){
     for(let crumb=0;crumb<23;crumb++){
       const y=THREE.MathUtils.randFloat(-.42,.90),angle=Math.random()*Math.PI*2;
       const ring=Math.sqrt(1-y*y),nx=Math.cos(angle)*ring,nz=Math.sin(angle)*ring;
-      const dot=new THREE.Mesh(new THREE.SphereGeometry(1,7,5),crumbMats[(crumb+index)%crumbMats.length]);
+      const dot=new THREE.Mesh(getSphereGeometry(1,7,5),crumbMats[(crumb+index)%crumbMats.length]);
       dot.position.set(shape.x+nx*shape.sx*1.015,nugget.position.y+y*shape.sy*1.035,shape.z+nz*shape.sz*1.015);
       dot.scale.set(.012+Math.random()*.012,.008+Math.random()*.008,.012+Math.random()*.012);
       dot.rotation.set(Math.random(),Math.random(),Math.random());g.add(dot);
     }
     for(let spot=0;spot<5;spot++){
       const angle=Math.random()*Math.PI*2,x=Math.cos(angle)*shape.sx*.60,z=Math.sin(angle)*shape.sz*.60;
-      const patch=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),crumbMats[spot%2]);
+      const patch=new THREE.Mesh(getSphereGeometry(1,8,6),crumbMats[spot%2]);
       patch.position.set(shape.x+x,nugget.position.y+shape.sy*.72,shape.z+z);
       patch.scale.set(.035+Math.random()*.018,.009,.025+Math.random()*.018);
       patch.rotation.y=angle;g.add(patch);
@@ -2650,7 +2650,7 @@ function makeItem(type,x,y,z){
   for(const side of [-1,1]){const arm=new THREE.Mesh(new THREE.CylinderGeometry(.075,.105,.42,14,3),green);arm.position.set(side*.24,.57,0);arm.rotation.z=side*.95;g.add(arm);const tip=new THREE.Mesh(new THREE.SphereGeometry(.085,12,8),green);tip.position.set(side*.39,.73,0);g.add(tip);}
   for(let row=0;row<5;row++)for(let col=0;col<8;col++){const a=col/8*Math.PI*2+(row%2)*.2,y=.18+row*.16;const spine=new THREE.Mesh(new THREE.ConeGeometry(.012,.085,5),light);spine.position.set(Math.cos(a)*.205,y,Math.sin(a)*.205);spine.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(Math.cos(a),.25,Math.sin(a)).normalize());g.add(spine);}
   const flower=new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),mat(0xd83e50,.4));flower.position.y=1.12;g.add(flower);
-  for(let j=0;j<5;j++){const a=j*Math.PI*2/5,p=new THREE.Mesh(new THREE.SphereGeometry(.045,10,7),mat(0xffd66b,.55));p.position.set(Math.cos(a)*.09,1.12+Math.sin(a)*.06,Math.sin(a)*.09);g.add(p);}
+  for(let j=0;j<5;j++){const a=j*Math.PI*2/5,p=new THREE.Mesh(getSphereGeometry(.045,10,7),mat(0xffd66b,.55));p.position.set(Math.cos(a)*.09,1.12+Math.sin(a)*.06,Math.sin(a)*.09);g.add(p);}
   const potBody=new THREE.Mesh(new THREE.CylinderGeometry(.25,.19,.3,18),pot);potBody.position.y=-.12;g.add(potBody);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.07,18),rimMat);rim.position.y=.055;g.add(rim);
  }else{
   const ice=new THREE.Mesh(new THREE.ConeGeometry(.25,1,9,3),itemMaterials.icicle);ice.rotation.x=Math.PI;ice.position.y=-.08;ice.castShadow=true;g.add(ice);
