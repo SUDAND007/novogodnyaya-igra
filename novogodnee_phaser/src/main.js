@@ -315,8 +315,9 @@ function box(w,h,d,material,x,y,z, parent=scene) {
   parent.add(mesh);
   return mesh;
 }
+const swayingTrees=[];
 function tree(x,z,scale=1) {
-  const group=new THREE.Group(); group.position.set(x,0,z); group.scale.setScalar(scale); scene.add(group);
+  const group=new THREE.Group(); group.position.set(x,0,z); group.scale.setScalar(scale); group.userData.swayPhase=Math.random()*Math.PI*2; swayingTrees.push(group); scene.add(group);
   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.2,1.25,7),woodMat); trunk.position.y=.6; trunk.castShadow=true; group.add(trunk);
   for(let i=0;i<3;i++){
     const crown=new THREE.Mesh(new THREE.ConeGeometry(1.05-i*.2,1.65,7),mat(i===1?0x28594d:0x1e493f));
@@ -337,7 +338,7 @@ function building(x,z,w,h,color) {
 }
 // Snowy firs frame the far left and right edges of the courtyard, outside the building footprint.
 function edgeFir(x,z,scale=1){
-  const treeGroup=new THREE.Group();treeGroup.position.set(x,0,z);treeGroup.scale.setScalar(scale);scene.add(treeGroup);
+  const treeGroup=new THREE.Group();treeGroup.position.set(x,0,z);treeGroup.scale.setScalar(scale);treeGroup.userData.swayPhase=Math.random()*Math.PI*2;swayingTrees.push(treeGroup);scene.add(treeGroup);
   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.14,.2,1.1,8),woodMat);trunk.position.y=.55;treeGroup.add(trunk);
   for(let tier=0;tier<3;tier++){
     const crown=new THREE.Mesh(new THREE.ConeGeometry(.92-tier*.16,1.65,8),mat(tier===1?0x28594d:0x1d493d));
@@ -508,6 +509,7 @@ box(27.0,.28,1.34,mat(0x426b80),3.05,.18,.04,apartment);
 // mullions and curtain panels are batched into InstancedMeshes.
 const windowBatchDefs=new Map();
 const windowBulbDefs=new Map();
+const animatedWindowBatches=[];
 const windowSillMat=mat(0x355d72,.62,.08);
 const windowMullionMat=mat(0x426b80,.5,.08);
 const windowGarlandCordMat=mat(0x344b44,.9);
@@ -533,6 +535,7 @@ function flushApartmentWindowBatches(){
       helper.updateMatrix();batch.setMatrixAt(index,helper.matrix);
     });
     batch.instanceMatrix.needsUpdate=true;apartment.add(batch);
+    if(key.startsWith('pane-'))animatedWindowBatches.push({batch,count:def.positions.length,lit:new Uint8Array(def.positions.length).fill(1)});
   }
   const bulbGeometry=new THREE.SphereGeometry(.035,8,7);
   sharedGeometrySet.add(bulbGeometry);
@@ -1993,6 +1996,7 @@ const shadow=new THREE.Mesh(new THREE.CircleGeometry(.72,32),new THREE.MeshBasic
 shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.015,4);scene.add(shadow);
 
 const items=[];
+let windClock=5.5;
 const itemMaterials={gift:mat(0xc83e50,.42,.06),mandarin:mat(0xff8a20,.62),icicle:new THREE.MeshPhysicalMaterial({color:0x9fe5f5,roughness:.12,metalness:.08,transparent:true,opacity:.9,transmission:.22,clearcoat:1})};
 const activeEffects=[];let reactionTimer=0,reactionKind='';
 const sharedItemMaterials = new Set(Object.values(itemMaterials));
@@ -2009,7 +2013,7 @@ function disposeTransientObject(root){
   materialsToDispose.forEach(material=>material.dispose());
 }
 function makeItem(type,x,y,z){
- const g=new THREE.Group();g.position.set(x,y,z);g.userData={type,phase:Math.random()*6,trailClock:0};
+ const g=new THREE.Group();g.position.set(x,y,z);g.userData={type,phase:Math.random()*6,trailClock:0,windVelocity:0};
  if(type==='gift'){
   const gold=mat(0xffe2a1,.42,.18);
   const body=new THREE.Mesh(new THREE.BoxGeometry(.68,.62,.6),itemMaterials.gift);body.castShadow=true;body.receiveShadow=true;g.add(body);
@@ -2040,6 +2044,25 @@ function burstEffect(type,x,y,z){
  for(let i=0;i<(type==='icicle'?14:18);i++){const p=new THREE.Mesh(new THREE.SphereGeometry(.05,7,6),new THREE.MeshBasicMaterial({color:colors[i%colors.length],transparent:true}));const a=Math.random()*Math.PI*2;p.userData.velocity=new THREE.Vector3(Math.cos(a)*(1+Math.random()),.8+Math.random()*2,Math.sin(a)*(1+Math.random()));group.add(p);}
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.35,.035,7,24),new THREE.MeshBasicMaterial({color:colors[0],transparent:true,opacity:.85}));ring.rotation.x=Math.PI/2;group.add(ring);
  activeEffects.push({group,age:0,duration:.55});
+}
+function breakEffect(type,x,y,z){
+  const group=new THREE.Group();group.position.set(x,y,z);scene.add(group);
+  const pieces=type==='gift'?[
+    [new THREE.BoxGeometry(.30,.20,.12),0xc83e50], [new THREE.BoxGeometry(.22,.12,.12),0xffd77e],
+    [new THREE.BoxGeometry(.12,.25,.10),0xffe6a8], [new THREE.BoxGeometry(.20,.10,.12),0xd64b5b]
+  ]:type==='mandarin'?
+    Array.from({length:6},(_,i)=>[new THREE.SphereGeometry(.16,9,7),i%2?0xffa02e:0xffc15d]):
+    Array.from({length:7},(_,i)=>[new THREE.ConeGeometry(.075,.34,5),i%2?0xb8edff:0xf0fbff]);
+  pieces.forEach(([geometry,color],i)=>{
+    const material=new THREE.MeshStandardMaterial({color,roughness:.48,transparent:true});
+    const piece=new THREE.Mesh(geometry,material);
+    const angle=(i/pieces.length)*Math.PI*2+Math.random()*.35;
+    piece.position.set((Math.random()-.5)*.16,(Math.random()-.5)*.12,(Math.random()-.5)*.12);
+    piece.rotation.set(Math.random(),Math.random(),Math.random());
+    piece.userData.velocity=new THREE.Vector3(Math.cos(angle)*(1.2+Math.random()*2.2),1.0+Math.random()*2.1,Math.sin(angle)*(0.7+Math.random()*1.5));
+    group.add(piece);
+  });
+  activeEffects.push({group,age:0,duration:.95});
 }
 function showScorePopup(points,x,y,z){
   const canvas=document.createElement('canvas');
@@ -2651,9 +2674,36 @@ function animate(){
   }
   shadow.position.x=hero.position.x;shadow.scale.setScalar(1-heroY*.045);
   shadow.material.opacity=.2/(1+heroY*.18);
+  // Rare, short gusts catch one falling object and push it sideways unpredictably.
+  windClock-=dt;
+  if(windClock<=0){
+    windClock=THREE.MathUtils.randFloat(5.5,10.5);
+    if(items.length&&Math.random()<.72){
+      const target=items[Math.floor(Math.random()*items.length)];
+      target.userData.windVelocity=THREE.MathUtils.randFloat(-4.2,4.2);
+      target.userData.windDuration=THREE.MathUtils.randFloat(.65,1.35);
+    }
+  }
+  // Trees and their hanging decorations sway very gently, each with its own phase.
+  for(const treeGroup of swayingTrees){
+    const phase=elapsed*.72+(treeGroup.userData.swayPhase||0);
+    treeGroup.rotation.z=Math.sin(phase)*.012;
+    treeGroup.rotation.x=Math.cos(phase*.83)*.008;
+  }
+  // Only a few apartment windows change state over time; the rest stay steady.
+  if(Math.random()<dt*.018&&animatedWindowBatches.length){
+    const entry=animatedWindowBatches[Math.floor(Math.random()*animatedWindowBatches.length)];
+    const index=Math.floor(Math.random()*entry.count);
+    entry.lit[index]=entry.lit[index]?0:1;
+    entry.batch.setColorAt(index,new THREE.Color(entry.lit[index]?0xffffff:0x303b49));
+    if(entry.batch.instanceColor)entry.batch.instanceColor.needsUpdate=true;
+  }
   spawnClock+=dt;if(spawnClock>1.45){spawnClock=0;spawn();}
   for(let i=items.length-1;i>=0;i--){
-    const item=items[i];item.position.y-=(item.userData.type==='icicle'?2.15:2.45)*dt;
+    const item=items[i];
+    if(item.userData.windDuration>0){item.userData.windDuration-=dt;item.position.x+=item.userData.windVelocity*dt;item.rotation.z+=item.userData.windVelocity*dt*.035;item.userData.windVelocity*=Math.pow(.985,dt*60);}
+    else item.userData.windVelocity*=Math.pow(.90,dt*60);
+    item.position.y-=(item.userData.type==='icicle'?2.15:2.45)*dt;
     item.rotation.y+=dt*(item.userData.type==='icicle'?.95:1.35);
     item.rotation.z=Math.sin(elapsed*2+item.userData.phase)*.12;
     const dx=Math.abs(item.position.x-hero.position.x);
@@ -2667,7 +2717,10 @@ function animate(){
       showScorePopup(points,item.position.x,item.position.y+1.05,item.position.z);
       reactToPickup(item.userData.type);scene.remove(item);disposeTransientObject(item);items.splice(i,1);continue;
     }
-    if(item.position.y<-.3){scene.remove(item);disposeTransientObject(item);items.splice(i,1);}
+    if(item.position.y<-.3){
+      breakEffect(item.userData.type,item.position.x,0,item.position.z);
+      scene.remove(item);disposeTransientObject(item);items.splice(i,1);
+    }
   }
   for(let i=activeEffects.length-1;i>=0;i--){
     const fx=activeEffects[i];fx.age+=dt;const t=fx.age/fx.duration;
