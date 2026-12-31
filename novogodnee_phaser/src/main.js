@@ -2420,6 +2420,7 @@ function breakEffect(type,x,y,z){
   activeEffects.push({group,age:0,duration:.95});
 }
 function showWindGust(x,y,z,direction){
+  playWindGustSound();
   const group=new THREE.Group();
   group.position.set(x,y,z);
   group.renderOrder=12;
@@ -2800,12 +2801,14 @@ for(let row=0;row<5;row++){
 tireTracks.instanceMatrix.needsUpdate=true;
 scene.add(tireTracks);
 
-const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-card"><span class="hud-label">ТВОИ ОЧКИ</span><strong class="hud-value" id="score">0</strong><span class="time-of-day" id="time-of-day">☀ ДЕНЬ</span></div><div class="hud-actions"><div class="hud-help"><b>← →</b> или <b>A / D</b> — ходить<br><b>ПРОБЕЛ</b> или <b>↑</b> — прыгать</div><button class="touch-btn game-pause" id="pause-button">Ⅱ Пауза</button></div>';
+const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-cards"><div class="hud-card"><span class="hud-label">ТВОИ ОЧКИ</span><strong class="hud-value" id="score">0</strong><span class="hud-note">ЦЕЛЬ: 670 ОЧКОВ</span><span class="hud-note" id="score-remaining">ОСТАЛОСЬ: 670</span><span class="time-of-day" id="time-of-day">☀ ДЕНЬ</span></div><div class="hud-card hud-life-card"><span class="hud-label">ЖИЗНИ</span><strong class="hud-value hud-life-value" id="lives">♥ ♥ ♥</strong></div></div><div class="hud-actions"><div class="hud-help"><b>← →</b> или <b>A / D</b> — ходить<br><b>ПРОБЕЛ</b> или <b>↑</b> — прыгать</div><button class="touch-btn game-pause" id="pause-button">Ⅱ Пауза</button></div>';
 host.appendChild(hud);
 const overlay=document.createElement('div');overlay.className='game-overlay';overlay.innerHTML='<div class="overlay-panel"><div class="overlay-kicker">ЗИМНИЙ ДВОР</div><h1 id="overlay-title">Новогодняя история</h1><p id="overlay-text">Выбери персонажа и отправляйся собирать подарки!</p><div class="character-picker" id="character-picker" hidden><button class="character-choice selected" data-character="nikitka"><span class="character-preview nikitka-preview">Н</span><strong>Никитка</strong><small>Белая рубашка, галстук и чёрные брюки</small></button><button class="character-choice" data-character="milanka"><span class="character-preview milanka-preview">М</span><strong>Миланка</strong><small>Розовый кардиган, очки и светлая юбка</small></button></div><button class="touch-btn secondary-action" id="choose-character">Выбор персонажа</button><button class="touch-btn primary-action" id="overlay-action">Играть</button><button class="touch-btn menu-action" id="exit-menu" hidden>Выйти в меню</button></div></div>';
 host.appendChild(overlay);
 const controls=document.createElement('div');controls.id='controls';controls.innerHTML='<div class="control-pad"><button class="touch-btn control-btn" data-key="left" aria-label="Влево">‹</button><button class="touch-btn control-btn" data-key="right" aria-label="Вправо">›</button></div><button class="touch-btn control-btn jump-btn" data-key="jump" aria-label="Прыжок">↑</button>';host.appendChild(controls);
 const scoreNode=hud.querySelector('#score');
+const scoreRemainingNode=hud.querySelector('#score-remaining');
+const livesNode=hud.querySelector('#lives');
 const timeOfDayNode=hud.querySelector('#time-of-day');
 const pauseButton=hud.querySelector('#pause-button');
 const overlayTitle=overlay.querySelector('#overlay-title'),overlayText=overlay.querySelector('#overlay-text'),overlayAction=overlay.querySelector('#overlay-action');
@@ -3010,6 +3013,11 @@ function setGameState(next){
     overlayTitle.textContent='670 очков!';
     overlayText.textContent='Ты поймал напарника! Новогоднее приключение завершено.';
     overlayAction.textContent='Играть ещё раз';
+  }
+  if(next==='dead'){
+    overlayTitle.textContent='Игра окончена';
+    overlayText.textContent='Жизни закончились. Набрано очков: '+score+'. Попробуй ещё раз!';
+    overlayAction.textContent='Начать заново';
   }
   if(next!=='running')clearInputState();
 }
@@ -3231,9 +3239,10 @@ function spawnAnimalDrop(kind){
   const parachute=createParachuteFor(animal);
   parachute.name=kind==='cooper'?'CooperParachute':'KuzyaParachute';
   parachute.scale.setScalar(kind==='cooper'?.72:.69);
+  animalCatchPoseTimer=3.45;
   animalCharacters.push({
     ...animal,parachute,phase:'falling',age:0,startX,targetX:kind==='cooper'?-4.1:3.05,
-    targetZ:-1.12,speed:kind==='cooper'?4.1:4.45
+    targetZ:-1.12,speed:kind==='cooper'?4.1:4.45,biteTimer:0,damageApplied:false
   });
 }
 function checkAnimalMilestones(previousScore,nextScore){
@@ -3245,12 +3254,17 @@ function checkAnimalMilestones(previousScore,nextScore){
   }
 }
 function catchAnimal(animal){
-  if(animal.phase!=='falling'&&animal.phase!=='landed')return;
+  if(animal.phase!=='falling')return;
   if(animal.parachute?.parent){
     animal.root.remove(animal.parachute);disposeTransientObject(animal.parachute);animal.parachute=null;
   }
   animal.phase='running';animal.time=0;animal.root.position.y=0;
+  animalCatchPoseTimer=.85;
+  const previousScore=score;score+=50;updateScoreHud();
+  showScorePopup(50,animal.root.position.x,animal.root.position.y+1.55,animal.root.position.z,animal.kind==='cooper'?'mandarin':'gift');
+  if(score>previousScore)checkAnimalMilestones(previousScore,score);
   playAnimalVoice(animal.kind);
+  if(score>=TARGET_SCORE&&!scoreCelebrationTriggered)beginScoreCelebration();
 }
 function animateAnimalModel(animal,dt,moving){
   animal.time+=dt;
@@ -3270,7 +3284,8 @@ function animateAnimalModel(animal,dt,moving){
   }
 }
 function updateAnimalCharacters(dt){
-  for(const animal of animalCharacters){
+  for(let i=animalCharacters.length-1;i>=0;i--){
+    const animal=animalCharacters[i];
     if(animal.phase==='falling'){
       animal.age+=dt;
       const progress=Math.min(1,animal.age/3.25),ease=progress*progress*(3-2*progress);
@@ -3279,16 +3294,63 @@ function updateAnimalCharacters(dt){
       animal.root.rotation.z=Math.sin(animal.age*1.7)*.035;
       if(animal.parachute)animal.parachute.rotation.y=Math.sin(animal.age*1.1)*.08;
       animateAnimalModel(animal,dt,false);
-      if(progress>=1){
-        animal.root.position.y=0;animal.phase='landed';
+      // The player can catch the companion during the final part of its descent.
+      const dx=Math.abs(animal.root.position.x-hero.position.x);
+      const dz=Math.abs(animal.root.position.z-hero.position.z);
+      if(animal.root.position.y<1.5&&dx<1.35&&dz<1.2&&heroY<.82){
+        catchAnimal(animal);
+      }else if(progress>=1){
+        animal.root.position.y=0;
         if(animal.parachute?.parent){
           animal.root.remove(animal.parachute);disposeTransientObject(animal.parachute);animal.parachute=null;
         }
+        animal.phase='angry';animal.time=0;
+        playAnimalAngrySound(animal.kind);
       }
-    }else if(animal.phase==='landed'){
-      animateAnimalModel(animal,dt,false);
-      animal.root.position.y=Math.sin(animal.time*2.1)*.018;
-      animal.root.rotation.z=0;
+    }else if(animal.phase==='angry'){
+      const dx=hero.position.x-animal.root.position.x,dz=hero.position.z-animal.root.position.z;
+      const distance=Math.hypot(dx,dz);
+      if(distance>.72){
+        const step=Math.min(distance,animal.speed*1.18*dt);
+        animal.root.position.x+=dx/distance*step;
+        animal.root.position.z+=dz/distance*step;
+        animal.root.rotation.y=Math.atan2(dx,dz);
+        animal.root.position.y=Math.abs(Math.sin(animal.time*17))*.045;
+        animateAnimalModel(animal,dt,true);
+      }else if(heroY<1.15&&!animal.damageApplied){
+        animal.damageApplied=true;animal.phase='bite';animal.biteTimer=.42;
+        animal.root.position.y=0;
+        const previousScore=score;score-=50;updateScoreHud();
+        showScorePopup(-50,hero.position.x,heroY+2.45,hero.position.z,'alarm');
+        playAnimalBiteSound();playCartoonImpactSound();
+        reactionTimer=.55;reactionKind='animal';setFaceExpression('surprised');
+        torso.scale.set(.96,.91,.96);
+      }
+    }else if(animal.phase==='bite'){
+      animal.biteTimer-=dt;
+      animal.root.position.y=Math.sin(elapsed*28)*.035;
+      if(animal.biteTimer<=0){
+        animal.phase='escaping';animal.time=0;
+        animal.escapeDirection=animal.root.position.x>=hero.position.x?1:-1;
+        animal.targetX=animal.root.position.x+animal.escapeDirection*19;
+        animal.targetZ=animal.root.position.z-.15;
+        playAnimalVoice(animal.kind);
+      }
+    }else if(animal.phase==='escaping'){
+      const dx=animal.targetX-animal.root.position.x,dz=animal.targetZ-animal.root.position.z;
+      const distance=Math.hypot(dx,dz);
+      if(distance>.1){
+        const step=Math.min(distance,animal.speed*1.65*dt);
+        animal.root.position.x+=dx/distance*step;
+        animal.root.position.z+=dz/distance*step;
+        animal.root.rotation.y=Math.atan2(dx,dz);
+        animal.root.position.y=Math.abs(Math.sin(animal.time*18))*.045;
+        animateAnimalModel(animal,dt,true);
+      }
+      if(distance<=.1||Math.abs(animal.root.position.x)>22){
+        scene.remove(animal.root);disposeTransientObject(animal.root);
+        animalCharacters.splice(i,1);
+      }
     }else if(animal.phase==='running'){
       const dx=animal.targetX-animal.root.position.x,dz=animal.targetZ-animal.root.position.z;
       const distance=Math.hypot(dx,dz);
@@ -3301,8 +3363,7 @@ function updateAnimalCharacters(dt){
         animateAnimalModel(animal,dt,true);
       }else{
         animal.root.position.set(animal.targetX,0,animal.targetZ);
-        animal.phase='standing';
-        animal.time=0;
+        animal.phase='standing';animal.time=0;
       }
     }else if(animal.phase==='standing'){
       const dx=hero.position.x-animal.root.position.x,dz=hero.position.z-animal.root.position.z;
@@ -3310,14 +3371,8 @@ function updateAnimalCharacters(dt){
       animal.root.position.y=Math.sin(elapsed*1.8+(animal.kind==='cooper'?0:1.2))*.012;
       animateAnimalModel(animal,dt,false);
     }
-    if((animal.phase==='falling'&&animal.root.position.y<1.05)||animal.phase==='landed'){
-      const dx=Math.abs(animal.root.position.x-hero.position.x);
-      const dz=Math.abs(animal.root.position.z-hero.position.z);
-      if(dx<1.35&&dz<1.18&&heroY<.72)catchAnimal(animal);
-    }
   }
-}
-function clearAnimalCharacters(){
+}function clearAnimalCharacters(){
   for(const animal of animalCharacters){
     if(animal.parachute?.parent){
       animal.root.remove(animal.parachute);disposeTransientObject(animal.parachute);
@@ -3549,6 +3604,80 @@ function playFireworksSound(){
   gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.13,now+.045);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
   noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
 }
+function playWindGustSound(){
+  if(!gameAudioContext)return;
+  if(gameAudioContext.state!=='running'){
+    gameAudioContext.resume().then(()=>playWindGustSound()).catch(()=>{});
+    return;
+  }
+  const now=gameAudioContext.currentTime,sampleRate=gameAudioContext.sampleRate,duration=.82;
+  const buffer=gameAudioContext.createBuffer(1,Math.floor(sampleRate*duration),sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++){
+    const t=i/sampleRate;
+    const swell=Math.sin(Math.PI*t/duration)**.7;
+    data[i]=(Math.random()*2-1)*swell*(.75+.25*Math.sin(t*37));
+  }
+  const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
+  noise.buffer=buffer;filter.type='bandpass';filter.Q.value=.55;
+  filter.frequency.setValueAtTime(360,now);
+  filter.frequency.exponentialRampToValueAtTime(1250,now+.28);
+  filter.frequency.exponentialRampToValueAtTime(470,now+duration);
+  gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.095,now+.12);
+  gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+}
+function playAnimalAngrySound(kind){
+  if(!gameAudioContext)return;
+  if(gameAudioContext.state!=='running'){
+    gameAudioContext.resume().then(()=>playAnimalAngrySound(kind)).catch(()=>{});
+    return;
+  }
+  const now=gameAudioContext.currentTime;
+  if(kind==='cooper'){
+    const growl=gameAudioContext.createOscillator(),vibrato=gameAudioContext.createOscillator();
+    const vibratoGain=gameAudioContext.createGain(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
+    growl.type='sawtooth';growl.frequency.setValueAtTime(118,now);growl.frequency.exponentialRampToValueAtTime(78,now+.48);
+    vibrato.type='sine';vibrato.frequency.value=18;vibratoGain.gain.value=10;vibrato.connect(vibratoGain);vibratoGain.connect(growl.frequency);
+    filter.type='lowpass';filter.frequency.value=430;
+    gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.12,now+.07);
+    gain.gain.exponentialRampToValueAtTime(.0001,now+.55);
+    growl.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);
+    vibrato.start(now);growl.start(now);vibrato.stop(now+.58);growl.stop(now+.58);
+  }else{
+    const sampleRate=gameAudioContext.sampleRate,duration=.62;
+    const buffer=gameAudioContext.createBuffer(1,Math.floor(sampleRate*duration),sampleRate),data=buffer.getChannelData(0);
+    for(let i=0;i<data.length;i++){const t=i/sampleRate;data[i]=(Math.random()*2-1)*Math.min(1,t/.09)*(1-t/duration);}
+    const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
+    noise.buffer=buffer;filter.type='highpass';filter.frequency.value=920;
+    gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.105,now+.08);
+    gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+    noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+  }
+}
+function playAnimalBiteSound(){
+  if(!gameAudioContext)return;
+  if(gameAudioContext.state!=='running'){
+    gameAudioContext.resume().then(()=>playAnimalBiteSound()).catch(()=>{});
+    return;
+  }
+  const now=gameAudioContext.currentTime,sampleRate=gameAudioContext.sampleRate,duration=.2;
+  const buffer=gameAudioContext.createBuffer(1,Math.floor(sampleRate*duration),sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++){
+    const t=i/sampleRate;
+    data[i]=(Math.random()*2-1)*Math.exp(-t*24);
+  }
+  const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
+  noise.buffer=buffer;filter.type='lowpass';filter.frequency.value=1250;
+  gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.16,now+.012);
+  gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+  const thump=gameAudioContext.createOscillator(),thumpGain=gameAudioContext.createGain();
+  thump.type='triangle';thump.frequency.setValueAtTime(145,now);thump.frequency.exponentialRampToValueAtTime(68,now+.11);
+  thumpGain.gain.setValueAtTime(.0001,now);thumpGain.gain.linearRampToValueAtTime(.09,now+.01);
+  thumpGain.gain.exponentialRampToValueAtTime(.0001,now+.13);
+  thump.connect(thumpGain);thumpGain.connect(gameAudioContext.destination);thump.start(now);thump.stop(now+.14);
+}
+
 function playBoarEntranceSound(){
   if(!gameAudioContext)return;
   if(gameAudioContext.state!=='running'){gameAudioContext.resume().then(()=>playBoarEntranceSound()).catch(()=>{});return;}
@@ -3593,10 +3722,12 @@ function sayGameLine(text,pitch=1,rate=1,volume=.9,queue=false){
     const synth=window.speechSynthesis,voices=synth.getVoices();
     const maleName=/\bmale\b|муж|dmit|dmitry|pavel|павел|александр|alexandr|aleksandr|alexander|юрий|yuri|ivan|иван|михаил|mikhail|андрей|andrey|sergey|сергей|николай|nikolay|борис|boris|олег|oleg|максим|maxim|руслан|ruslan|евгений|evgeny/i;
     const preferred=voices.find(voice=>voice.lang&&voice.lang.toLowerCase().startsWith('ru')&&(voice.gender==='male'||maleName.test((voice.name||'')+' '+(voice.voiceURI||''))));
-    if(!preferred)return;
-    // Never cancel a line already in progress: browsers queue new utterances.
+    const fallback=voices.find(voice=>voice.lang&&voice.lang.toLowerCase().startsWith('ru'));
+    // If the preferred voice list is still loading on the first event, let the
+    // browser use its default voice rather than dropping the spoken line.
     const line=new SpeechSynthesisUtterance(text);
-    line.lang='ru-RU';line.pitch=pitch;line.rate=rate;line.volume=volume;line.voice=preferred;
+    line.lang='ru-RU';line.pitch=pitch;line.rate=rate;line.volume=volume;
+    if(preferred||fallback)line.voice=preferred||fallback;
     synth.speak(line);
   }catch(error){console.warn('Не удалось воспроизвести игровую реплику:',error);}
 }
@@ -3627,7 +3758,7 @@ let scoreCelebration=null,scoreCelebrationTriggered=false;
 overlayAction.addEventListener('click',()=>{
   unlockGameAudio();
   if(gameState==='ready'||gameState==='paused')setGameState('running');
-  else if(gameState==='won'){resetGameRun();setGameState('running');}
+  else if(gameState==='won'||gameState==='dead'){resetGameRun();setGameState('running');}
 });
 pauseButton.addEventListener('click',()=>{
   if(gameState==='running')setGameState('paused');
@@ -3636,7 +3767,41 @@ pauseButton.addEventListener('click',()=>{
 exitMenuButton.addEventListener('click',()=>{
   if(gameState==='paused')returnToMenu();
 });
-let score=0, spawnClock=0, elapsed=0, jumpVelocity=0, heroY=0, move=0, stepClock=0, slowTimer=0, slowSource='', boarHitTimer=0, boarKnockbackVelocity=0, boar=null, boarSpawnClock=0, boarSpawnInterval=8.5;
+const TARGET_SCORE=670;
+let score=0,lives=3,animalCatchPoseTimer=0,spawnClock=0,elapsed=0,jumpVelocity=0,heroY=0,move=0,stepClock=0,slowTimer=0,slowSource='',boarHitTimer=0,boarKnockbackVelocity=0,boar=null,boarSpawnClock=0,boarSpawnInterval=8.5;
+function updateScoreHud(){
+  scoreNode.textContent=String(score);
+  scoreNode.classList.toggle('score-negative',score<0);
+  scoreRemainingNode.textContent='ОСТАЛОСЬ: '+Math.max(0,TARGET_SCORE-score);
+  livesNode.textContent=lives>0?'♥ '.repeat(lives).trim():'0';
+}
+function setHeroDeadFace(dead){
+  face.eyes.forEach(eye=>{
+    let cross=eye.getObjectByName('GameOverCross');
+    if(!cross){
+      cross=new THREE.Group();cross.name='GameOverCross';
+      const outline=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
+      const ink=new THREE.MeshBasicMaterial({color:0x172b3b,toneMapped:false});
+      for(const angle of [-Math.PI/4,Math.PI/4]){
+        const back=new THREE.Mesh(new THREE.BoxGeometry(.205,.064,.035),outline);
+        back.rotation.z=angle;back.position.z=.155;cross.add(back);
+        const mark=new THREE.Mesh(new THREE.BoxGeometry(.17,.032,.042),ink);
+        mark.rotation.z=angle;mark.position.z=.18;cross.add(mark);
+      }
+      eye.add(cross);
+    }
+    cross.visible=dead;
+  });
+}
+function loseLife(){
+  if(gameState!=='running')return;
+  lives=Math.max(0,lives-1);
+  updateScoreHud();
+  if(lives===0){
+    setHeroDeadFace(true);
+    setGameState('dead');
+  }
+}
 let poleActor=null,poleWarning=null,poleWarningTimer=0,poleWarningDirection=1,poleEventClock=0,poleEventInterval=THREE.MathUtils.randFloat(19,27),poleSitTimer=0,poleKnockbackVelocity=0,poleDizzyVisual=null;
 let controlsReversedTimer=0,fizzyEffectTimer=0,fizzyEffectVisual=null,spawnInterval=1.55;
 const footprints=[];
@@ -3728,7 +3893,7 @@ function resetGameRun(){
     footprint.mesh.material.dispose();
   }
   footprints.length=0;
-  score=0;scoreNode.textContent='0';scoreNode.classList.remove('score-negative');
+  score=0;lives=3;animalCatchPoseTimer=0;updateScoreHud();setHeroDeadFace(false);
   removeBoar();removePoleActor();disposePoleWarning();disposePoleDizzyVisual();poleWarningTimer=0;boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);boarHitTimer=0;boarKnockbackVelocity=0;poleSitTimer=0;poleKnockbackVelocity=0;poleEventClock=0;poleEventInterval=THREE.MathUtils.randFloat(19,27);slowSource='';cactusSlowActive=false;boarSlowActive=false;clearHeroTint();removeStuckCactus();
   spawnClock=0;spawnInterval=THREE.MathUtils.randFloat(1.4,1.75);elapsed=0;jumpVelocity=0;heroY=0;move=0;stepClock=0;slowTimer=0;cactusSlowActive=false;boarSlowActive=false;clearHeroTint();removeStuckCactus();
   controlsReversedTimer=0;fizzyEffectTimer=0;disposeFizzyEffectVisual();
@@ -4311,6 +4476,14 @@ function animate(){
     hero.rotation.z=THREE.MathUtils.lerp(hero.rotation.z,0,Math.min(1,dt*7));
   }
   updatePoleDizzyVisual(dt);
+  if(animalCatchPoseTimer>0){
+    animalCatchPoseTimer=Math.max(0,animalCatchPoseTimer-dt);
+    const lift=THREE.MathUtils.clamp(animalCatchPoseTimer/.32,0,1);
+    arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,-1.12,Math.min(1,dt*13));
+    arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,1.12,Math.min(1,dt*13));
+    arms[0].rotation.x=THREE.MathUtils.lerp(arms[0].rotation.x,-.12*lift,Math.min(1,dt*10));
+    arms[1].rotation.x=THREE.MathUtils.lerp(arms[1].rotation.x,.12*lift,Math.min(1,dt*10));
+  }
   // Natural blinks at irregular intervals and tiny eye tracking toward movement.
   const blinkCycle=(elapsed+(selectedCharacter==='milanka'?.7:0))%4.2;
   const blink=blinkCycle<.16?Math.sin((blinkCycle/.16)*Math.PI):0;
@@ -4415,7 +4588,7 @@ function animate(){
     const boarDz=Math.abs(runner.group.position.z-hero.position.z);
     if(!runner.hit&&boarDx<1.18&&boarDz<.84&&heroY<.72&&boarHitTimer<=0){
       runner.hit=true;boarHitTimer=1;reactionTimer=1;reactionKind='boar';
-      setFaceExpression('surprised');torso.scale.set(.94,.88,.94);
+      setFaceExpression('surprised');torso.scale.set(.94,.88,.94);loseLife();
       boarKnockbackVelocity=runner.direction*3.4;
       boarImpactEffect(hero.position.x,heroY+.85,hero.position.z,runner.direction);
       playCartoonImpactSound();
@@ -4443,7 +4616,7 @@ function animate(){
     if(!runner.hit&&dx<1.55&&dz<1.48&&poleSitTimer<=0){
       runner.hit=true;poleSitTimer=5;heroY=0;jumpVelocity=0;jumpPoseTimer=0;
       reactionTimer=.65;reactionKind='pole';setFaceExpression('surprised');
-      poleKnockbackVelocity=runner.direction*9.5;
+      poleKnockbackVelocity=runner.direction*9.5;loseLife();
       boarImpactEffect(hero.position.x,.95,hero.position.z,runner.direction);
       playCartoonImpactSound();playDizzySound();
     }
@@ -4491,7 +4664,7 @@ function animate(){
       else{
         if(type==='icicle'){setHeroTint(0x75d9f4,1);playIceCrackSound();}
         const points=type==='gift'||type==='sushi'||type==='nuggets'?15:type==='mandarin'?10:type==='soda'?-5:type==='alarm'?-10:-20;
-        const previousScore=score;score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);
+        const previousScore=score;score+=points;updateScoreHud();
         if(points>0)checkAnimalMilestones(previousScore,score);
         if(type==='gift'||type==='mandarin')playMagicPickupSound(type);
         if(type==='sushi'||type==='nuggets')playEatingSound(type);
