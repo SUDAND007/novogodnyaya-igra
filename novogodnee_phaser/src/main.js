@@ -1300,6 +1300,18 @@ function staticMaterialKey(material){
     material.alphaMap?.uuid??'',material.emissiveMap?.uuid??''
   ].join('|');
 }
+// Keep indexed geometry whenever its attributes are compatible. Only fall back to
+// non-indexed geometry for a genuinely mixed/incompatible batch.
+function mergeGeometriesWithIndexFallback(geometries,useGroups=false){
+  let merged=null;
+  try{merged=mergeGeometries(geometries,useGroups);}catch{}
+  if(merged)return merged;
+  const compatible=geometries.map(geometry=>
+    geometry.index?geometry.toNonIndexed():geometry.clone()
+  );
+  try{return mergeGeometries(compatible,useGroups);}
+  finally{compatible.forEach(geometry=>geometry.dispose());}
+}
 function collapseStaticModel(group,name){
   group.updateMatrixWorld(true);
   const inverseRoot=group.matrixWorld.clone().invert();
@@ -1310,16 +1322,9 @@ function collapseStaticModel(group,name){
       if(!sharedGeometrySet.has(object.geometry))sourceGeometries.add(object.geometry);
       const material=Array.isArray(object.material)?object.material[0]:object.material;
       const key=staticMaterialKey(material);
-      let source=object.geometry.clone();
+      const source=object.geometry.clone();
       const relativeMatrix=inverseRoot.clone().multiply(object.matrixWorld);
       source.applyMatrix4(relativeMatrix);
-      // Car materials are untextured, so standardize every part to non-indexed
-      // position/normal attributes. This allows extruded shells and indexed trim
-      // to merge reliably despite their different source geometry formats.
-      if(source.index){
-        const expanded=source.toNonIndexed();
-        source.dispose();source=expanded;
-      }
       const geometry=new THREE.BufferGeometry();
       geometry.setAttribute('position',source.attributes.position.clone());
       if(source.attributes.normal)geometry.setAttribute('normal',source.attributes.normal.clone());
@@ -1327,6 +1332,7 @@ function collapseStaticModel(group,name){
       const uv=source.getAttribute('uv');
       if(uv)geometry.setAttribute('uv',uv.clone());
       else geometry.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(source.attributes.position.count*2),2));
+      if(source.index)geometry.setIndex(source.index.clone());
       source.dispose();
       temporaryGeometries.add(geometry);
       let bucket=buckets.get(key);
@@ -1335,22 +1341,42 @@ function collapseStaticModel(group,name){
     });
     const materials=[];
     for(const bucket of buckets.values()){
-      const merged=mergeGeometries(bucket.geometries,false);
+      const merged=mergeGeometriesWithIndexFallback(bucket.geometries,false);
       bucket.geometries.forEach(geometry=>{geometry.dispose();temporaryGeometries.delete(geometry);});
       if(!merged)throw new Error('Не удалось объединить части автомобиля.');
       merged.computeBoundingSphere();
       chunks.push(merged);materials.push(bucket.material);
     }
     if(!chunks.length)return group;
-    const combined=mergeGeometries(chunks,true);
-    if(!combined)throw new Error('Не удалось собрать общий меш автомобиля.');
+    // Keep indexed and non-indexed material groups separate only when necessary.
+    // In the usual case all batches remain indexed and still become one mesh.
+    const indexedChunks=[],indexedMaterials=[],plainChunks=[],plainMaterials=[];
+    for(let i=0;i<chunks.length;i++){
+      if(chunks[i].index){indexedChunks.push(chunks[i]);indexedMaterials.push(materials[i]);}
+      else{plainChunks.push(chunks[i]);plainMaterials.push(materials[i]);}
+    }
+    const finalBatches=[];
+    if(indexedChunks.length){
+      const combined=mergeGeometries(indexedChunks,true);
+      if(!combined)throw new Error('Не удалось собрать индексированный меш автомобиля.');
+      combined.computeBoundingSphere();finalBatches.push({geometry:combined,materials:indexedMaterials});
+    }
+    if(plainChunks.length){
+      const combined=mergeGeometries(plainChunks,true);
+      if(!combined)throw new Error('Не удалось собрать совместимый меш автомобиля.');
+      combined.computeBoundingSphere();finalBatches.push({geometry:combined,materials:plainMaterials});
+    }
     chunks.forEach(geometry=>geometry.dispose());chunks.length=0;
-    combined.computeBoundingSphere();
     group.clear();
     sourceGeometries.forEach(geometry=>geometry.dispose());
-    const mesh=new THREE.Mesh(combined,materials);
-    mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;
-    group.add(mesh);group.name=name;
+    for(let i=0;i<finalBatches.length;i++){
+      const batch=finalBatches[i];
+      const mesh=new THREE.Mesh(batch.geometry,batch.materials);
+      mesh.name=name+(finalBatches.length>1?'_'+i:'');
+      mesh.castShadow=true;mesh.receiveShadow=true;
+      group.add(mesh);
+    }
+    group.name=name;
     return group;
   }catch(error){
     temporaryGeometries.forEach(geometry=>geometry.dispose());
@@ -1365,12 +1391,8 @@ function collapseStaticModel(group,name){
 // Merge only direct, non-animated mesh parts of a moving rig. Pivot groups remain
 // separate, so heads, arms, legs and tails keep all their existing animations.
 function prepareMergeGeometry(object,inverseRoot){
-  let source=object.geometry.clone();
+  const source=object.geometry.clone();
   source.applyMatrix4(inverseRoot.clone().multiply(object.matrixWorld));
-  if(source.index){
-    const expanded=source.toNonIndexed();
-    source.dispose();source=expanded;
-  }
   const position=source.getAttribute('position');
   if(!position){source.dispose();return null;}
   const geometry=new THREE.BufferGeometry();
@@ -1380,6 +1402,7 @@ function prepareMergeGeometry(object,inverseRoot){
   const uv=source.getAttribute('uv');
   if(uv)geometry.setAttribute('uv',uv.clone());
   else geometry.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(position.count*2),2));
+  if(source.index)geometry.setIndex(source.index.clone());
   source.dispose();
   return geometry;
 }
@@ -1418,7 +1441,7 @@ function collapseDirectStaticMeshes(group,name,excluded=[],log=true,disposeUnuse
       continue;
     }
     let merged=null;
-    try{merged=mergeGeometries(bucket.geometries,false);}
+    try{merged=mergeGeometriesWithIndexFallback(bucket.geometries,false);}
     catch(error){console.warn(name+' merge skipped for one material group.',error);}
     bucket.geometries.forEach(geometry=>geometry.dispose());
     if(!merged)continue;
