@@ -226,3 +226,149 @@ body { min-width:320px; background:radial-gradient(ellipse at 50% 18%,#a7dcf7,#3
   .touch-btn.control-btn { width:46px;height:46px;min-width:46px; }
   .touch-btn.jump-btn { width:52px;height:52px;min-width:52px; }
 }
+
+
+/* Final layout correction: hidden menu actions stay hidden, and controls never collide. */
+.menu-action[hidden],
+#exit-menu[hidden],
+.character-picker[hidden] {
+  display:none !important;
+}
+#controls {
+  display:none !important;
+  position:absolute !important;
+  left:0 !important;
+  right:0 !important;
+  bottom:max(12px,env(safe-area-inset-bottom)) !important;
+  inset-inline:0 !important;
+  width:100% !important;
+  height:auto !important;
+  padding:0 clamp(12px,2.4vw,24px) !important;
+  box-sizing:border-box !important;
+  align-items:end !important;
+  justify-content:space-between !important;
+  gap:12px !important;
+  pointer-events:none !important;
+}
+@media (pointer:coarse) {
+  #controls { display:flex !important; }
+}
+#controls .control-pad {
+  display:flex !important;
+  flex:0 0 auto !important;
+  align-items:center !important;
+  justify-content:center !important;
+  gap:clamp(7px,1.3vw,12px) !important;
+  padding:5px !important;
+  min-width:0 !important;
+  border-radius:17px !important;
+}
+#controls .touch-btn.control-btn {
+  display:grid !important;
+  flex:0 0 auto !important;
+  place-items:center !important;
+  width:clamp(43px,5.2vw,52px) !important;
+  height:clamp(43px,5.2vw,52px) !important;
+  min-width:0 !important;
+  max-width:52px !important;
+  margin:0 !important;
+  padding:0 !important;
+  border-radius:14px !important;
+  font-size:clamp(25px,3vw,32px) !important;
+  line-height:1 !important;
+}
+#controls .touch-btn.jump-btn {
+  width:clamp(48px,5.8vw,58px) !important;
+  height:clamp(48px,5.8vw,58px) !important;
+  max-width:58px !important;
+  border-radius:17px !important;
+  font-size:clamp(25px,3vw,30px) !important;
+}
+.hud {
+  gap:8px !important;
+  align-items:flex-start !important;
+}
+.hud-card {
+  flex:0 1 auto !important;
+  min-width:0 !important;
+  max-width:min(42vw,190px) !important;
+  padding:7px 10px !important;
+}
+.hud-actions {
+  flex:0 0 auto !important;
+  min-width:0 !important;
+  gap:6px !important;
+}
+.hud-help {
+  max-width:min(40vw,260px) !important;
+  padding:7px 9px !important;
+  font-size:clamp(8px,.85vw,10px) !important;
+}
+.touch-btn.game-pause {
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-content:center !important;
+  width:auto !important;
+  min-width:82px !important;
+  max-width:120px !important;
+  height:32px !important;
+  padding:0 9px !important;
+  margin:0 !important;
+  font-size:11px !important;
+  white-space:nowrap !important;
+}
+.overlay-panel {
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:center !important;
+  gap:8px !important;
+  width:min(500px,calc(100% - 24px)) !important;
+  max-height:calc(100% - 24px) !important;
+  overflow-y:auto !important;
+  padding:clamp(16px,3vh,26px) clamp(14px,3vw,26px) !important;
+}
+.overlay-panel h1 { margin:5px 0 2px !important; }
+.overlay-panel p { margin:0 auto 8px !important; }
+.overlay-panel #choose-character,
+.overlay-panel #overlay-action,
+.overlay-panel #exit-menu {
+  display:flex !important;
+  flex:0 0 auto !important;
+  align-items:center !important;
+  justify-content:center !important;
+  width:min(230px,100%) !important;
+  min-width:0 !important;
+  height:42px !important;
+  margin:0 !important;
+  padding:0 12px !important;
+  line-height:1 !important;
+  border-radius:12px !important;
+  white-space:nowrap !important;
+}
+.overlay-panel #exit-menu[hidden] { display:none !important; }
+.overlay-panel .character-picker {
+  width:100% !important;
+  max-width:390px !important;
+  margin:8px 0 !important;
+  gap:8px !important;
+}
+.overlay-panel .character-choice {
+  min-width:0 !important;
+  padding:9px 7px !important;
+}
+@media (orientation:landscape) and (max-height:520px) {
+  #controls { bottom:7px !important; padding-inline:10px !important; }
+  #controls .touch-btn.control-btn { width:42px !important;height:42px !important; }
+  #controls .touch-btn.jump-btn { width:46px !important;height:46px !important; }
+  .hud { top:7px !important;left:9px !important;right:9px !important; }
+  .hud-card { padding:5px 8px !important; }
+  .hud-value { font-size:20px !important; }
+  .time-of-day { margin-top:3px !important; }
+  .overlay-panel { max-height:calc(100% - 12px) !important;gap:5px !important;padding:10px 14px !important; }
+  .overlay-panel p { font-size:12px !important; }
+  .overlay-panel #choose-character,.overlay-panel #overlay-action,.overlay-panel #exit-menu { height:36px !important; }
+}
+@media (max-width:520px) {
+  .hud-help { display:none !important; }
+  .hud-card { max-width:48vw !important; }
+}
