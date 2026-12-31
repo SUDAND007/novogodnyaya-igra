@@ -396,6 +396,8 @@ function getSphereGeometry(radius,widthSegments=28,heightSegments=20){
   }
   return geometry;
 }
+const cactusSpineGeometry=new THREE.ConeGeometry(.012,.085,5);
+sharedGeometrySet.add(cactusSpineGeometry);
 
 // Continuous lower snow floor: the playable courtyard and all space beyond its former edges.
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(240,160),groundSnowMat);
@@ -2648,7 +2650,7 @@ function makeItem(type,x,y,z){
   const body=new THREE.Mesh(new THREE.CylinderGeometry(.19,.23,.92,20,5),green);body.position.y=.48;body.castShadow=true;g.add(body);
   const crown=new THREE.Mesh(new THREE.SphereGeometry(.19,18,12),green);crown.position.y=.94;g.add(crown);
   for(const side of [-1,1]){const arm=new THREE.Mesh(new THREE.CylinderGeometry(.075,.105,.42,14,3),green);arm.position.set(side*.24,.57,0);arm.rotation.z=side*.95;g.add(arm);const tip=new THREE.Mesh(new THREE.SphereGeometry(.085,12,8),green);tip.position.set(side*.39,.73,0);g.add(tip);}
-  for(let row=0;row<5;row++)for(let col=0;col<8;col++){const a=col/8*Math.PI*2+(row%2)*.2,y=.18+row*.16;const spine=new THREE.Mesh(new THREE.ConeGeometry(.012,.085,5),light);spine.position.set(Math.cos(a)*.205,y,Math.sin(a)*.205);spine.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(Math.cos(a),.25,Math.sin(a)).normalize());g.add(spine);}
+  for(let row=0;row<5;row++)for(let col=0;col<8;col++){const a=col/8*Math.PI*2+(row%2)*.2,y=.18+row*.16;const spine=new THREE.Mesh(cactusSpineGeometry,light);spine.position.set(Math.cos(a)*.205,y,Math.sin(a)*.205);spine.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(Math.cos(a),.25,Math.sin(a)).normalize());g.add(spine);}
   const flower=new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),mat(0xd83e50,.4));flower.position.y=1.12;g.add(flower);
   for(let j=0;j<5;j++){const a=j*Math.PI*2/5,p=new THREE.Mesh(getSphereGeometry(.045,10,7),mat(0xffd66b,.55));p.position.set(Math.cos(a)*.09,1.12+Math.sin(a)*.06,Math.sin(a)*.09);g.add(p);}
   const potBody=new THREE.Mesh(new THREE.CylinderGeometry(.25,.19,.3,18),pot);potBody.position.y=-.12;g.add(potBody);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.07,18),rimMat);rim.position.y=.055;g.add(rim);
@@ -2670,7 +2672,7 @@ function makeItem(type,x,y,z){
 function burstEffect(type,x,y,z){
  const colors=type==='gift'?[0xffe2a0,0xff6d7d,0xffffff]:type==='mandarin'?[0xffa13d,0xffd16c,0x6da85b]:type==='cactus'?[0x70e69a,0xffd66b,0xff6b78]:type==='alarm'?[0xffd36b,0xff9d42,0xffffff]:type==='soda'?[0xffe36e,0x9ce8ff,0xffffff]:type==='sushi'?[0xf28b70,0xf5f0e2,0x7db487]:type==='nuggets'?[0xffd179,0xe89b3a,0xffffff]:[0xa9eaff,0xffffff,0x78bddd];
  const group=new THREE.Group();group.position.set(x,y,z);scene.add(group);
- for(let i=0;i<(type==='icicle'?14:18);i++){const p=new THREE.Mesh(new THREE.SphereGeometry(.05,7,6),new THREE.MeshBasicMaterial({color:colors[i%colors.length],transparent:true}));const a=Math.random()*Math.PI*2;p.userData.velocity=new THREE.Vector3(Math.cos(a)*(1+Math.random()),.8+Math.random()*2,Math.sin(a)*(1+Math.random()));group.add(p);}
+ for(let i=0;i<(type==='icicle'?14:18);i++){const p=new THREE.Mesh(getSphereGeometry(.05,7,6),new THREE.MeshBasicMaterial({color:colors[i%colors.length],transparent:true}));const a=Math.random()*Math.PI*2;p.userData.velocity=new THREE.Vector3(Math.cos(a)*(1+Math.random()),.8+Math.random()*2,Math.sin(a)*(1+Math.random()));group.add(p);}
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.35,.035,7,24),new THREE.MeshBasicMaterial({color:colors[0],transparent:true,opacity:.85}));ring.rotation.x=Math.PI/2;group.add(ring);
  activeEffects.push({group,age:0,duration:.55});
 }
@@ -5811,7 +5813,7 @@ function animate(){
     if(fx.age>=fx.duration){
       scene.remove(fx.group);
       if(fx.simple){fx.group.material.map?.dispose();fx.group.material.dispose();}
-      else fx.group.traverse(o=>{if(o.material)o.material.dispose();if(o.geometry)o.geometry.dispose();});
+      else disposeTransientObject(fx.group);
       activeEffects.splice(i,1);
     }
   }
