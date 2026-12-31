@@ -2223,8 +2223,9 @@ shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.015,4);scene.add(shadow);
 
 const items=[];
 const animalCharacters=[];
-let petrykEvent=null,petrykEventClock=12,petrykEventInterval=THREE.MathUtils.randFloat(24,30);
+let petrykEvent=null,petrykEventClock=12,petrykEventInterval=THREE.MathUtils.randFloat(18,28);
 const petrykProjectiles=[];
+let petrykOriginalAudio=null;
 const animalMilestonesTriggered=new Set();
 let windClock=5.5;
 const itemMaterials={gift:mat(0xc83e50,.42,.06),mandarin:mat(0xff8a20,.62),icicle:new THREE.MeshPhysicalMaterial({color:0x9fe5f5,roughness:.12,metalness:.08,transparent:true,opacity:.9,transmission:.22,clearcoat:1}),cactus:mat(0x278b58,.78),alarm:mat(0xd5a93f,.34,.28)};
@@ -3340,7 +3341,23 @@ function createPetrykRabbit(direction){
   return {root,cabbage,legs,head};
 }
 function playPetrykCall(){
-  sayGameLine('Пеетрик, капусточка-а-а!',1.16,.78,1);
+  // Original clip credited to Stanislav Dudik, hosted by Pika's report.
+  // It is streamed as audio from the source MP4; speech synthesis is a fallback.
+  if(!petrykOriginalAudio){
+    petrykOriginalAudio=new Audio('https://pika.net.ua/wp-content/uploads/2026/11/petryk.mp4');
+    petrykOriginalAudio.preload='auto';
+    petrykOriginalAudio.volume=.94;
+  }
+  try{
+    petrykOriginalAudio.pause();
+    try{petrykOriginalAudio.currentTime=0;}catch{}
+    const playback=petrykOriginalAudio.play();
+    if(playback&&typeof playback.catch==='function'){
+      playback.catch(()=>sayGameLine('Пеетрик, капусточка-а-а!',1.16,.78,1));
+    }
+  }catch(error){
+    sayGameLine('Пеетрик, капусточка-а-а!',1.16,.78,1);
+  }
 }
 function playCabbageThrowSound(){
   if(!gameAudioContext)return;
@@ -3361,18 +3378,32 @@ function playCabbageThrowSound(){
   noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
 }
 function startPetrykEvent(roadScreenLimit){
-  const direction=Math.random()<.5?1:-1;
+  // Four random entrances: ground level from either side or either upper corner.
+  const fromLeft=Math.random()<.5;
+  const direction=fromLeft?1:-1;
+  const isTop=Math.random()<.5;
   const rabbit=createPetrykRabbit(direction);
-  const startX=-direction*(roadScreenLimit+1.45);
-  const targetX=-direction*(roadScreenLimit-1.85);
-  rabbit.root.position.set(startX,0,3.98);scene.add(rabbit.root);
-  petrykEvent={...rabbit,direction,startX,targetX,phase:'enter',age:0};
+  const spawnZ=3.98;
+  let startX,targetX,startY=0,targetY=0;
+  if(isTop){
+    camera.updateMatrixWorld(true);
+    const edge=pointOnSpawnPlane(fromLeft?-1.12:1.12,.48,spawnZ);
+    const inside=pointOnSpawnPlane(fromLeft?-.78:.78,.48,spawnZ);
+    startX=edge.x;targetX=inside.x;
+    startY=edge.y;targetY=inside.y;
+  }else{
+    startX=fromLeft?-(roadScreenLimit+1.45):(roadScreenLimit+1.45);
+    targetX=fromLeft?-(roadScreenLimit-1.85):(roadScreenLimit-1.85);
+  }
+  rabbit.root.position.set(startX,startY,spawnZ);
+  scene.add(rabbit.root);
+  petrykEvent={...rabbit,direction,startX,targetX,startY,targetY,isTop,phase:'enter',age:0};
 }
 function updatePetrykEvent(dt,roadScreenLimit){
   if(!petrykEvent&&!petrykProjectiles.length){
     petrykEventClock+=dt;
     if(petrykEventClock>=petrykEventInterval&&!boar&&!poleActor&&poleWarningTimer<=0){
-      petrykEventClock=0;petrykEventInterval=THREE.MathUtils.randFloat(25,34);
+      petrykEventClock=0;petrykEventInterval=THREE.MathUtils.randFloat(18,28);
       startPetrykEvent(roadScreenLimit);
     }
   }
@@ -3380,52 +3411,101 @@ function updatePetrykEvent(dt,roadScreenLimit){
   const event=petrykEvent;event.age+=dt;
   if(event.phase==='enter'){
     const distance=event.targetX-event.root.position.x;
-    const step=Math.sign(distance)*Math.min(Math.abs(distance),5.0*dt);
+    const step=Math.sign(distance)*Math.min(Math.abs(distance),event.isTop?4.1*dt:5.0*dt);
     event.root.position.x+=step;
-    event.root.position.y=Math.abs(Math.sin(event.age*15))*.055;
+    event.root.position.y=THREE.MathUtils.lerp(event.root.position.y,event.targetY,Math.min(1,dt*5))+
+      Math.sin(event.age*13)*(event.isTop?.035:.055);
     event.legs.forEach((leg,index)=>{leg.rotation.x=Math.sin(event.age*15+(index%2)*Math.PI)*.52;});
-    if(Math.abs(distance)<.04){event.root.position.x=event.targetX;event.phase='call';event.age=0;playPetrykCall();}
+    if(Math.abs(distance)<.04){
+      event.root.position.x=event.targetX;event.root.position.y=event.targetY;
+      event.phase='call';event.age=0;playPetrykCall();
+    }
   }else if(event.phase==='call'){
-    event.root.position.y=Math.sin(event.age*4)*.018;
-    if(event.age>=1.05){
+    event.root.position.y=event.targetY+Math.sin(event.age*4)*.025;
+    if(event.age>=(event.isTop?.88:1.02)){
       const worldPosition=new THREE.Vector3(),worldQuaternion=new THREE.Quaternion();
       event.cabbage.getWorldPosition(worldPosition);event.cabbage.getWorldQuaternion(worldQuaternion);
       event.root.remove(event.cabbage);scene.add(event.cabbage);
-      worldPosition.x+=event.direction*.22;worldPosition.y=2.66;worldPosition.z=3.98;
       event.cabbage.position.copy(worldPosition);event.cabbage.quaternion.copy(worldQuaternion);
-      petrykProjectiles.push({mesh:event.cabbage,direction:event.direction,age:0,hit:false});
+
+      // Choose a real 3D arc aimed toward the player, with occasional high fly-past throws.
+      const throwDirection=Math.sign(hero.position.x-worldPosition.x)||event.direction;
+      const flyPast=Math.random()<.34;
+      const flightTime=THREE.MathUtils.randFloat(event.isTop?.92:.62,event.isTop?1.48:1.12);
+      const target=new THREE.Vector3(
+        hero.position.x+(flyPast?throwDirection*THREE.MathUtils.randFloat(2.0,3.1):THREE.MathUtils.randFloat(-1.05,1.05)),
+        heroY+(flyPast?THREE.MathUtils.randFloat(2.15,2.85):THREE.MathUtils.randFloat(.95,1.45)),
+        hero.position.z+THREE.MathUtils.randFloat(-.42,.42)
+      );
+      const gravity=9.8;
+      const velocity=target.sub(worldPosition).multiplyScalar(1/flightTime);
+      velocity.y+=.5*gravity*flightTime;
+      petrykProjectiles.push({mesh:event.cabbage,velocity,gravity,age:0,hit:false,flyPast});
       event.cabbage=null;playCabbageThrowSound();
       event.phase='exit';event.age=0;
     }
   }else if(event.phase==='exit'){
     event.root.position.x-=event.direction*6.2*dt;
-    event.root.position.y=Math.abs(Math.sin(event.age*15))*.045;
+    event.root.position.y=event.targetY+Math.abs(Math.sin(event.age*15))*.045;
     event.legs.forEach((leg,index)=>{leg.rotation.x=Math.sin(event.age*15+(index%2)*Math.PI)*.48;});
     if((event.direction>0&&event.root.position.x<=event.startX)||(event.direction<0&&event.root.position.x>=event.startX)){
       scene.remove(event.root);disposeTransientObject(event.root);petrykEvent=null;
     }
   }
 }
+function breakPetrykCabbage(projectile){
+  const burst=new THREE.Group();
+  burst.position.copy(projectile.mesh.position);burst.position.y=.12;
+  const colors=[0x82b84e,0x9acb59,0xb4d878,0x6f9e3c];
+  for(let i=0;i<9;i++){
+    const leaf=new THREE.Mesh(
+      new THREE.SphereGeometry(.15,10,8),
+      mat(colors[i%colors.length],.92)
+    );
+    leaf.scale.set(.9,.22,.82);
+    leaf.position.set((Math.random()-.5)*.24,.05, (Math.random()-.5)*.24);
+    leaf.userData.velocity=new THREE.Vector3(
+      THREE.MathUtils.randFloatSpread(4.4),
+      THREE.MathUtils.randFloat(1.3,3.8),
+      THREE.MathUtils.randFloatSpread(3.4)
+    );
+    burst.add(leaf);
+  }
+  scene.add(burst);activeEffects.push({group:burst,age:0,duration:.78});
+  playCartoonImpactSound();
+}
 function updatePetrykProjectiles(dt,roadScreenLimit){
   for(let i=petrykProjectiles.length-1;i>=0;i--){
     const projectile=petrykProjectiles[i];
     projectile.age+=dt;
-    projectile.mesh.position.x+=projectile.direction*11.8*dt;
-    projectile.mesh.position.y=2.66+Math.sin(projectile.age*8)*.045;
+    projectile.velocity.y-=projectile.gravity*dt;
+    projectile.mesh.position.addScaledVector(projectile.velocity,dt);
     projectile.mesh.rotation.x+=dt*2.5;
     projectile.mesh.rotation.y+=dt*2.1;
     projectile.mesh.rotation.z+=dt*1.7;
+
     const dx=Math.abs(projectile.mesh.position.x-hero.position.x);
+    const dy=projectile.mesh.position.y-(heroY+1.2);
     const dz=Math.abs(projectile.mesh.position.z-hero.position.z);
-    if(!projectile.hit&&dx<.70&&dz<.82&&heroY>.34&&heroY<2.1){
+    if(!projectile.hit&&dx<.72&&dz<.78&&dy>-.78&&dy<1.02){
       projectile.hit=true;
-      score-=25;updateScoreHud();
-      showScorePopup(-25,hero.position.x,heroY+2.55,hero.position.z,'animalPenalty');
+      loseLife();
       playCartoonImpactSound();
-      reactionTimer=.48;reactionKind='animal';setFaceExpression('surprised');
+      reactionTimer=.52;reactionKind='animal';setFaceExpression('surprised');
+      scene.remove(projectile.mesh);disposeTransientObject(projectile.mesh);
+      petrykProjectiles.splice(i,1);
+      continue;
     }
-    if(Math.abs(projectile.mesh.position.x)>roadScreenLimit+2.2||projectile.age>5){
-      scene.remove(projectile.mesh);disposeTransientObject(projectile.mesh);petrykProjectiles.splice(i,1);
+    if(projectile.mesh.position.y<=.24&&projectile.velocity.y<0){
+      breakPetrykCabbage(projectile);
+      scene.remove(projectile.mesh);disposeTransientObject(projectile.mesh);
+      petrykProjectiles.splice(i,1);
+      continue;
+    }
+    if(Math.abs(projectile.mesh.position.x)>roadScreenLimit+3.0||
+       Math.abs(projectile.mesh.position.z)>11.5||projectile.age>5.5){
+      scene.remove(projectile.mesh);disposeTransientObject(projectile.mesh);
+      petrykProjectiles.splice(i,1);
     }
   }
 }
@@ -4046,7 +4126,7 @@ function resetGameRun(){
   items.length=0;
   clearAnimalCharacters();
   clearPetrykEvent();clearPetrykProjectiles();
-  petrykEventClock=10;petrykEventInterval=THREE.MathUtils.randFloat(24,30);
+  petrykEventClock=10;petrykEventInterval=THREE.MathUtils.randFloat(18,28);
   resetScoreCelebration();
   for(const fx of activeEffects){
     scene.remove(fx.group);
