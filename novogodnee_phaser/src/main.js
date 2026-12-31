@@ -2982,6 +2982,7 @@ function updateDayNight(nowSeconds){
 function setGameState(next){
   const wasRunning=gameState==='running';
   gameState=next;staticFrameRendered=false;
+  pauseButton.hidden=next==='dead'||next==='won';
   if(next!=='running'){
     if(boar?.runSound){stopQuietMovementLoop(boar.runSound);boar.runSound=null;}
     if(poleActor?.rollSound){stopQuietMovementLoop(poleActor.rollSound);poleActor.rollSound=null;}
@@ -3311,7 +3312,7 @@ function updateAnimalCharacters(dt){
       const dx=hero.position.x-animal.root.position.x,dz=hero.position.z-animal.root.position.z;
       const distance=Math.hypot(dx,dz);
       if(distance>.72){
-        const step=Math.min(distance,animal.speed*1.18*dt);
+        const step=Math.min(distance,Math.max(7.4,animal.speed*1.8)*dt);
         animal.root.position.x+=dx/distance*step;
         animal.root.position.z+=dz/distance*step;
         animal.root.rotation.y=Math.atan2(dx,dz);
@@ -3334,7 +3335,6 @@ function updateAnimalCharacters(dt){
         animal.escapeDirection=animal.root.position.x>=hero.position.x?1:-1;
         animal.targetX=animal.root.position.x+animal.escapeDirection*19;
         animal.targetZ=animal.root.position.z-.15;
-        playAnimalVoice(animal.kind);
       }
     }else if(animal.phase==='escaping'){
       const dx=animal.targetX-animal.root.position.x,dz=animal.targetZ-animal.root.position.z;
