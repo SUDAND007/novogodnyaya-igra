@@ -1045,11 +1045,22 @@ function collapseStaticModel(group,name){
       if(!sharedGeometrySet.has(object.geometry))sourceGeometries.add(object.geometry);
       const material=Array.isArray(object.material)?object.material[0]:object.material;
       const key=staticMaterialKey(material);
-      const geometry=object.geometry.clone();
-      temporaryGeometries.add(geometry);
+      let source=object.geometry.clone();
       const relativeMatrix=inverseRoot.clone().multiply(object.matrixWorld);
-      geometry.applyMatrix4(relativeMatrix);
-      if(geometry.groups?.length)geometry.clearGroups();
+      source.applyMatrix4(relativeMatrix);
+      // Car materials are untextured, so standardize every part to non-indexed
+      // position/normal attributes. This allows extruded shells and indexed trim
+      // to merge reliably despite their different source geometry formats.
+      if(source.index){
+        const expanded=source.toNonIndexed();
+        source.dispose();source=expanded;
+      }
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',source.attributes.position.clone());
+      if(source.attributes.normal)geometry.setAttribute('normal',source.attributes.normal.clone());
+      else geometry.computeVertexNormals();
+      source.dispose();
+      temporaryGeometries.add(geometry);
       let bucket=buckets.get(key);
       if(!bucket){bucket={material,geometries:[]};buckets.set(key,bucket);}
       bucket.geometries.push(geometry);
