@@ -2324,7 +2324,7 @@ function showWindGust(x,y,z,direction){
   arrow.position.set(direction*1.43,0,0);
   arrow.userData.baseOpacity=.78;
   group.add(arrow);
-  for(let i=0;i<9;i++){
+  for(let i=0;i<15;i++){
     const flake=new THREE.Mesh(new THREE.SphereGeometry(THREE.MathUtils.randFloat(.035,.075),7,6),new THREE.MeshBasicMaterial({color:0xf4fcff,transparent:true,opacity:.88,depthWrite:false,depthTest:false}));
     flake.position.set(direction*THREE.MathUtils.randFloat(-2.2,1.1),THREE.MathUtils.randFloat(-.48,.48),THREE.MathUtils.randFloat(-.18,.18));
     flake.userData.velocity=new THREE.Vector3(direction*THREE.MathUtils.randFloat(2.4,5.2),THREE.MathUtils.randFloat(-.05,.55),THREE.MathUtils.randFloat(-.12,.12));
@@ -2889,7 +2889,7 @@ function resetGameRun(){
   }
   footprints.length=0;
   score=0;scoreNode.textContent='0';scoreNode.classList.remove('score-negative');
-  removeBoar();removePoleActor();disposePoleWarning();boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);boarHitTimer=0;boarKnockbackVelocity=0;poleSitTimer=0;poleKnockbackVelocity=0;poleEventClock=0;poleEventInterval=THREE.MathUtils.randFloat(19,27);slowSource='';
+  removeBoar();removePoleActor();disposePoleWarning();poleWarningTimer=0;boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);boarHitTimer=0;boarKnockbackVelocity=0;poleSitTimer=0;poleKnockbackVelocity=0;poleEventClock=0;poleEventInterval=THREE.MathUtils.randFloat(19,27);slowSource='';
   spawnClock=0;elapsed=0;jumpVelocity=0;heroY=0;move=0;stepClock=0;slowTimer=0;
   landingTimer=0;jumpPoseTimer=0;jumpWasDown=false;
   reactionTimer=0;reactionKind='';
@@ -3250,7 +3250,7 @@ function animate(){
   const roadScreenLimit=Math.min(16.15,Math.max(9.2,visibleHalfWidth*.985));
   hero.position.x=THREE.MathUtils.clamp(hero.position.x+move*(boarHitTimer>0||poleSitTimer>0?0:slowTimer>0?2.65:5.2)*dt+boarKnockbackVelocity*dt+poleKnockbackVelocity*dt,-roadScreenLimit,roadScreenLimit);
    if(boarHitTimer>0)boarKnockbackVelocity*=Math.exp(-dt*3.5);else boarKnockbackVelocity=0;
-   if(poleSitTimer>0)poleKnockbackVelocity*=Math.exp(-dt*2.15);else poleKnockbackVelocity=0;
+   if(poleSitTimer>0)poleKnockbackVelocity*=Math.exp(-dt*1.45);else poleKnockbackVelocity=0;
   if(boarHitTimer<=0&&poleSitTimer<=0&&jumpDown&&!jumpWasDown&&heroY<=.01&&jumpVelocity===0){jumpVelocity=7.4;jumpPoseTimer=.22;}
   jumpWasDown=!!jumpDown;
   const wasAirborne=heroY>.02;
@@ -3369,7 +3369,7 @@ function animate(){
   // Rare, short gusts catch one falling object and push it sideways unpredictably.
   windClock-=dt;
   if(windClock<=0){
-    windClock=THREE.MathUtils.randFloat(5.5,10.5);
+    windClock=THREE.MathUtils.randFloat(4.5,7.5);
     if(items.length){
       const candidates=items.filter(item=>item.userData.windDuration<=0);
       const target=candidates.length?candidates[Math.floor(Math.random()*candidates.length)]:items[Math.floor(Math.random()*items.length)];
@@ -3449,7 +3449,7 @@ function animate(){
     if(!runner.hit&&dx<1.58&&dz<1.65&&poleSitTimer<=0){
       runner.hit=true;poleSitTimer=5;heroY=0;jumpVelocity=0;jumpPoseTimer=0;
       reactionTimer=.65;reactionKind='pole';setFaceExpression('surprised');
-      poleKnockbackVelocity=runner.direction*12.5;
+      poleKnockbackVelocity=runner.direction*16.5;
       boarImpactEffect(hero.position.x,.95,hero.position.z,runner.direction);
     }
     const reached=runner.direction>0?runner.group.position.x>=runner.targetX:runner.group.position.x<=runner.targetX;
