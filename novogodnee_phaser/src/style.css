@@ -36,6 +36,9 @@ body { min-width:320px; background:radial-gradient(ellipse at 50% 18%,#a7dcf7,#3
 .control-side { display:flex; gap:10px; }
 .touch-btn { width:50px; height:50px; border:1px solid #c8dfe3aa; border-radius:18px; color:#fff4dc; background:linear-gradient(145deg,#3186c4f5,#19558ff5); box-shadow:0 5px 16px #0006; font-size:21px; font-weight:800; pointer-events:auto; touch-action:none; user-select:none; }
 .touch-btn:active { background:#4299d0; transform:translateY(2px); }
+
+.action-pad { display:flex; flex-direction:column; gap:9px; align-items:center; }
+.crouch-btn { background:linear-gradient(145deg,#3b9c84f5,#176653f5); }
 #rotate-tip { display:none; }
 @media (pointer:coarse) { #controls { display:flex; } }
 @media (orientation:portrait) and (max-width:900px) {
