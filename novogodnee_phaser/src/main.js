@@ -583,33 +583,59 @@ for (const side of [-1, 1]) {
   scene.add(sideSnow);
 }
 // A continuous band of snow-dusted fir trees rises behind the houses across the full width.
+// Collect repeated distant fir transforms first, then render the forest with a small
+// set of InstancedMeshes instead of hundreds of separate trunk/crown/cap draw calls.
+const distantPineSpecs = [];
 function addDistantPine(x, z, scale = 1) {
-  const pine = new THREE.Group();
-  pine.position.set(x, 5.55, z);
-  pine.scale.setScalar(scale);
-  scene.add(pine);
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(.09, .14, .82, 7),
-    woodMat
-  );
-  trunk.position.y = .41;
-  pine.add(trunk);
-  for (let tier = 0; tier < 3; tier++) {
-    const height = 1.35;
-    const radius = .78 - tier * .16;
-    const crown = new THREE.Mesh(
-      new THREE.ConeGeometry(radius, height, 7),
-      mat(tier === 1 ? 0x28594d : 0x1e493f)
-    );
-    crown.position.y = .78 + tier * .62;
-    crown.castShadow = true;
-    pine.add(crown);
-    const cap = new THREE.Mesh(
-      new THREE.ConeGeometry(radius * .84, .16, 7),
-      snowMat
-    );
-    cap.position.y = 1.28 + tier * .62;
-    pine.add(cap);
+  distantPineSpecs.push({ x, z, scale });
+}
+function buildDistantPineForest() {
+  if (!distantPineSpecs.length) return;
+  const count = distantPineSpecs.length;
+  const identity = new THREE.Quaternion();
+  const matrix = new THREE.Matrix4();
+  const position = new THREE.Vector3();
+  const scaleVector = new THREE.Vector3();
+  const trunkGeometry = new THREE.CylinderGeometry(.09, .14, .82, 7);
+  const trunkMesh = new THREE.InstancedMesh(trunkGeometry, woodMat, count);
+  trunkMesh.name = 'DistantFirTrunks';
+  trunkMesh.castShadow = false;
+  trunkMesh.receiveShadow = false;
+  const crownMaterials = [
+    mat(0x1e493f,.92), mat(0x28594d,.92), mat(0x1e493f,.92)
+  ];
+  for (let i=0;i<count;i++) {
+    const spec=distantPineSpecs[i];
+    position.set(spec.x,5.55+.41*spec.scale,spec.z);
+    scaleVector.setScalar(spec.scale);
+    matrix.compose(position,identity,scaleVector);
+    trunkMesh.setMatrixAt(i,matrix);
+  }
+  trunkMesh.instanceMatrix.needsUpdate=true;
+  scene.add(trunkMesh);
+  for (let tier=0;tier<3;tier++) {
+    const radius=.78-tier*.16;
+    const crownGeometry=new THREE.ConeGeometry(radius,1.35,7);
+    const capGeometry=new THREE.ConeGeometry(radius*.84,.16,7);
+    const crownMesh=new THREE.InstancedMesh(crownGeometry,crownMaterials[tier],count);
+    const capMesh=new THREE.InstancedMesh(capGeometry,snowMat,count);
+    crownMesh.name='DistantFirCrown'+tier;
+    capMesh.name='DistantFirSnowCap'+tier;
+    crownMesh.castShadow=false;crownMesh.receiveShadow=false;
+    capMesh.castShadow=false;capMesh.receiveShadow=false;
+    for(let i=0;i<count;i++){
+      const spec=distantPineSpecs[i];
+      position.set(spec.x,5.55+(.78+tier*.62)*spec.scale,spec.z);
+      scaleVector.setScalar(spec.scale);
+      matrix.compose(position,identity,scaleVector);
+      crownMesh.setMatrixAt(i,matrix);
+      position.set(spec.x,5.55+(1.28+tier*.62)*spec.scale,spec.z);
+      matrix.compose(position,identity,scaleVector);
+      capMesh.setMatrixAt(i,matrix);
+    }
+    crownMesh.instanceMatrix.needsUpdate=true;
+    capMesh.instanceMatrix.needsUpdate=true;
+    scene.add(crownMesh,capMesh);
   }
 }
 for (let i = 0, x = -43; x <= 43; i++, x += 2.35) {
@@ -633,6 +659,7 @@ for (const side of [-1, 1]) {
     }
   }
 }
+buildDistantPineForest();
 // Three clearly readable entrances: right and left stairwells, plus a central parcel door.
 function entrance(x, baseY=0) {
   box(2.25,2.55,.18,mat(0x34485d),x,1.48+baseY,.69,apartment);
