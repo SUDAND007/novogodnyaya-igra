@@ -3243,13 +3243,15 @@ function animate(){
   move=(right?1:0)-(left?1:0);
    if(boarHitTimer>0){boarHitTimer=Math.max(0,boarHitTimer-dt);if(boarHitTimer===0){slowTimer+=10;slowSource='boar';}}
    else if(slowTimer>0)slowTimer=Math.max(0,slowTimer-dt);
+   if(poleSitTimer>0)poleSitTimer=Math.max(0,poleSitTimer-dt);
   camera.updateMatrixWorld();
   const heroViewPosition=new THREE.Vector3(hero.position.x,1.0,hero.position.z).applyMatrix4(camera.matrixWorldInverse);
   const visibleHalfWidth=(-heroViewPosition.z)*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*camera.aspect;
   const roadScreenLimit=Math.min(16.15,Math.max(9.2,visibleHalfWidth*.985));
-  hero.position.x=THREE.MathUtils.clamp(hero.position.x+move*(boarHitTimer>0?0:slowTimer>0?2.65:5.2)*dt+boarKnockbackVelocity*dt,-roadScreenLimit,roadScreenLimit);
+  hero.position.x=THREE.MathUtils.clamp(hero.position.x+move*(boarHitTimer>0||poleSitTimer>0?0:slowTimer>0?2.65:5.2)*dt+boarKnockbackVelocity*dt+poleKnockbackVelocity*dt,-roadScreenLimit,roadScreenLimit);
    if(boarHitTimer>0)boarKnockbackVelocity*=Math.exp(-dt*3.5);else boarKnockbackVelocity=0;
-  if(boarHitTimer<=0&&jumpDown&&!jumpWasDown&&heroY<=.01&&jumpVelocity===0){jumpVelocity=7.4;jumpPoseTimer=.22;}
+   if(poleSitTimer>0)poleKnockbackVelocity*=Math.exp(-dt*2.15);else poleKnockbackVelocity=0;
+  if(boarHitTimer<=0&&poleSitTimer<=0&&jumpDown&&!jumpWasDown&&heroY<=.01&&jumpVelocity===0){jumpVelocity=7.4;jumpPoseTimer=.22;}
   jumpWasDown=!!jumpDown;
   const wasAirborne=heroY>.02;
   if(jumpVelocity!==0||heroY>0){
@@ -3261,7 +3263,7 @@ function animate(){
   jumpPoseTimer=Math.max(0,jumpPoseTimer-dt);
   hero.position.y=heroY;
   updateSlowTimerVisual(dt);
-  const run=Math.abs(move)>.1&&heroY<.03;
+  const run=boarHitTimer<=0&&poleSitTimer<=0&&Math.abs(move)>.1&&heroY<.03;
   const gait=run?elapsed*10.2:elapsed*1.65;
   const stride=run?Math.sin(gait):0;
   // A soft bouncy walk cycle with counter-swinging arms and relaxed idle breathing.
@@ -3319,6 +3321,22 @@ function animate(){
     head.rotation.z=THREE.MathUtils.lerp(head.rotation.z,0,Math.min(1,dt*7));
     torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,0,Math.min(1,dt*8));
   }
+  if(poleSitTimer>0){
+    const sitBlend=Math.min(1,dt*11);
+    torso.position.y=THREE.MathUtils.lerp(torso.position.y,.78,sitBlend);
+    torso.rotation.x=THREE.MathUtils.lerp(torso.rotation.x,-.52,sitBlend);
+    torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,.02,sitBlend);
+    head.position.y=THREE.MathUtils.lerp(head.position.y,1.42,sitBlend);
+    head.rotation.z=THREE.MathUtils.lerp(head.rotation.z,-.12,sitBlend);
+    legs[0].rotation.x=THREE.MathUtils.lerp(legs[0].rotation.x,-1.30,sitBlend);
+    legs[1].rotation.x=THREE.MathUtils.lerp(legs[1].rotation.x,-1.18,sitBlend);
+    legs[0].rotation.z=THREE.MathUtils.lerp(legs[0].rotation.z,-.18,sitBlend);
+    legs[1].rotation.z=THREE.MathUtils.lerp(legs[1].rotation.z,.18,sitBlend);
+    arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,-1.08,sitBlend);
+    arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,1.08,sitBlend);
+  }else{
+    head.position.y=THREE.MathUtils.lerp(head.position.y,2.0,Math.min(1,dt*8));
+  }
   // Natural blinks at irregular intervals and tiny eye tracking toward movement.
   const blinkCycle=(elapsed+(selectedCharacter==='milanka'?.7:0))%4.2;
   const blink=blinkCycle<.16?Math.sin((blinkCycle/.16)*Math.PI):0;
@@ -3333,7 +3351,7 @@ function animate(){
       layer.rotation.x=THREE.MathUtils.lerp(layer.rotation.x,heroY>.02?-.045:0,Math.min(1,dt*6));
     });
   }
-  hero.rotation.z=THREE.MathUtils.lerp(hero.rotation.z,boarHitTimer>0?-.22:-move*.12,Math.min(1,dt*8));
+  hero.rotation.z=THREE.MathUtils.lerp(hero.rotation.z,poleSitTimer>0?.06:boarHitTimer>0?-.22:-move*.12,Math.min(1,dt*8));
   if(tie)tie.rotation.z=Math.sin(elapsed*8.5)*.018+(run?stride*.025:0);
   // Alternating soft footprints are left on the snow while walking.
   if(run){stepClock+=dt;if(stepClock>.32){stepClock=0;const side=footprints.length%2===0?-.2:.2;
@@ -3374,12 +3392,32 @@ function animate(){
     entry.batch.setColorAt(index,new THREE.Color(entry.lit[index]?0xffffff:0x303b49));
     if(entry.batch.instanceColor)entry.batch.instanceColor.needsUpdate=true;
   }
-  // A winter boar occasionally sprints across the play lane from either side.
-  boarSpawnClock+=dt;
-  if(!boar&&boarSpawnClock>=boarSpawnInterval){
-    boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);
-    const direction=Math.random()<.5?1:-1;
-    boar=createBoar(direction,roadScreenLimit);
+  // The acrobat and the boar share one hazard slot and never enter together.
+  if(!boar&&!poleActor&&poleWarningTimer<=0){
+    poleEventClock+=dt;
+    if(poleEventClock>=poleEventInterval){
+      poleEventClock=0;poleEventInterval=THREE.MathUtils.randFloat(19,27);
+      poleWarningDirection=Math.random()<.5?1:-1;
+      poleWarningTimer=3;boarSpawnClock=0;
+      createPoleWarning(poleWarningDirection);
+    }
+  }
+  if(poleWarningTimer>0){
+    poleWarningTimer=Math.max(0,poleWarningTimer-dt);
+    updatePoleWarning(dt);
+    if(poleWarningTimer<=0){
+      disposePoleWarning();
+      poleActor=createPoleAthlete(poleWarningDirection,roadScreenLimit);
+      boarSpawnClock=0;
+    }
+  }
+  if(!boar&&!poleActor&&poleWarningTimer<=0){
+    boarSpawnClock+=dt;
+    if(boarSpawnClock>=boarSpawnInterval){
+      boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);
+      const direction=Math.random()<.5?1:-1;
+      boar=createBoar(direction,roadScreenLimit);
+    }
   }
   if(boar){
     const runner=boar;
@@ -3400,6 +3438,21 @@ function animate(){
     }else if(Math.abs(runner.group.position.x)>roadScreenLimit+4.0){
       removeBoar();
     }
+  }
+  if(poleActor){
+    const runner=poleActor;
+    runner.group.position.x+=runner.direction*runner.speed*dt;
+    animatePoleAthlete(runner,dt);
+    const dx=Math.abs(runner.group.position.x-hero.position.x);
+    const dz=Math.abs(runner.group.position.z-hero.position.z);
+    if(!runner.hit&&dx<1.58&&dz<1.65&&poleSitTimer<=0){
+      runner.hit=true;poleSitTimer=5;heroY=0;jumpVelocity=0;jumpPoseTimer=0;
+      reactionTimer=.65;reactionKind='pole';setFaceExpression('surprised');
+      poleKnockbackVelocity=runner.direction*12.5;
+      boarImpactEffect(hero.position.x,.95,hero.position.z,runner.direction);
+    }
+    const reached=runner.direction>0?runner.group.position.x>=runner.targetX:runner.group.position.x<=runner.targetX;
+    if(reached)removePoleActor();
   }
   spawnClock+=dt;if(spawnClock>1.45){spawnClock=0;spawn();}
   for(let i=items.length-1;i>=0;i--){
