@@ -1137,7 +1137,7 @@ function makePathRibbon(cx,cz,width,length,axis='z'){
   surface.rotation.x=-Math.PI/2;surface.position.y=.018;surface.receiveShadow=true;group.add(surface);
   // Repeated snow shoulders and boot impressions are collected and drawn in two instanced batches.
   for(const side of [-1,1]){
-    for(let i=0;i<9;i++){
+    for(let i=0;i<15;i++){
       const t=(i+.35)/9,along=-half+t*length;
       const wobble=Math.sin(t*Math.PI*5+cx)*.07;
       const px=axis==='z'?side*(width*.49+wobble):along;
@@ -2306,16 +2306,16 @@ function showWindGust(x,y,z,direction){
   const pale=new THREE.MeshBasicMaterial({color:0xeafaff,transparent:true,opacity:.78,depthWrite:false,depthTest:false});
   const blue=new THREE.MeshBasicMaterial({color:0x91d9f3,transparent:true,opacity:.58,depthWrite:false,depthTest:false});
   // Three curved, tapered-looking air ribbons and a clear arrowhead reveal the gust direction.
-  for(let strand=0;strand<3;strand++){
+  for(let strand=0;strand<4;strand++){
     const points=[];
     for(let i=0;i<=8;i++){
       const t=i/8;
-      const along=direction*(t*4.7-3.45);
-      const wave=Math.sin(t*Math.PI*2+strand*.9)*(.10+strand*.035);
+      const along=direction*(t*6.2-4.45);
+      const wave=Math.sin(t*Math.PI*2.6+strand*.9)*(.13+strand*.045);
       points.push(new THREE.Vector3(along,wave+(strand-1)*.22,(strand-1)*.075));
     }
     const curve=new THREE.CatmullRomCurve3(points);
-    const ribbon=new THREE.Mesh(new THREE.TubeGeometry(curve,28,strand===1?.052:.028,6,false),strand===1?pale:blue);
+    const ribbon=new THREE.Mesh(new THREE.TubeGeometry(curve,28,strand===1?.072:strand===3?.045:.035,6,false),strand===1?pale:blue);
     ribbon.userData.baseOpacity=strand===1?.78:.58;
     group.add(ribbon);
   }
@@ -2327,12 +2327,12 @@ function showWindGust(x,y,z,direction){
   for(let i=0;i<9;i++){
     const flake=new THREE.Mesh(new THREE.SphereGeometry(THREE.MathUtils.randFloat(.035,.075),7,6),new THREE.MeshBasicMaterial({color:0xf4fcff,transparent:true,opacity:.88,depthWrite:false,depthTest:false}));
     flake.position.set(direction*THREE.MathUtils.randFloat(-2.2,1.1),THREE.MathUtils.randFloat(-.48,.48),THREE.MathUtils.randFloat(-.18,.18));
-    flake.userData.velocity=new THREE.Vector3(direction*THREE.MathUtils.randFloat(1.1,3.0),THREE.MathUtils.randFloat(-.05,.55),THREE.MathUtils.randFloat(-.12,.12));
+    flake.userData.velocity=new THREE.Vector3(direction*THREE.MathUtils.randFloat(2.4,5.2),THREE.MathUtils.randFloat(-.05,.55),THREE.MathUtils.randFloat(-.12,.12));
     flake.userData.baseOpacity=.88;
     group.add(flake);
   }
   scene.add(group);
-  activeEffects.push({group,age:0,duration:1.05,wind:true,direction});
+  activeEffects.push({group,age:0,duration:1.35,wind:true,direction});
 }
 function showScorePopup(points,x,y,z){
   const canvas=document.createElement('canvas');
@@ -2802,6 +2802,7 @@ exitMenuButton.addEventListener('click',()=>{
   if(gameState==='paused')returnToMenu();
 });
 let score=0, spawnClock=0, elapsed=0, jumpVelocity=0, heroY=0, move=0, stepClock=0, slowTimer=0, slowSource='', boarHitTimer=0, boarKnockbackVelocity=0, boar=null, boarSpawnClock=0, boarSpawnInterval=8.5;
+let poleActor=null,poleWarning=null,poleWarningTimer=0,poleWarningDirection=1,poleEventClock=0,poleEventInterval=THREE.MathUtils.randFloat(19,27),poleSitTimer=0,poleKnockbackVelocity=0;
 const footprints=[];
 const movingFootprintGeometry=new THREE.CircleGeometry(.105,12);
 sharedGeometrySet.add(movingFootprintGeometry);
@@ -2888,7 +2889,7 @@ function resetGameRun(){
   }
   footprints.length=0;
   score=0;scoreNode.textContent='0';scoreNode.classList.remove('score-negative');
-  removeBoar();boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);boarHitTimer=0;boarKnockbackVelocity=0;slowSource='';
+  removeBoar();removePoleActor();disposePoleWarning();boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);boarHitTimer=0;boarKnockbackVelocity=0;poleSitTimer=0;poleKnockbackVelocity=0;poleEventClock=0;poleEventInterval=THREE.MathUtils.randFloat(19,27);slowSource='';
   spawnClock=0;elapsed=0;jumpVelocity=0;heroY=0;move=0;stepClock=0;slowTimer=0;
   landingTimer=0;jumpPoseTimer=0;jumpWasDown=false;
   reactionTimer=0;reactionKind='';
@@ -3180,10 +3181,11 @@ function animate(){
   windClock-=dt;
   if(windClock<=0){
     windClock=THREE.MathUtils.randFloat(5.5,10.5);
-    if(items.length&&Math.random()<.72){
-      const target=items[Math.floor(Math.random()*items.length)];
-      target.userData.windVelocity=THREE.MathUtils.randFloat(-4.2,4.2);
-      target.userData.windDuration=THREE.MathUtils.randFloat(.65,1.35);
+    if(items.length){
+      const candidates=items.filter(item=>item.userData.windDuration<=0);
+      const target=candidates.length?candidates[Math.floor(Math.random()*candidates.length)]:items[Math.floor(Math.random()*items.length)];
+      target.userData.windVelocity=THREE.MathUtils.randFloat(-5.8,5.8);
+      target.userData.windDuration=THREE.MathUtils.randFloat(1.0,1.45);
       showWindGust(target.position.x,target.position.y,target.position.z,Math.sign(target.userData.windVelocity)||1);
     }
   }
@@ -3231,8 +3233,17 @@ function animate(){
   spawnClock+=dt;if(spawnClock>1.45){spawnClock=0;spawn();}
   for(let i=items.length-1;i>=0;i--){
     const item=items[i];
-    if(item.userData.windDuration>0){item.userData.windDuration-=dt;item.position.x+=item.userData.windVelocity*dt;item.rotation.z+=item.userData.windVelocity*dt*.035;item.userData.windVelocity*=Math.pow(.985,dt*60);}
-    else item.userData.windVelocity*=Math.pow(.90,dt*60);
+    if(item.userData.windDuration>0){
+      item.userData.windDuration-=dt;
+      item.position.x+=item.userData.windVelocity*dt;
+      item.rotation.z+=item.userData.windVelocity*dt*.045;
+      item.userData.windVelocity*=Math.exp(-dt*.32);
+    }else{
+      item.position.x+=item.userData.windVelocity*dt;
+      item.rotation.z+=item.userData.windVelocity*dt*.022;
+      item.userData.windVelocity*=Math.exp(-dt*2.2);
+    }
+    item.position.x=THREE.MathUtils.clamp(item.position.x,-roadScreenLimit-1.5,roadScreenLimit+1.5);
     if(item.userData.type==='cactus'){
       item.userData.fallTime+=dt;
       item.position.y-=2.45*dt;
@@ -3263,7 +3274,7 @@ function animate(){
   for(let i=activeEffects.length-1;i>=0;i--){
     const fx=activeEffects[i];fx.age+=dt;const t=fx.age/fx.duration;
     if(fx.wind){
-      fx.group.position.x+=dt*fx.direction*1.35;
+      fx.group.position.x+=dt*fx.direction*2.15;
       fx.group.position.y+=dt*.10;
       fx.group.children.forEach(part=>{
         if(part.userData.velocity)part.position.addScaledVector(part.userData.velocity,dt);
