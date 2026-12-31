@@ -1662,6 +1662,7 @@ function createCharacter(kind){
       const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.045,5,8),materials.skin);
       finger.position.set(fx,-.645,.105);finger.rotation.z=(f-1.5)*.055;arm.add(finger);
     }
+    collapseStaticModel(arm,arm.name+'Mesh');
     arms.push(arm);
   }
   const head=new THREE.Group();head.name='HeadPivot';head.position.set(0,2.0,0);head.scale.set(1.04,1.045,1.02);root.add(head);
@@ -1782,6 +1783,7 @@ function createCharacter(kind){
         leg.add(lace);
       }
     }
+    collapseStaticModel(leg,leg.name+'Mesh');
     legs.push(leg);
   }
   const skirt=[];
@@ -1808,6 +1810,7 @@ function createCharacter(kind){
     hem.rotation.x=Math.PI/2;hem.position.y=-.405;pivot.add(hem);
     const waistband=new THREE.Mesh(new THREE.CylinderGeometry(.245,.255,.065,40),materials.ivory);
     waistband.position.y=.095;pivot.add(waistband);
+    collapseStaticModel(pivot,'MilankaUnifiedSkirt');
     skirt.push(pivot);
   }
   const tie=girl?null:torso.getObjectByName('BlackTie');
