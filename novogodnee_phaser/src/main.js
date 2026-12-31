@@ -1521,6 +1521,19 @@ shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.015,4);scene.add(shadow);
 const items=[];
 const itemMaterials={gift:mat(0xc83e50,.42,.06),mandarin:mat(0xff8a20,.62),icicle:new THREE.MeshPhysicalMaterial({color:0x9fe5f5,roughness:.12,metalness:.08,transparent:true,opacity:.9,transmission:.22,clearcoat:1})};
 const activeEffects=[];let reactionTimer=0,reactionKind='';
+const sharedItemMaterials = new Set(Object.values(itemMaterials));
+function disposeTransientObject(root){
+  const geometries=new Set(),materialsToDispose=new Set();
+  root.traverse(object=>{
+    if(object.geometry && !sharedGeometrySet.has(object.geometry))geometries.add(object.geometry);
+    if(object.material){
+      const list=Array.isArray(object.material)?object.material:[object.material];
+      for(const material of list)if(!sharedItemMaterials.has(material))materialsToDispose.add(material);
+    }
+  });
+  geometries.forEach(geometry=>geometry.dispose());
+  materialsToDispose.forEach(material=>material.dispose());
+}
 function makeItem(type,x,y,z){
  const g=new THREE.Group();g.position.set(x,y,z);g.userData={type,phase:Math.random()*6,trailClock:0};
  if(type==='gift'){
@@ -1580,14 +1593,26 @@ const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffff
 
 // Fine packed-snow tire impressions and boot tracks add scale to the courtyard.
 const trackMat=new THREE.MeshBasicMaterial({color:0x9aaeba,transparent:true,opacity:.2,depthWrite:false});
+const tireTrackGeometry=new THREE.CircleGeometry(.075,9);
+sharedGeometrySet.add(tireTrackGeometry);
+const tireTracks=new THREE.InstancedMesh(tireTrackGeometry,trackMat,50);
+tireTracks.name='InstancedSnowTireTracks';
+tireTracks.castShadow=false;tireTracks.receiveShadow=false;
+const trackTransform=new THREE.Object3D();
+let trackIndex=0;
 for(let row=0;row<5;row++){
   for(let i=0;i<10;i++){
     const x=-17+i*3.65+(row%2)*.7;
     const z=-10.8-row*.72;
-    const mark=new THREE.Mesh(new THREE.CircleGeometry(.075,9),trackMat);
-    mark.rotation.x=-Math.PI/2;mark.position.set(x,.004,z);mark.scale.set(.72,1.6,1);scene.add(mark);
+    trackTransform.position.set(x,.004,z);
+    trackTransform.rotation.set(-Math.PI/2,0,0);
+    trackTransform.scale.set(.72,1.6,1);
+    trackTransform.updateMatrix();
+    tireTracks.setMatrixAt(trackIndex++,trackTransform.matrix);
   }
 }
+tireTracks.instanceMatrix.needsUpdate=true;
+scene.add(tireTracks);
 
 const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-card"><span class="hud-label">ТВОИ ОЧКИ</span><strong class="hud-value" id="score">0</strong><span class="hud-note">🎁 +15　🍊 +10　🧊 −20</span></div><div class="hud-actions"><div class="hud-help"><b>← →</b> или <b>A / D</b> — ходить<br><b>ПРОБЕЛ</b> или <b>↑</b> — прыгать</div><button class="touch-btn game-pause" id="pause-button">Ⅱ Пауза</button></div>';
 host.appendChild(hud);
@@ -1617,6 +1642,8 @@ overlayAction.addEventListener('click',()=>{characterPicker.hidden=true;chooseCh
 pauseButton.addEventListener('click',()=>{if(gameState==='running')setGameState('paused');else if(gameState==='paused')setGameState('running');});
 let score=0, spawnClock=0, elapsed=0, jumpVelocity=0, heroY=0, move=0, stepClock=0;
 const footprints=[];
+const movingFootprintGeometry=new THREE.CircleGeometry(.105,12);
+sharedGeometrySet.add(movingFootprintGeometry);
 const held={left:false,right:false};
 const keys={};
 window.addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code))e.preventDefault();});
@@ -1733,7 +1760,7 @@ function animate(){
   if(tie)tie.rotation.z=Math.sin(elapsed*8.5)*.018+(run?stride*.025:0);
   // Alternating soft footprints are left on the snow while walking.
   if(run){stepClock+=dt;if(stepClock>.32){stepClock=0;const side=footprints.length%2===0?-.2:.2;
-    const mark=new THREE.Mesh(new THREE.CircleGeometry(.105,12),new THREE.MeshBasicMaterial({color:0x7895a8,transparent:true,opacity:.34,depthWrite:false}));
+    const mark=new THREE.Mesh(movingFootprintGeometry,new THREE.MeshBasicMaterial({color:0x7895a8,transparent:true,opacity:.34,depthWrite:false}));
     mark.rotation.x=-Math.PI/2;mark.rotation.z=(Math.random()-.5)*.25;
     mark.position.set(hero.position.x-move*.34+side,.002,4.0+side*.65);mark.scale.set(.72,1.35,1);scene.add(mark);footprints.push({mesh:mark,age:0});
     if(footprints.length>24){const old=footprints.shift();scene.remove(old.mesh);old.mesh.material.dispose();}
@@ -1757,9 +1784,9 @@ function animate(){
       const points=item.userData.type==='gift'?15:item.userData.type==='mandarin'?10:-20;
       score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);
       burstEffect(item.userData.type,item.position.x,item.position.y,item.position.z);
-      reactToPickup(item.userData.type);scene.remove(item);items.splice(i,1);continue;
+      reactToPickup(item.userData.type);scene.remove(item);disposeTransientObject(item);items.splice(i,1);continue;
     }
-    if(item.position.y<-.3){scene.remove(item);items.splice(i,1);}
+    if(item.position.y<-.3){scene.remove(item);disposeTransientObject(item);items.splice(i,1);}
   }
   for(let i=activeEffects.length-1;i>=0;i--){
     const fx=activeEffects[i];fx.age+=dt;const t=fx.age/fx.duration;
