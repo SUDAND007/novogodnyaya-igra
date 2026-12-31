@@ -116,9 +116,9 @@ jobs:
               raise SystemExit("Could not find the MainActivity entry in AndroidManifest.xml")
           tag = target.group(0)
           if "android:screenOrientation=" in tag:
-              tag = re.sub(r'android:screenOrientation="[^"]+"', 'android:screenOrientation="landscape"', tag)
+              tag = re.sub(r'android:screenOrientation="[^"]+"', 'android:screenOrientation="sensorLandscape"', tag)
           else:
-              tag = tag[:-1] + ' android:screenOrientation="landscape">'
+              tag = tag[:-1] + ' android:screenOrientation="sensorLandscape">'
           xml = xml[:target.start()] + tag + xml[target.end():]
           manifest.write_text(xml, encoding="utf-8")
           print("Configured landscape orientation, immersive system bars and keep-screen-on.")
