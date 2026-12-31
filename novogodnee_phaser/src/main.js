@@ -3328,7 +3328,7 @@ function playFireworksSound(){
   noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
 }
 function playBoarEntranceSound(){
-  if(!gameAudioContext||gameAudioContext.state!=='running')return;
+  if(!gameAudioContext)return;
   if(gameAudioContext.state!=='running'){gameAudioContext.resume().then(()=>playBoarEntranceSound()).catch(()=>{});return;}
   const now=gameAudioContext.currentTime,duration=.52;
   const buffer=gameAudioContext.createBuffer(1,Math.floor(gameAudioContext.sampleRate*duration),gameAudioContext.sampleRate),data=buffer.getChannelData(0);
@@ -3348,7 +3348,7 @@ function playBoarEntranceSound(){
   });
 }
 function playPoleEntranceSound(){
-  if(!gameAudioContext||gameAudioContext.state!=='running')return;
+  if(!gameAudioContext)return;
   if(gameAudioContext.state!=='running'){gameAudioContext.resume().then(()=>playPoleEntranceSound()).catch(()=>{});return;}
   const now=gameAudioContext.currentTime,duration=.72;
   const buffer=gameAudioContext.createBuffer(1,Math.floor(gameAudioContext.sampleRate*duration),gameAudioContext.sampleRate),data=buffer.getChannelData(0);
