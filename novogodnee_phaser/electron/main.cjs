@@ -117,25 +117,39 @@ async function createWindow() {
   mainWindow.on('closed', () => { mainWindow = null; });
 }
 
-app.whenReady().then(createWindow).catch(error => {
-  console.error('Не удалось запустить игру:', error);
-  app.quit();
-});
+// A single-instance lock prevents repeated clicks from opening many game windows.
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
-app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) createWindow().catch(error => {
-    console.error(error);
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    if (!mainWindow.isVisible()) mainWindow.show();
+    mainWindow.focus();
+  });
+
+  app.whenReady().then(createWindow).catch(error => {
+    console.error('Не удалось запустить игру:', error);
     app.quit();
   });
-});
 
-app.on('before-quit', () => {
-  if (server) {
-    server.close();
-    server = null;
-  }
-});
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow().catch(error => {
+      console.error(error);
+      app.quit();
+    });
+  });
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
+  app.on('before-quit', () => {
+    if (server) {
+      server.close();
+      server = null;
+    }
+  });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
+  });
+}
