@@ -2069,23 +2069,26 @@ for(let row=0;row<5;row++){
 tireTracks.instanceMatrix.needsUpdate=true;
 scene.add(tireTracks);
 
-const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-card"><span class="hud-label">ТВОИ ОЧКИ</span><strong class="hud-value" id="score">0</strong><span class="hud-note">🎁 +15　🍊 +10　🧊 −20</span><span class="time-of-day" id="time-of-day">☀ ДЕНЬ</span></div><div class="hud-actions"><div class="hud-help"><b>← →</b> или <b>A / D</b> — ходить<br><b>ПРОБЕЛ</b> или <b>↑</b> — прыгать</div><button class="touch-btn game-pause" id="pause-button">Ⅱ Пауза</button></div>';
+const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-card"><span class="hud-label">ТВОИ ОЧКИ</span><strong class="hud-value" id="score">0</strong><span class="time-of-day" id="time-of-day">☀ ДЕНЬ</span></div><div class="hud-actions"><div class="hud-help"><b>← →</b> или <b>A / D</b> — ходить<br><b>ПРОБЕЛ</b> или <b>↑</b> — прыгать</div><button class="touch-btn game-pause" id="pause-button">Ⅱ Пауза</button></div>';
 host.appendChild(hud);
-const overlay=document.createElement('div');overlay.className='game-overlay';overlay.innerHTML='<div class="overlay-panel"><div class="overlay-kicker">ЗИМНИЙ ДВОР</div><h1 id="overlay-title">Новогодняя история</h1><p id="overlay-text">Выбери персонажа и отправляйся собирать подарки!</p><div class="character-picker" id="character-picker" hidden><button class="character-choice selected" data-character="nikitka"><span class="character-preview nikitka-preview">Н</span><strong>Никитка</strong><small>Белая рубашка, галстук и чёрные брюки</small></button><button class="character-choice" data-character="milanka"><span class="character-preview milanka-preview">М</span><strong>Миланка</strong><small>Розовый кардиган, очки и светлая юбка</small></button></div><button class="touch-btn secondary-action" id="choose-character">Выбор персонажа</button><button class="touch-btn primary-action" id="overlay-action">Играть</button></div></div>';
+const overlay=document.createElement('div');overlay.className='game-overlay';overlay.innerHTML='<div class="overlay-panel"><div class="overlay-kicker">ЗИМНИЙ ДВОР</div><h1 id="overlay-title">Новогодняя история</h1><p id="overlay-text">Выбери персонажа и отправляйся собирать подарки!</p><div class="character-picker" id="character-picker" hidden><button class="character-choice selected" data-character="nikitka"><span class="character-preview nikitka-preview">Н</span><strong>Никитка</strong><small>Белая рубашка, галстук и чёрные брюки</small></button><button class="character-choice" data-character="milanka"><span class="character-preview milanka-preview">М</span><strong>Миланка</strong><small>Розовый кардиган, очки и светлая юбка</small></button></div><button class="touch-btn secondary-action" id="choose-character">Выбор персонажа</button><button class="touch-btn primary-action" id="overlay-action">Играть</button><button class="touch-btn menu-action" id="exit-menu" hidden>Выйти в меню</button></div></div>';
 host.appendChild(overlay);
-const controls=document.createElement('div');controls.id='controls';controls.innerHTML='<div class="control-side"><button class="touch-btn" data-key="left">←</button><button class="touch-btn" data-key="right">→</button></div><button class="touch-btn" data-key="jump">↑</button>';host.appendChild(controls);
+const controls=document.createElement('div');controls.id='controls';controls.innerHTML='<div class="control-pad"><button class="touch-btn control-btn" data-key="left" aria-label="Влево">‹</button><button class="touch-btn control-btn" data-key="right" aria-label="Вправо">›</button></div><button class="touch-btn control-btn jump-btn" data-key="jump" aria-label="Прыжок">↑</button>';host.appendChild(controls);
 const scoreNode=hud.querySelector('#score');
 const timeOfDayNode=hud.querySelector('#time-of-day');
 const pauseButton=hud.querySelector('#pause-button');
 const overlayTitle=overlay.querySelector('#overlay-title'),overlayText=overlay.querySelector('#overlay-text'),overlayAction=overlay.querySelector('#overlay-action');
 const characterPicker=overlay.querySelector('#character-picker');
 const chooseCharacterButton=overlay.querySelector('#choose-character');
+const exitMenuButton=overlay.querySelector('#exit-menu');
 chooseCharacterButton.addEventListener('click',()=>{
+  if(gameState!=='ready')return;
   characterPicker.hidden=!characterPicker.hidden;
   chooseCharacterButton.textContent=characterPicker.hidden?'Выбор персонажа':'Скрыть выбор';
 });
 characterPicker.querySelectorAll('[data-character]').forEach(button=>{
   button.addEventListener('click',()=>{
+    if(gameState!=='ready')return;
     selectCharacter(button.dataset.character);
     characterPicker.querySelectorAll('[data-character]').forEach(item=>item.classList.toggle('selected',item===button));
     overlayText.textContent=button.dataset.character==='nikitka'?'Выбран Никитка. Готов к зимнему приключению!':'Выбрана Миланка. Готова к зимнему приключению!';
@@ -2095,8 +2098,8 @@ characterPicker.querySelectorAll('[data-character]').forEach(button=>{
 let gameState='ready',staticFrameRendered=false;
 
 // A complete day/night loop: midday -> dusk -> night -> dawn -> midday.
-// A full cycle lasts three minutes, so the transition is visible without feeling rushed.
-const DAY_NIGHT_CYCLE_SECONDS=180;
+// A full cycle lasts four minutes, giving daylight and night a little more time.
+const DAY_NIGHT_CYCLE_SECONDS=240;
 const dayNightEpoch=performance.now()/1000;
 let lastNightFactor=-1;
 let lastTimeOfDayLabel='';
@@ -2240,26 +2243,83 @@ function updateDayNight(nowSeconds){
   }
   return true;
 }
-function setGameState(next){gameState=next;staticFrameRendered=false;overlay.classList.toggle('visible',next!=='running');pauseButton.textContent=next==='paused'?'▶ Продолжить':'Ⅱ Пауза';if(next==='ready'){overlayTitle.textContent='Новогодняя история';overlayText.textContent='Собирай подарки и мандарины, избегай сосулек.';overlayAction.textContent='Играть';}if(next==='paused'){overlayTitle.textContent='Пауза';overlayText.textContent='Игра остановлена. Можно продолжить, когда будешь готов.';overlayAction.textContent='Продолжить';}}
-overlayAction.addEventListener('click',()=>{characterPicker.hidden=true;chooseCharacterButton.textContent='Выбор персонажа';setGameState('running');});
-pauseButton.addEventListener('click',()=>{if(gameState==='running')setGameState('paused');else if(gameState==='paused')setGameState('running');});
+function setGameState(next){
+  gameState=next;staticFrameRendered=false;
+  overlay.classList.toggle('visible',next!=='running');
+  pauseButton.textContent=next==='paused'?'▶ Продолжить':'Ⅱ Пауза';
+  chooseCharacterButton.hidden=next!=='ready';
+  if(next!=='ready'){
+    characterPicker.hidden=true;
+    chooseCharacterButton.textContent='Выбор персонажа';
+  }
+  exitMenuButton.hidden=next!=='paused';
+  if(next==='ready'){
+    overlayTitle.textContent='Новогодняя история';
+    overlayText.textContent='Собирай подарки и мандарины, избегай сосулек.';
+    overlayAction.textContent='Играть';
+  }
+  if(next==='paused'){
+    overlayTitle.textContent='Пауза';
+    overlayText.textContent='Игра остановлена. Можно продолжить или выйти в меню.';
+    overlayAction.textContent='Продолжить';
+  }
+  if(next!=='running')clearInputState();
+}
+overlayAction.addEventListener('click',()=>{
+  if(gameState==='ready'||gameState==='paused')setGameState('running');
+});
+pauseButton.addEventListener('click',()=>{
+  if(gameState==='running')setGameState('paused');
+  else if(gameState==='paused')setGameState('running');
+});
+exitMenuButton.addEventListener('click',()=>{
+  if(gameState==='paused')setGameState('ready');
+});
 let score=0, spawnClock=0, elapsed=0, jumpVelocity=0, heroY=0, move=0, stepClock=0;
 const footprints=[];
 const movingFootprintGeometry=new THREE.CircleGeometry(.105,12);
 sharedGeometrySet.add(movingFootprintGeometry);
 const held={left:false,right:false};
 const keys={};
-window.addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code))e.preventDefault();});
+function clearInputState(){
+  held.left=false;held.right=false;jumpWasDown=false;
+  for(const key of Object.keys(keys))keys[key]=false;
+}
+window.addEventListener('keydown',e=>{
+  if(gameState!=='running')return;
+  keys[e.code]=true;
+  if(['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code))e.preventDefault();
+});
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
+window.addEventListener('blur',clearInputState);
 controls.querySelectorAll('button').forEach(btn=>{
   const k=btn.dataset.key;
-  const down=e=>{e.preventDefault();if(k==='jump'){if(heroY<=.01)jumpVelocity=7.4;}else held[k]=true;};
-  const up=e=>{e.preventDefault();if(k!=='jump')held[k]=false;};
-  btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointerleave',up);btn.addEventListener('pointercancel',up);
+  const down=e=>{
+    e.preventDefault();
+    if(gameState!=='running')return;
+    try{btn.setPointerCapture(e.pointerId);}catch{}
+    if(k==='jump'){if(heroY<=.01)jumpVelocity=7.4;}else held[k]=true;
+    btn.classList.add('pressed');
+  };
+  const up=e=>{
+    e.preventDefault();
+    if(k!=='jump')held[k]=false;
+    btn.classList.remove('pressed');
+  };
+  btn.addEventListener('pointerdown',down);
+  btn.addEventListener('pointerup',up);
+  btn.addEventListener('pointercancel',up);
+  btn.addEventListener('lostpointercapture',up);
 });
 function spawn(){
   const types=['gift','mandarin','icicle'];const type=types[Math.floor(Math.random()*types.length)];
-  makeItem(type,THREE.MathUtils.randFloat(-8.7,8.7),THREE.MathUtils.randFloat(7.5,8.35),4.0);
+  const spawnZ=4.0;
+  camera.updateMatrixWorld(true);
+  const rayPoint=new THREE.Vector3(0,1.08,.5).unproject(camera);
+  const rayDirection=rayPoint.sub(camera.position).normalize();
+  const t=(spawnZ-camera.position.z)/rayDirection.z;
+  const screenTopY=camera.position.y+rayDirection.y*t;
+  makeItem(type,THREE.MathUtils.randFloat(-11.2,11.2),screenTopY+THREE.MathUtils.randFloat(1.25,2.7),spawnZ);
 }
 function resize(){
   const w=host.clientWidth,h=host.clientHeight;
@@ -2289,7 +2349,11 @@ function animate(){
   const right=keys.ArrowRight||keys.KeyD||held.right;
   const jumpDown=keys.Space||keys.ArrowUp||keys.KeyW;
   move=(right?1:0)-(left?1:0);
-  hero.position.x=THREE.MathUtils.clamp(hero.position.x+move*5.2*dt,-9.0,9.0);
+  camera.updateMatrixWorld();
+  const heroViewPosition=new THREE.Vector3(hero.position.x,1.0,hero.position.z).applyMatrix4(camera.matrixWorldInverse);
+  const visibleHalfWidth=(-heroViewPosition.z)*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*camera.aspect;
+  const roadScreenLimit=Math.min(16.15,Math.max(9.2,visibleHalfWidth*.985));
+  hero.position.x=THREE.MathUtils.clamp(hero.position.x+move*5.2*dt,-roadScreenLimit,roadScreenLimit);
   if(jumpDown&&!jumpWasDown&&heroY<=.01&&jumpVelocity===0){jumpVelocity=7.4;jumpPoseTimer=.22;}
   jumpWasDown=!!jumpDown;
   const wasAirborne=heroY>.02;
@@ -2393,20 +2457,30 @@ function animate(){
       const points=item.userData.type==='gift'?15:item.userData.type==='mandarin'?10:-20;
       score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);
       burstEffect(item.userData.type,item.position.x,item.position.y,item.position.z);
+      showScorePopup(points,item.position.x,item.position.y+1.05,item.position.z);
       reactToPickup(item.userData.type);scene.remove(item);disposeTransientObject(item);items.splice(i,1);continue;
     }
     if(item.position.y<-.3){scene.remove(item);disposeTransientObject(item);items.splice(i,1);}
   }
   for(let i=activeEffects.length-1;i>=0;i--){
     const fx=activeEffects[i];fx.age+=dt;const t=fx.age/fx.duration;
-    if(fx.simple){fx.group.material.opacity=Math.max(0,.55*(1-t));fx.group.scale.setScalar(1+t*.8);}
+    if(fx.simple){
+      if(fx.floatText){
+        fx.group.position.y+=dt*.62;
+        fx.group.material.opacity=Math.max(0,.98*(1-t));
+        fx.group.scale.setScalar(1+Math.sin(t*Math.PI)*.08);
+      }else{
+        fx.group.material.opacity=Math.max(0,.55*(1-t));
+        fx.group.scale.setScalar(1+t*.8);
+      }
+    }
     else{fx.group.children.forEach(p=>{
       if(p.userData.velocity){p.position.addScaledVector(p.userData.velocity,dt);p.userData.velocity.y-=3.4*dt;p.material.opacity=Math.max(0,1-t);}
       else{p.scale.setScalar(1+t*1.7);p.material.opacity=Math.max(0,.85*(1-t));}
     });}
     if(fx.age>=fx.duration){
       scene.remove(fx.group);
-      if(fx.simple)fx.group.material.dispose();
+      if(fx.simple){fx.group.material.map?.dispose();fx.group.material.dispose();}
       else fx.group.traverse(o=>{if(o.material)o.material.dispose();if(o.geometry)o.geometry.dispose();});
       activeEffects.splice(i,1);
     }
