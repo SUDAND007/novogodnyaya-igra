@@ -2423,7 +2423,7 @@ function drawSlowTimerVisual(remaining,source){
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
     texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
     const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
-    const sprite=new THREE.Sprite(material);sprite.scale.set(2.5,.47,1);sprite.renderOrder=23;scene.add(sprite);
+    const sprite=new THREE.Sprite(material);sprite.scale.set(2.9,.55,1);sprite.renderOrder=23;scene.add(sprite);
     slowTimerVisual={canvas,ctx,texture,material,sprite,refresh:0,source:''};
   }
   const v=slowTimerVisual,ctx=v.ctx;
@@ -2436,12 +2436,12 @@ function drawSlowTimerVisual(remaining,source){
   ctx.textAlign='center';
   ctx.lineJoin='round';
   ctx.shadowColor=glow;ctx.shadowBlur=22;
-  ctx.font='1000 58px Inter, system-ui, sans-serif';
-  ctx.lineWidth=13;ctx.strokeStyle='rgba(20,18,17,.92)';
+  ctx.font='1000 64px Inter, system-ui, sans-serif';
+  ctx.lineWidth=15;ctx.strokeStyle='rgba(20,18,17,.92)';
   ctx.strokeText('ЗАМЕДЛЕНИЕ',330,91);
   ctx.fillStyle=main;ctx.fillText('ЗАМЕДЛЕНИЕ',330,86);
-  ctx.font='1000 56px Inter, system-ui, sans-serif';
-  ctx.lineWidth=11;ctx.strokeText(remaining.toFixed(1)+' сек',735,91);
+  ctx.font='1000 62px Inter, system-ui, sans-serif';
+  ctx.lineWidth=13;ctx.strokeText(remaining.toFixed(1)+' сек',735,91);
   ctx.fillStyle=fromBoar?'#edc39f':'#caffdc';
   ctx.fillText(remaining.toFixed(1)+' сек',735,86);
   ctx.restore();
@@ -2907,13 +2907,13 @@ function resetGameRun(){
 let returningToMenu=false;
 function createBoar(direction,roadLimit){
   const group=new THREE.Group();group.name='BrawlStyleWinterBoar';
-  const outline=mat(0x261a21,.96),fur=mat(0x9a542d,.88),furLight=mat(0xc27a3c,.82),furDark=mat(0x63321f,.9);
-  const bellyMat=mat(0xf1c78b,.92),muzzleShadow=mat(0x7d3940,.84),muzzleMat=mat(0xe98b83,.68);
-  const snoutLight=mat(0xffb0a1,.58),innerEar=mat(0xc66a66,.82);
+  const outline=mat(0x59321f,.96),fur=mat(0xc87836,.86),furLight=mat(0xe9a34d,.8),furDark=mat(0x8c451f,.9);
+  const bellyMat=mat(0xffdda0,.92),muzzleShadow=mat(0xa34b48,.84),muzzleMat=mat(0xf18f83,.62);
+  const snoutLight=mat(0xffc2ae,.52),innerEar=mat(0xe48a78,.75);
   const ivory=mat(0xffedc9,.3),eyeWhite=mat(0xfff8e9,.22),eyeMat=mat(0x1d1922,.18),shine=mat(0xffffff,.16);
-  const hoofMat=mat(0x382a2a,.8),hoofLight=mat(0x66504a,.74);
-  const scarfMat=mat(0xe4464b,.62),scarfDark=mat(0x9c2639,.68),scarfGold=mat(0xffd75d,.36);
-  const hatMat=mat(0x386fd2,.5),hatLight=mat(0x79b9ff,.42);
+  const hoofMat=mat(0x49302a,.8),hoofLight=mat(0x80604b,.72);
+  const scarfMat=mat(0x15a8a2,.48),scarfDark=mat(0x08746f,.58),scarfGold=mat(0xffdc58,.3);
+  const hatMat=mat(0xf0b52f,.42),hatLight=mat(0xffe58c,.34);
   const groupParts=[];
   const oval=(parent,material,x,y,z,sx,sy,sz)=>{
     const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),material);
@@ -2924,38 +2924,40 @@ function createBoar(direction,roadLimit){
     const mesh=new THREE.Mesh(new RoundedBoxGeometry(sx,sy,sz,5,.12),material);
     mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);groupParts.push(mesh);return mesh;
   };
-  // Compact, toy-like silhouette with a dark cartoon edge and oversized shapes.
-  oval(group,outline,-.08,.83,0,1.04,.64,.59);
-  oval(group,fur,-.08,.86,0,.98,.59,.54);
-  oval(group,furLight,-.58,.91,.015,.42,.48,.48);
-  oval(group,furDark,-.05,.48,.015,.68,.16,.39);
-  oval(group,bellyMat,-.05,.62,.47,.49,.30,.075);
-  // A large expressive head, deliberately larger than realistic proportions.
-  const head=new THREE.Group();head.position.set(.62,1.08,0);group.add(head);
-  oval(head,outline,0,0,0,.60,.55,.49);
-  oval(head,fur,0,.015,0,.56,.51,.455);
-  oval(head,furLight,-.16,-.18,.32,.28,.22,.11);
-  // Broad snout with a dark contour and a glossy rose nose pad.
-  oval(head,muzzleShadow,.43,-.17,.035,.36,.29,.39);
-  oval(head,muzzleMat,.46,-.135,.045,.325,.255,.36);
-  oval(head,snoutLight,.49,-.075,.335,.20,.115,.045);
+  // Long, low, powerful cartoon body: rounded barrel instead of a ball silhouette.
+  rounded(group,outline,-.12,.82,0,2.10,.98,1.02);
+  rounded(group,fur,-.12,.86,0,2.04,.92,.96);
+  oval(group,furLight,-.72,.92,.015,.43,.48,.48);
+  oval(group,furDark,-.12,.49,.015,.73,.13,.39);
+  oval(group,bellyMat,-.10,.62,.47,.66,.27,.075);
+  oval(group,furLight,.52,1.02,.0,.38,.45,.46);
+  // Strong, tapered head with prominent cheek and a longer pig snout.
+  const head=new THREE.Group();head.position.set(.67,1.08,0);group.add(head);
+  oval(head,outline,0,0,0,.58,.49,.46);
+  oval(head,fur,0,.015,0,.55,.46,.43);
+  oval(head,furLight,-.18,-.18,.31,.26,.20,.105);
+  oval(head,furDark,.16,-.23,.22,.22,.16,.13);
+  // Broad squared muzzle projects forward with a glossy rose nose pad.
+  rounded(head,muzzleShadow,.42,-.17,.035,.68,.40,.56);
+  rounded(head,muzzleMat,.45,-.13,.065,.63,.34,.51);
+  oval(head,snoutLight,.77,-.075,.17,.12,.12,.20);
   for(const side of [-1,1]){
-    const nostril=oval(head,muzzleShadow,.57,-.115,side*.19,.052,.075,.035);
+    const nostril=oval(head,muzzleShadow,.76,-.105,side*.16,.045,.06,.035);
     nostril.rotation.z=-.2;
     // Large eye whites and dark pupils give the boar a readable game-character expression.
-    oval(head,outline,-.03,.17,side*.365,.17,.19,.075);
-    oval(head,eyeWhite,-.035,.18,side*.398,.145,.16,.055);
-    oval(head,eyeMat,.015,.17,side*.445,.083,.105,.032);
-    oval(head,shine,.035,.215,side*.474,.031,.038,.016);
-    const brow=rounded(head,furDark,-.035,.36,side*.39,.31,.095,.105);
+    oval(head,outline,-.08,.16,side*.355,.18,.20,.075);
+    oval(head,eyeWhite,-.085,.17,side*.39,.15,.165,.055);
+    oval(head,eyeMat,-.025,.16,side*.435,.085,.11,.032);
+    oval(head,shine,-.005,.205,side*.462,.032,.04,.016);
+    const brow=rounded(head,furDark,-.07,.35,side*.38,.32,.09,.10);
     brow.rotation.z=side>0?-.2:.2;
     // Chunky upward tusks, with a dark base to keep their outline visible.
-    const tuskBase=oval(head,outline,.28,-.39,side*.265,.12,.17,.10);
-    const tusk=new THREE.Mesh(new THREE.ConeGeometry(.12,.38,12),ivory);
-    tusk.position.set(.31,-.40,side*.28);tusk.rotation.z=-.30;tusk.castShadow=true;head.add(tusk);groupParts.push(tusk);
-    const ear=oval(head,outline,-.21,.47,side*.30,.20,.27,.15);ear.rotation.z=-.34;
-    const earFill=oval(head,furLight,-.20,.47,side*.34,.15,.21,.115);earFill.rotation.z=-.34;
-    const earInner=oval(head,innerEar,-.18,.46,side*.405,.085,.14,.035);earInner.rotation.z=-.34;
+    const tuskBase=oval(head,outline,.34,-.36,side*.25,.105,.14,.085);
+    const tusk=new THREE.Mesh(new THREE.ConeGeometry(.105,.32,12),ivory);
+    tusk.position.set(.38,-.37,side*.27);tusk.rotation.z=-.25;tusk.castShadow=true;head.add(tusk);groupParts.push(tusk);
+    const ear=oval(head,outline,-.22,.43,side*.29,.17,.23,.14);ear.rotation.z=-.34;
+    const earFill=oval(head,furLight,-.21,.43,side*.33,.13,.18,.105);earFill.rotation.z=-.34;
+    const earInner=oval(head,innerEar,-.19,.42,side*.39,.075,.12,.03);earInner.rotation.z=-.34;
   }
   // Smile curve sits on the front of the snout.
   const smileCurve=new THREE.CatmullRomCurve3([
@@ -2965,10 +2967,10 @@ function createBoar(direction,roadLimit){
   const smile=new THREE.Mesh(new THREE.TubeGeometry(smileCurve,16,.025,7,false),outline);
   smile.castShadow=true;head.add(smile);groupParts.push(smile);
   // Bright blue winter cap with a cream roll, yellow badge and pom-pom.
-  const cap=new THREE.Mesh(new THREE.SphereGeometry(.39,20,14),hatMat);
-  cap.position.set(-.12,.48,0);cap.scale.set(1.12,.63,.95);cap.rotation.z=-.12;cap.castShadow=true;head.add(cap);groupParts.push(cap);
-  const capBrim=new THREE.Mesh(new THREE.TorusGeometry(.34,.075,10,26),hatLight);
-  capBrim.position.set(-.12,.36,0);capBrim.rotation.x=Math.PI/2;head.add(capBrim);groupParts.push(capBrim);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.34,20,14),hatMat);
+  cap.position.set(-.13,.43,0);cap.scale.set(1.16,.52,.9);cap.rotation.z=-.12;cap.castShadow=true;head.add(cap);groupParts.push(cap);
+  const capBrim=new THREE.Mesh(new THREE.TorusGeometry(.32,.065,10,26),hatLight);
+  capBrim.position.set(-.13,.34,0);capBrim.rotation.x=Math.PI/2;head.add(capBrim);groupParts.push(capBrim);
   oval(head,scarfGold,-.10,.74,.03,.095,.095,.095);
   const badge=oval(head,scarfGold,.12,.40,.39,.105,.105,.04);
   const badgeStar=new THREE.Mesh(new THREE.OctahedronGeometry(.075,0),scarfMat);
@@ -3001,7 +3003,7 @@ function createBoar(direction,roadLimit){
     const quill=new THREE.Mesh(new THREE.ConeGeometry(.065,.19,7),i%2?furDark:furLight);
     quill.position.set(-.62+i*.17,1.38-Math.abs(2-i)*.02,-.02);quill.rotation.z=-.18;group.add(quill);groupParts.push(quill);
   }
-  group.scale.setScalar(1.12);
+  group.scale.set(1.08,1.02,1.08);
   group.rotation.y=direction>0?0:Math.PI;
   group.position.set(direction>0?-roadLimit-2.7:roadLimit+2.7,0,hero.position.z);
   scene.add(group);
@@ -3092,7 +3094,7 @@ function animate(){
   const right=keys.ArrowRight||keys.KeyD||held.right;
   const jumpDown=keys.Space||keys.ArrowUp||keys.KeyW;
   move=(right?1:0)-(left?1:0);
-   if(boarHitTimer>0){boarHitTimer=Math.max(0,boarHitTimer-dt);if(boarHitTimer===0){slowTimer=10;slowSource='boar';}}
+   if(boarHitTimer>0){boarHitTimer=Math.max(0,boarHitTimer-dt);if(boarHitTimer===0){slowTimer+=10;slowSource='boar';}}
    else if(slowTimer>0)slowTimer=Math.max(0,slowTimer-dt);
   camera.updateMatrixWorld();
   const heroViewPosition=new THREE.Vector3(hero.position.x,1.0,hero.position.z).applyMatrix4(camera.matrixWorldInverse);
@@ -3243,7 +3245,7 @@ function animate(){
     const boarDx=Math.abs(runner.group.position.x-hero.position.x);
     const boarDz=Math.abs(runner.group.position.z-hero.position.z);
     if(boarDx<1.32&&boarDz<.95&&heroY<.72&&boarHitTimer<=0){
-      boarHitTimer=1;slowTimer=0;reactionTimer=1;reactionKind='boar';
+      boarHitTimer=1;reactionTimer=1;reactionKind='boar';
       setFaceExpression('surprised');torso.scale.set(.94,.88,.94);
       boarKnockbackVelocity=runner.direction*3.4;
       boarImpactEffect(hero.position.x,heroY+.85,hero.position.z,runner.direction);
@@ -3275,7 +3277,7 @@ function animate(){
     const itemRadius=item.userData.type==='icicle'?.48:item.userData.type==='cactus'?.52:.43;
     if(dx<.9+itemRadius&&dz<.72+itemRadius&&dy>-1.45-itemRadius&&dy<1.95+itemRadius){
       const type=item.userData.type;
-      if(type==='cactus'){slowTimer=5;slowSource='cactus';burstEffect(type,item.position.x,item.position.y,item.position.z);reactToPickup(type);}
+      if(type==='cactus'){slowTimer+=5;slowSource='cactus';burstEffect(type,item.position.x,item.position.y,item.position.z);reactToPickup(type);}
       else{const points=type==='gift'?15:type==='mandarin'?10:-20;score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);burstEffect(type,item.position.x,item.position.y,item.position.z);showScorePopup(points,item.position.x,item.position.y+1.05,item.position.z);reactToPickup(type);}
       scene.remove(item);disposeTransientObject(item);items.splice(i,1);continue;
     }
