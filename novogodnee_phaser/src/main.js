@@ -4,7 +4,6 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import './style.css';
@@ -126,15 +125,11 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = .94;
 host.appendChild(renderer.domElement);
 host.dataset.bootState = 'renderer-created';
-// Subtle cinematic finish: restrained bloom on lamps/windows plus a soft edge vignette.
+// Restrained cinematic finish: a small bloom halo around actual light sources, without a screen vignette.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .022, .12, .985);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .012, .16, 1.08);
 composer.addPass(bloomPass);
-const vignettePass = new ShaderPass(VignetteShader);
-vignettePass.uniforms.offset.value = .92;
-vignettePass.uniforms.darkness.value = .085;
-composer.addPass(vignettePass);
 // Gentle winter grade: muted saturation, controlled midtone contrast and cool shadows.
 // Kept before OutputPass so the final ACES/sRGB conversion remains physically consistent.
 const winterGradePass=new ShaderPass({
@@ -577,11 +572,11 @@ flushApartmentWindowBatches();
 // cannot light nearby snow or the facade, so these restrained local sources do that work.
 const windowLightSources=[];
 for(const [x,y,color,intensity] of [
-  [-7.12,2.87,0xffc77d,58],[-1.02,2.87,0x8acfff,42],[7.10,2.87,0xffc77d,58],
-  [-5.08,6.31,0xffc77d,52],[1.02,6.31,0x8acfff,44],[9.13,8.03,0xffc77d,48],
-  [-3.05,8.03,0xffc77d,46]
+  [-7.12,2.87,0xffc77d,7],[-1.02,2.87,0x8acfff,5],[7.10,2.87,0xffc77d,7],
+  [-5.08,6.31,0xffc77d,6],[1.02,6.31,0x8acfff,5],[9.13,8.03,0xffc77d,6],
+  [-3.05,8.03,0xffc77d,6]
 ]){
-  const light=new THREE.PointLight(color,0,8.5,2);
+  const light=new THREE.PointLight(color,0,5.6,2);
   light.position.set(x,y,2.05);
   light.userData.nightIntensity=intensity;
   light.castShadow=false;
@@ -1374,12 +1369,13 @@ const lampBulbMaterial=new THREE.MeshStandardMaterial({color:0xffe4a8,emissive:0
 const lampBulb=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),lampBulbMaterial);lampBulb.position.y=4.03;lampGroup.add(lampBulb);
 const lampGlowMaterial=new THREE.MeshBasicMaterial({color:0xffc66f,transparent:true,opacity:0,depthWrite:false,toneMapped:false});
 const lampGlow=new THREE.Mesh(new THREE.SphereGeometry(.48,18,12),lampGlowMaterial);
-lampGlow.position.set(0,4.04,0);lampGlow.scale.set(1,.9,.72);lampGroup.add(lampGlow);
-const lampLight=new THREE.PointLight(0xffd49a,0,12,2);lampLight.position.set(0,3.8,0);lampGroup.add(lampLight);
+// Keep the soft bulb core inside the lantern glass; no floating halo around the pole.
+lampGlow.position.set(0,4.04,.015);lampGlow.scale.set(.18,.18,.18);lampGroup.add(lampGlow);
+const lampLight=new THREE.PointLight(0xffd49a,0,10,2);lampLight.position.set(0,3.8,0);lampGroup.add(lampLight);
 const lampSpotTarget=new THREE.Object3D();
 lampSpotTarget.position.set(-5.4,.03,10.4);
 scene.add(lampSpotTarget);
-const lampSpotLight=new THREE.SpotLight(0xffd49a,0,14,Math.PI*.30,.78,2);
+const lampSpotLight=new THREE.SpotLight(0xffd49a,0,13,Math.PI*.25,.82,2);
 lampSpotLight.position.set(0,3.8,0);
 lampSpotLight.target=lampSpotTarget;
 lampGroup.add(lampSpotLight);
@@ -2094,18 +2090,18 @@ function updateDayNight(nowSeconds){
   snowPoints.material.opacity=THREE.MathUtils.lerp(.42,.52,nightFactor);
 
   // Coloured panes stay visible by day but do not glow. A subset comes alive at dusk.
-  windowMat.emissiveIntensity=.015+.68*lampFactor;
-  windowCoolMat.emissiveIntensity=.01+.46*lampFactor;
-  windowPinkMat.emissiveIntensity=.01+.42*lampFactor;
-  windowGreenMat.emissiveIntensity=.01+.44*lampFactor;
-  windowAmberMat.emissiveIntensity=.01+.52*lampFactor;
+  windowMat.emissiveIntensity=.015+.42*lampFactor;
+  windowCoolMat.emissiveIntensity=.01+.30*lampFactor;
+  windowPinkMat.emissiveIntensity=.01+.27*lampFactor;
+  windowGreenMat.emissiveIntensity=.01+.28*lampFactor;
+  windowAmberMat.emissiveIntensity=.01+.34*lampFactor;
   lampGlass.material.color.copy(dayColors.lampGlass).lerp(nightColors.lampGlass,lampFactor);
   lampGlassMaterial.emissiveIntensity=.015+2.7*lampFactor;
   lampBulbMaterial.emissiveIntensity=.015+2.9*lampFactor;
-  lampGlowMaterial.opacity=.13*lampFactor;
-  lampBeamMaterial.uniforms.opacity.value=.105*lampFactor;
-  lampLight.intensity=88*lampFactor;
-  lampSpotLight.intensity=125*lampFactor;
+  lampGlowMaterial.opacity=.22*lampFactor;
+  lampBeamMaterial.uniforms.opacity.value=.052*lampFactor;
+  lampLight.intensity=27*lampFactor;
+  lampSpotLight.intensity=56*lampFactor;
   windowLightSources.forEach(light=>{light.intensity=light.userData.nightIntensity*lampFactor;});
   bloomPass.strength=.022+.045*lampFactor;
 
