@@ -25,10 +25,10 @@ camera.lookAt(0, 3.4, 0);
 const skyGeometry=new THREE.SphereGeometry(180,40,24);
 const skyMaterial=new THREE.ShaderMaterial({
   uniforms:{
-    horizonColor:{value:new THREE.Color(0x8fa9bd)}, 
-    midColor:{value:new THREE.Color(0x496b87)}, 
-    topColor:{value:new THREE.Color(0x203b5a)}, 
-    warmHaze:{value:new THREE.Color(0x9eafbd)}
+    horizonColor:{value:new THREE.Color(0xe4edf2)}, 
+    midColor:{value:new THREE.Color(0xb9d3e2)}, 
+    topColor:{value:new THREE.Color(0x83b1cf)}, 
+    warmHaze:{value:new THREE.Color(0xf0f1eb)}
   },
   vertexShader:`
     varying float vHeight;
@@ -573,6 +573,21 @@ for(let floor=0;floor<5;floor++){
   }
 }
 flushApartmentWindowBatches();
+// Real warm/cool point lights behind selected illuminated windows. Emissive panes alone
+// cannot light nearby snow or the facade, so these restrained local sources do that work.
+const windowLightSources=[];
+for(const [x,y,color,intensity] of [
+  [-7.12,2.27,0xffc77d,58],[-1.02,2.27,0x8acfff,42],[7.10,2.27,0xffc77d,58],
+  [-5.08,5.71,0xffc77d,52],[1.02,5.71,0x8acfff,44],[9.13,7.43,0xffc77d,48],
+  [-3.05,7.43,0xffc77d,46]
+]){
+  const light=new THREE.PointLight(color,0,8.5,2);
+  light.position.set(x,y,2.05);
+  light.userData.nightIntensity=intensity;
+  light.castShadow=false;
+  apartment.add(light);
+  windowLightSources.push(light);
+}
 // Subtle horizontal floor bands and vertical corner pilasters break up the large flat facade.
 for(let floor=1;floor<5;floor++){
   box(27.08,.055,.075,mat(0x8b9fa6,.65,.1),3.05,.34+floor*1.72,.675,apartment);
@@ -1360,7 +1375,25 @@ const lampBulb=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),lampBulbMateri
 const lampGlowMaterial=new THREE.MeshBasicMaterial({color:0xffc66f,transparent:true,opacity:0,depthWrite:false,toneMapped:false});
 const lampGlow=new THREE.Mesh(new THREE.SphereGeometry(.48,18,12),lampGlowMaterial);
 lampGlow.position.set(0,4.04,0);lampGlow.scale.set(1,.9,.72);lampGroup.add(lampGlow);
-const lampLight=new THREE.PointLight(0xffd49a,0,7,2);lampLight.position.set(0,3.8,0);lampGroup.add(lampLight);
+const lampLight=new THREE.PointLight(0xffd49a,0,12,2);lampLight.position.set(0,3.8,0);lampGroup.add(lampLight);
+const lampSpotTarget=new THREE.Object3D();
+lampSpotTarget.position.set(-5.4,.03,10.4);
+scene.add(lampSpotTarget);
+const lampSpotLight=new THREE.SpotLight(0xffd49a,0,14,Math.PI*.30,.78,2);
+lampSpotLight.position.set(0,3.8,0);
+lampSpotLight.target=lampSpotTarget;
+lampGroup.add(lampSpotLight);
+// A subtle translucent light shaft is paired with the real point/spot lights.
+// It is a cone volume, not a flat circular decal on the snow.
+const lampBeamMaterial=new THREE.ShaderMaterial({
+  uniforms:{color:{value:new THREE.Color(0xffd18a)},opacity:{value:0}},
+  vertexShader:`varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+  fragmentShader:`uniform vec3 color;uniform float opacity;varying vec2 vUv;void main(){float fade=pow(max(0.0,1.0-vUv.y),1.25);float alpha=opacity*fade*.72;gl_FragColor=vec4(color,alpha);}`,
+  transparent:true,depthWrite:false,side:THREE.DoubleSide,
+  blending:THREE.AdditiveBlending,toneMapped:false
+});
+const lampBeam=new THREE.Mesh(new THREE.ConeGeometry(2.15,4.0,32,1,true),lampBeamMaterial);
+lampBeam.position.y=2.03;lampBeam.renderOrder=2;lampGroup.add(lampBeam);
 
 // Brawl-style character art direction: oversized expressive heads, compact bodies,
  // clean layered clothing, rounded silhouettes and deliberately separated parts.
@@ -1964,11 +1997,11 @@ const dayNightEpoch=performance.now()/1000;
 let lastNightFactor=-1;
 let lastTimeOfDayLabel='';
 const dayColors={
-  horizon:new THREE.Color(0x8fa9bd),
-  mid:new THREE.Color(0x496b87),
-  top:new THREE.Color(0x203b5a),
-  haze:new THREE.Color(0x9eafbd),
-  fog:new THREE.Color(0x8299ad),
+  horizon:new THREE.Color(0xe4edf2),
+  mid:new THREE.Color(0xb9d3e2),
+  top:new THREE.Color(0x83b1cf),
+  haze:new THREE.Color(0xf0f1eb),
+  fog:new THREE.Color(0xa8c1d0),
   sun:new THREE.Color(0xc3d7ee),
   hemi:new THREE.Color(0xb9ccdc),
   ground:new THREE.Color(0x526779),
@@ -1990,15 +2023,15 @@ const nightColors={
   mid:new THREE.Color(0x17263d),
   top:new THREE.Color(0x080f20),
   haze:new THREE.Color(0x45536a),
-  fog:new THREE.Color(0x27384e),
+  fog:new THREE.Color(0x33465f),
   sun:new THREE.Color(0x66799e),
-  hemi:new THREE.Color(0x536b86),
-  ground:new THREE.Color(0x111d30),
-  ambient:new THREE.Color(0x71839e),
-  fill:new THREE.Color(0x7286b4),
-  snow:new THREE.Color(0x8295ad),
-  darkSnow:new THREE.Color(0x536881),
-  road:new THREE.Color(0x71849e),
+  hemi:new THREE.Color(0x7187a4),
+  ground:new THREE.Color(0x293d55),
+  ambient:new THREE.Color(0x91a7c2),
+  fill:new THREE.Color(0x879fc8),
+  snow:new THREE.Color(0xa8b9cf),
+  darkSnow:new THREE.Color(0x71859e),
+  road:new THREE.Color(0x879bb2),
   path:new THREE.Color(0x8194ab),
   pathEdge:new THREE.Color(0x6b8098),
   cloud:new THREE.Color(0x8290a4),
@@ -2032,19 +2065,20 @@ function updateDayNight(nowSeconds){
   scene.background.copy(skyMaterial.uniforms.horizonColor.value);
   scene.fog.color.copy(dayColors.fog).lerp(nightColors.fog,nightFactor)
     .lerp(duskColors.fog,duskFactor*.16);
-  scene.fog.near=THREE.MathUtils.lerp(34,27,nightFactor);
-  scene.fog.far=THREE.MathUtils.lerp(118,91,nightFactor);
+  // Keep the horizon readable; the old short fog range created a pale veil over the whole view.
+  scene.fog.near=THREE.MathUtils.lerp(46,42,nightFactor);
+  scene.fog.far=THREE.MathUtils.lerp(172,148,nightFactor);
 
   // The key light keeps its direction, preserving the baked static shadow map.
   sun.color.copy(dayColors.sun).lerp(nightColors.sun,nightFactor).lerp(duskColors.sun,duskFactor*.46);
   sun.intensity=THREE.MathUtils.lerp(1.85,.13,nightFactor)*(1-duskFactor*.16);
   hemi.color.copy(dayColors.hemi).lerp(nightColors.hemi,nightFactor);
   hemi.groundColor.copy(dayColors.ground).lerp(nightColors.ground,nightFactor);
-  hemi.intensity=THREE.MathUtils.lerp(1.45,.48,nightFactor);
+  hemi.intensity=THREE.MathUtils.lerp(1.45,.82,nightFactor);
   ambientLight.color.copy(dayColors.ambient).lerp(nightColors.ambient,nightFactor);
-  ambientLight.intensity=THREE.MathUtils.lerp(.28,.15,nightFactor);
+  ambientLight.intensity=THREE.MathUtils.lerp(.28,.34,nightFactor);
   fill.color.copy(dayColors.fill).lerp(nightColors.fill,nightFactor);
-  fill.intensity=THREE.MathUtils.lerp(.62,.78,nightFactor);
+  fill.intensity=THREE.MathUtils.lerp(.62,.96,nightFactor);
 
   // Snow, road and cloud materials darken gradually instead of switching abruptly.
   snowMat.color.copy(dayColors.snow).lerp(nightColors.snow,nightFactor);
@@ -2057,7 +2091,7 @@ function updateDayNight(nowSeconds){
   cloudShade.color.copy(dayColors.cloudShade).lerp(nightColors.cloudShade,nightFactor);
   windowOffMat.color.copy(dayColors.offWindow).lerp(nightColors.offWindow,nightFactor);
   snowPoints.material.color.copy(dayColors.snowParticles).lerp(nightColors.snowParticles,nightFactor);
-  snowPoints.material.opacity=THREE.MathUtils.lerp(.48,.68,nightFactor);
+  snowPoints.material.opacity=THREE.MathUtils.lerp(.42,.52,nightFactor);
 
   // Coloured panes stay visible by day but do not glow. A subset comes alive at dusk.
   windowMat.emissiveIntensity=.015+.68*lampFactor;
@@ -2068,9 +2102,12 @@ function updateDayNight(nowSeconds){
   lampGlass.material.color.copy(dayColors.lampGlass).lerp(nightColors.lampGlass,lampFactor);
   lampGlassMaterial.emissiveIntensity=.015+2.7*lampFactor;
   lampBulbMaterial.emissiveIntensity=.015+2.9*lampFactor;
-  lampGlowMaterial.opacity=.17*lampFactor;
-  lampLight.intensity=4.8*lampFactor;
-  bloomPass.strength=.022+.026*lampFactor;
+  lampGlowMaterial.opacity=.13*lampFactor;
+  lampBeamMaterial.uniforms.opacity.value=.105*lampFactor;
+  lampLight.intensity=88*lampFactor;
+  lampSpotLight.intensity=125*lampFactor;
+  windowLightSources.forEach(light=>{light.intensity=light.userData.nightIntensity*lampFactor;});
+  bloomPass.strength=.022+.045*lampFactor;
 
   winterGradePass.uniforms.saturation.value=THREE.MathUtils.lerp(.88,.82,nightFactor)+duskFactor*.025;
   winterGradePass.uniforms.exposure.value=THREE.MathUtils.lerp(.985,.91,nightFactor);
