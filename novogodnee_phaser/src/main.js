@@ -213,17 +213,6 @@ const asphaltTexture=new THREE.CanvasTexture(asphaltCanvas);
 asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
 asphaltTexture.repeat.set(7,2);asphaltTexture.colorSpace=THREE.SRGBColorSpace;
 const roadSurfaceMat=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltTexture,roughness:.92});
-// Continuous lower snow floor: the playable courtyard and all space beyond its former edges.
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(240,160),groundSnowMat);
-ground.rotation.x=-Math.PI/2; ground.position.set(0,-.12,-24); ground.receiveShadow=true; scene.add(ground);
-// Open snowy courtyard: a broad horizontal road is the playable ground, without fences.
-box(34,.12,3.1,mat(0xe5f2f8),0,-.04,-1.55);
-box(34,.22,.22,mat(0x416b83),0,.02,.15);
-const road=box(34,.12,5.3,roadSurfaceMat,0,-.055,3.0);
-box(34,.22,.22,mat(0x416b83),0,.02,5.7);
-for(let x=-16;x<17;x+=4) box(2.1,.018,.12,mat(0xffe6a3),x,-.0,3.0);
-// Removed the artificial row of chunky snow mounds across the courtyard.
-
 const roundedBoxGeometryCache = new Map();
 const sharedGeometrySet = new Set();
 function getRoundedBoxGeometry(w,h,d,segments=3){
@@ -248,6 +237,18 @@ function getSphereGeometry(radius,widthSegments=28,heightSegments=20){
   }
   return geometry;
 }
+
+// Continuous lower snow floor: the playable courtyard and all space beyond its former edges.
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(240,160),groundSnowMat);
+ground.rotation.x=-Math.PI/2; ground.position.set(0,-.12,-24); ground.receiveShadow=true; scene.add(ground);
+// Open snowy courtyard: a broad horizontal road is the playable ground, without fences.
+box(34,.12,3.1,mat(0xe5f2f8),0,-.04,-1.55);
+box(34,.22,.22,mat(0x416b83),0,.02,.15);
+const road=box(34,.12,5.3,roadSurfaceMat,0,-.055,3.0);
+box(34,.22,.22,mat(0x416b83),0,.02,5.7);
+for(let x=-16;x<17;x+=4) box(2.1,.018,.12,mat(0xffe6a3),x,-.0,3.0);
+// Removed the artificial row of chunky snow mounds across the courtyard.
+
 function box(w,h,d,material,x,y,z, parent=scene) {
   const geometry=getRoundedBoxGeometry(w,h,d);
   const mesh=new THREE.Mesh(geometry,material);
