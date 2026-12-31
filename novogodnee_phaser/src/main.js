@@ -2459,23 +2459,23 @@ function drawSlowTimerVisual(remaining){
     const sprite=new THREE.Sprite(material);sprite.scale.set(1.95,.58,1);sprite.renderOrder=23;scene.add(sprite);
     slowTimerVisual={canvas,ctx,texture,material,sprite,refresh:0,intro:0,baseScale:new THREE.Vector3(1.95,.58,1)};
   }
-  const v=slowTimerVisual,ctx=v.ctx;ctx.clearRect(0,0,640,190);ctx.save();
-  ctx.shadowColor='rgba(0,0,0,.95)';ctx.shadowBlur=22;
-  ctx.beginPath();ctx.roundRect(5,5,630,180,34);ctx.fillStyle='rgba(9,13,20,.96)';ctx.fill();
-  ctx.lineWidth=10;ctx.strokeStyle='rgba(255,255,255,.98)';ctx.stroke();
+  const v=slowTimerVisual,ctx=v.ctx;ctx.clearRect(0,0,640,190);
   const arrow=(x,color)=>{
-    ctx.save();ctx.shadowColor=color;ctx.shadowBlur=28;ctx.fillStyle=color;
-    ctx.beginPath();ctx.moveTo(x-23,24);ctx.lineTo(x+23,24);ctx.lineTo(x+23,100);
-    ctx.lineTo(x+58,100);ctx.lineTo(x,166);ctx.lineTo(x-58,100);ctx.lineTo(x-23,100);ctx.closePath();ctx.fill();
-    ctx.lineWidth=5;ctx.strokeStyle='#fff';ctx.stroke();ctx.restore();
+    ctx.save();ctx.shadowColor=color;ctx.shadowBlur=26;ctx.fillStyle=color;
+    ctx.beginPath();ctx.moveTo(x-23,18);ctx.lineTo(x+23,18);ctx.lineTo(x+23,92);
+    ctx.lineTo(x+58,92);ctx.lineTo(x,166);ctx.lineTo(x-58,92);ctx.lineTo(x-23,92);ctx.closePath();
+    ctx.fill();ctx.lineWidth=7;ctx.strokeStyle='rgba(255,255,255,.98)';ctx.stroke();ctx.restore();
   };
   if(cactusSlowActive)arrow(125,'#36ff68');
   if(boarSlowActive)arrow(cactusSlowActive?285:175,'#c27a43');
-  ctx.save();ctx.shadowColor='#000';ctx.shadowBlur=12;
-  ctx.beginPath();ctx.roundRect(405,25,205,140,24);ctx.fillStyle='#171d27';ctx.fill();
-  ctx.lineWidth=6;ctx.strokeStyle='#fff';ctx.stroke();
-  ctx.fillStyle='#fff';ctx.font='bold 112px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(Math.ceil(remaining)),507,94);
-  ctx.restore();ctx.restore();v.texture.needsUpdate=true;v.refresh=.06;
+  ctx.save();
+  ctx.shadowColor='rgba(10,25,38,.96)';ctx.shadowBlur=16;
+  ctx.lineJoin='round';ctx.lineWidth=17;ctx.strokeStyle='rgba(10,25,38,.88)';
+  ctx.font='900 142px Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  const timeText=String(Math.ceil(remaining));
+  ctx.strokeText(timeText,515,96);
+  ctx.fillStyle='#fff';ctx.fillText(timeText,515,96);
+  ctx.restore();v.texture.needsUpdate=true;v.refresh=.06;
 }
 function updateSlowTimerVisual(dt){
   if(slowTimer<=0){
@@ -2831,7 +2831,7 @@ exitMenuButton.addEventListener('click',()=>{
   if(gameState==='paused')returnToMenu();
 });
 let score=0, spawnClock=0, elapsed=0, jumpVelocity=0, heroY=0, move=0, stepClock=0, slowTimer=0, slowSource='', boarHitTimer=0, boarKnockbackVelocity=0, boar=null, boarSpawnClock=0, boarSpawnInterval=8.5;
-let poleActor=null,poleWarning=null,poleWarningTimer=0,poleWarningDirection=1,poleEventClock=0,poleEventInterval=THREE.MathUtils.randFloat(19,27),poleSitTimer=0,poleKnockbackVelocity=0;
+let poleActor=null,poleWarning=null,poleWarningTimer=0,poleWarningDirection=1,poleEventClock=0,poleEventInterval=THREE.MathUtils.randFloat(19,27),poleSitTimer=0,poleKnockbackVelocity=0,poleDizzyVisual=null;
 const footprints=[];
 const movingFootprintGeometry=new THREE.CircleGeometry(.105,12);
 sharedGeometrySet.add(movingFootprintGeometry);
@@ -2918,14 +2918,14 @@ function resetGameRun(){
   }
   footprints.length=0;
   score=0;scoreNode.textContent='0';scoreNode.classList.remove('score-negative');
-  removeBoar();removePoleActor();disposePoleWarning();poleWarningTimer=0;boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);boarHitTimer=0;boarKnockbackVelocity=0;poleSitTimer=0;poleKnockbackVelocity=0;poleEventClock=0;poleEventInterval=THREE.MathUtils.randFloat(19,27);slowSource='';cactusSlowActive=false;boarSlowActive=false;clearHeroTint();removeStuckCactus();
+  removeBoar();removePoleActor();disposePoleWarning();disposePoleDizzyVisual();poleWarningTimer=0;boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);boarHitTimer=0;boarKnockbackVelocity=0;poleSitTimer=0;poleKnockbackVelocity=0;poleEventClock=0;poleEventInterval=THREE.MathUtils.randFloat(19,27);slowSource='';cactusSlowActive=false;boarSlowActive=false;clearHeroTint();removeStuckCactus();
   spawnClock=0;elapsed=0;jumpVelocity=0;heroY=0;move=0;stepClock=0;slowTimer=0;cactusSlowActive=false;boarSlowActive=false;clearHeroTint();removeStuckCactus();
   landingTimer=0;jumpPoseTimer=0;jumpWasDown=false;
   reactionTimer=0;reactionKind='';
   clearInputState();
   hero.position.set(0,0,4);hero.rotation.set(0,0,0);
   torso.position.y=1.12;torso.rotation.set(0,0,0);torso.scale.set(1,1,1);
-  head.rotation.set(0,0,0);
+  head.position.set(0,2.0,0);head.rotation.set(0,0,0);
   arms.forEach(part=>part.rotation.set(0,0,0));
   legs.forEach(part=>part.rotation.set(0,0,0));
   skirt.forEach(part=>part.rotation.set(0,0,0));
@@ -3104,18 +3104,73 @@ function drawPoleWarning(){
 function updatePoleWarning(dt){
   if(!poleWarning)return;
   poleWarning.refresh-=dt;poleWarning.blinkTime+=dt;camera.updateMatrixWorld();
-  const v=new THREE.Vector3(hero.position.x,1,hero.position.z).applyMatrix4(camera.matrixWorldInverse);
-  const half=(-v.z)*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*camera.aspect;
+  const warningZ=4;
+  const anchorView=new THREE.Vector3(0,1,warningZ).applyMatrix4(camera.matrixWorldInverse);
+  const half=(-anchorView.z)*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*camera.aspect;
   const flash=Math.sin(poleWarning.blinkTime*15);
   poleWarning.sprite.material.opacity=flash>0?.98:.26;
   const pulse=flash>0?1.06:.96;
   poleWarning.sprite.scale.copy(poleWarning.baseScale).multiplyScalar(pulse);
-  poleWarning.sprite.position.set(poleWarning.direction>0?-half*.74:half*.74,heroY+3.65,hero.position.z);
+  poleWarning.sprite.position.set(poleWarning.direction>0?-half*.74:half*.74,3.65,warningZ);
   if(poleWarning.refresh<=0){drawPoleWarning();poleWarning.refresh=.08;}
 }
 function disposePoleWarning(){
   if(!poleWarning)return;
   scene.remove(poleWarning.sprite);poleWarning.texture.dispose();poleWarning.material.dispose();poleWarning=null;
+}
+function disposePoleDizzyVisual(){
+  if(!poleDizzyVisual)return;
+  scene.remove(poleDizzyVisual.sprite);
+  poleDizzyVisual.texture.dispose();
+  poleDizzyVisual.material.dispose();
+  poleDizzyVisual=null;
+}
+function updatePoleDizzyVisual(dt){
+  if(poleSitTimer<=0){disposePoleDizzyVisual();return;}
+  if(!poleDizzyVisual){
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=230;
+    const ctx=canvas.getContext('2d');if(!ctx)return;
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+    const material=new THREE.SpriteMaterial({map:texture,transparent:true,opacity:1,depthTest:false,depthWrite:false,toneMapped:false});
+    const sprite=new THREE.Sprite(material);
+    sprite.scale.set(1.72,.78,1);sprite.renderOrder=25;scene.add(sprite);
+    poleDizzyVisual={canvas,ctx,texture,material,sprite,phase:0,refresh:0};
+  }
+  const v=poleDizzyVisual;
+  v.phase+=dt*3.4;v.refresh-=dt;
+  if(v.refresh<=0){
+    const {ctx,texture}=v;
+    ctx.clearRect(0,0,512,230);
+    ctx.save();
+    ctx.strokeStyle='rgba(255,255,255,.82)';ctx.lineWidth=7;
+    ctx.shadowColor='#ffe65c';ctx.shadowBlur=23;
+    ctx.beginPath();ctx.ellipse(256,76,145,38,-.04,0,Math.PI*2);ctx.stroke();
+    const drawStar=(x,y,r,rotation)=>{
+      ctx.save();ctx.translate(x,y);ctx.rotate(rotation);
+      ctx.beginPath();
+      for(let i=0;i<10;i++){
+        const a=-Math.PI/2+i*Math.PI/5,rad=i%2===0?r:r*.44;
+        const px=Math.cos(a)*rad,py=Math.sin(a)*rad;
+        if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+      }
+      ctx.closePath();ctx.fillStyle='#ffe45c';ctx.strokeStyle='#fff';ctx.lineWidth=5;
+      ctx.fill();ctx.stroke();ctx.restore();
+    };
+    for(let i=0;i<3;i++){
+      const a=v.phase+i*Math.PI*2/3;
+      drawStar(256+Math.cos(a)*145,76+Math.sin(a)*38,30+(i===0?5:0),-a*.7);
+    }
+    ctx.shadowColor='#152c40';ctx.shadowBlur=12;
+    ctx.font='900 62px Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.lineJoin='round';ctx.lineWidth=13;ctx.strokeStyle='rgba(15,38,55,.88)';
+    const countdown=`${Math.ceil(poleSitTimer)}с`;
+    ctx.strokeText(countdown,256,186);
+    ctx.fillStyle='#fff7c5';ctx.fillText(countdown,256,186);
+    ctx.restore();
+    texture.needsUpdate=true;v.refresh=.055;
+  }
+  v.sprite.position.set(hero.position.x+Math.sin(v.phase*.45)*.035,2.72+Math.sin(v.phase*1.8)*.045,hero.position.z+.18);
+  v.material.opacity=.96;
 }
 function createPoleAthlete(direction,roadLimit){
   const group=new THREE.Group();group.name='PumaPoleAcrobat';
@@ -3313,9 +3368,10 @@ function animate(){
   const heroViewPosition=new THREE.Vector3(hero.position.x,1.0,hero.position.z).applyMatrix4(camera.matrixWorldInverse);
   const visibleHalfWidth=(-heroViewPosition.z)*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*camera.aspect;
   const roadScreenLimit=Math.min(16.15,Math.max(9.2,visibleHalfWidth*.985));
-  hero.position.x=THREE.MathUtils.clamp(hero.position.x+move*(boarHitTimer>0||poleSitTimer>0?0:slowTimer>0?2.65:5.2)*dt+boarKnockbackVelocity*dt+poleKnockbackVelocity*dt,-roadScreenLimit,roadScreenLimit);
+  const heroScreenLimit=Math.max(0,roadScreenLimit-(poleSitTimer>0?1.45:0));
+  hero.position.x=THREE.MathUtils.clamp(hero.position.x+move*(boarHitTimer>0||poleSitTimer>0?0:slowTimer>0?2.65:5.2)*dt+boarKnockbackVelocity*dt+poleKnockbackVelocity*dt,-heroScreenLimit,heroScreenLimit);
    if(boarHitTimer>0)boarKnockbackVelocity*=Math.exp(-dt*3.5);else boarKnockbackVelocity=0;
-   if(poleSitTimer>0)poleKnockbackVelocity*=Math.exp(-dt*1.45);else poleKnockbackVelocity=0;
+   if(poleSitTimer>0)poleKnockbackVelocity*=Math.exp(-dt*2.35);else poleKnockbackVelocity=0;
   if(boarHitTimer<=0&&poleSitTimer<=0&&jumpDown&&!jumpWasDown&&heroY<=.01&&jumpVelocity===0){jumpVelocity=7.4;jumpPoseTimer=.22;}
   jumpWasDown=!!jumpDown;
   const wasAirborne=heroY>.02;
@@ -3387,21 +3443,31 @@ function animate(){
     torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,0,Math.min(1,dt*8));
   }
   if(poleSitTimer>0){
-    const sitBlend=Math.min(1,dt*11);
-    torso.position.y=THREE.MathUtils.lerp(torso.position.y,.78,sitBlend);
-    torso.rotation.x=THREE.MathUtils.lerp(torso.rotation.x,-.52,sitBlend);
-    torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,.02,sitBlend);
-    head.position.y=THREE.MathUtils.lerp(head.position.y,1.42,sitBlend);
-    head.rotation.z=THREE.MathUtils.lerp(head.rotation.z,-.12,sitBlend);
-    legs[0].rotation.x=THREE.MathUtils.lerp(legs[0].rotation.x,-1.30,sitBlend);
-    legs[1].rotation.x=THREE.MathUtils.lerp(legs[1].rotation.x,-1.18,sitBlend);
-    legs[0].rotation.z=THREE.MathUtils.lerp(legs[0].rotation.z,-.18,sitBlend);
-    legs[1].rotation.z=THREE.MathUtils.lerp(legs[1].rotation.z,.18,sitBlend);
-    arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,-1.08,sitBlend);
-    arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,1.08,sitBlend);
+    const sitBlend=Math.min(1,dt*10.5);
+    const dizzySway=Math.sin(elapsed*5.2);
+    const dizzyTilt=Math.sin(elapsed*3.7);
+    torso.position.y=THREE.MathUtils.lerp(torso.position.y,.49,sitBlend);
+    torso.rotation.x=THREE.MathUtils.lerp(torso.rotation.x,-.38+Math.sin(elapsed*4.4)*.025,sitBlend);
+    torso.rotation.z=THREE.MathUtils.lerp(torso.rotation.z,.025+dizzyTilt*.055,sitBlend);
+    head.position.y=THREE.MathUtils.lerp(head.position.y,1.39,sitBlend);
+    head.rotation.x=THREE.MathUtils.lerp(head.rotation.x,Math.sin(elapsed*4.8)*.075,sitBlend);
+    head.rotation.y=THREE.MathUtils.lerp(head.rotation.y,Math.sin(elapsed*3.1)*.28,sitBlend);
+    head.rotation.z=THREE.MathUtils.lerp(head.rotation.z,dizzySway*.22,sitBlend);
+    legs[0].rotation.x=THREE.MathUtils.lerp(legs[0].rotation.x,-1.34,sitBlend);
+    legs[1].rotation.x=THREE.MathUtils.lerp(legs[1].rotation.x,-1.27,sitBlend);
+    legs[0].rotation.z=THREE.MathUtils.lerp(legs[0].rotation.z,-.24,sitBlend);
+    legs[1].rotation.z=THREE.MathUtils.lerp(legs[1].rotation.z,.24,sitBlend);
+    arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,-1.16,sitBlend);
+    arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,1.16,sitBlend);
+    arms[0].rotation.x=THREE.MathUtils.lerp(arms[0].rotation.x,-.10+dizzySway*.08,sitBlend);
+    arms[1].rotation.x=THREE.MathUtils.lerp(arms[1].rotation.x,.10-dizzySway*.08,sitBlend);
+    hero.rotation.z=THREE.MathUtils.lerp(hero.rotation.z,dizzyTilt*.035,sitBlend);
+    setFaceExpression('surprised');
   }else{
     head.position.y=THREE.MathUtils.lerp(head.position.y,2.0,Math.min(1,dt*8));
+    hero.rotation.z=THREE.MathUtils.lerp(hero.rotation.z,0,Math.min(1,dt*7));
   }
+  updatePoleDizzyVisual(dt);
   // Natural blinks at irregular intervals and tiny eye tracking toward movement.
   const blinkCycle=(elapsed+(selectedCharacter==='milanka'?.7:0))%4.2;
   const blink=blinkCycle<.16?Math.sin((blinkCycle/.16)*Math.PI):0;
@@ -3525,7 +3591,7 @@ function animate(){
     if(!runner.hit&&dx<1.72&&dz<1.65&&poleSitTimer<=0){
       runner.hit=true;poleSitTimer=5;heroY=0;jumpVelocity=0;jumpPoseTimer=0;
       reactionTimer=.65;reactionKind='pole';setFaceExpression('surprised');
-      poleKnockbackVelocity=runner.direction*16.5;
+      poleKnockbackVelocity=runner.direction*9.5;
       boarImpactEffect(hero.position.x,.95,hero.position.z,runner.direction);
     }
     
