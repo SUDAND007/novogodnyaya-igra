@@ -3244,8 +3244,8 @@ function sayGameLine(text,pitch=1,rate=1,volume=.9,queue=false){
   if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return;
   try{
     const synth=window.speechSynthesis,voices=synth.getVoices();
-    const maleName=/male|муж|dmit|dmitry|pavel|павел|александр|alexandr|юрий|yuri|ivan|иван|михаил|mikhail|андрей|andrey|sergey|сергей|николай|nikolay|борис|boris|олег|oleg|максим|maxim|руслан|ruslan|евгений|evgeny/i;
-    const preferred=voices.find(voice=>voice.lang&&voice.lang.toLowerCase().startsWith('ru')&&maleName.test(voice.name||''));
+    const maleName=/\bmale\b|муж|dmit|dmitry|pavel|павел|александр|alexandr|aleksandr|alexander|юрий|yuri|ivan|иван|михаил|mikhail|андрей|andrey|sergey|сергей|николай|nikolay|борис|boris|олег|oleg|максим|maxim|руслан|ruslan|евгений|evgeny/i;
+    const preferred=voices.find(voice=>voice.lang&&voice.lang.toLowerCase().startsWith('ru')&&(voice.gender==='male'||maleName.test((voice.name||'')+' '+(voice.voiceURI||''))));
     if(!preferred)return;
     if(!queue)synth.cancel();
     const line=new SpeechSynthesisUtterance(text);
