@@ -1186,7 +1186,7 @@ function createCharacter(kind){
     cuff.position.set(side*.045,-.425,.012);arm.add(cuff);
     const hand=sphere(arm,.125,materials.skin,side*.055,-.57,.045,.92,1.04,.82);
     // Thumb and fingers are separate tapered forms, not a featureless mitten.
-    makeSweptTube([[side*.11,-.56,.105],[side*.15,-.61,.12],[side*.14,-.67,.105]],.038,materials.skin,9);
+    arm.add(makeSweptTube([[side*.11,-.56,.105],[side*.15,-.61,.12],[side*.14,-.67,.105]],.038,materials.skin,9));
     for(let f=0;f<4;f++){
       const fx=side*.055+(f-1.5)*.045;
       const finger=new THREE.Mesh(new THREE.CapsuleGeometry(.025,.065,5,9),materials.skin);
