@@ -595,6 +595,36 @@ for(let floor=0;floor<5;floor++){
   }
 }
 flushApartmentWindowBatches();
+// Snow-dusted balconies add depth to the upper facade without crowding the entrances.
+const balconyMetal=mat(0x526d7d,.42,.42);
+const balconySnow=mat(0xeaf2f5,.96);
+const balconyGlass=new THREE.MeshStandardMaterial({color:0xb8dce8,roughness:.26,metalness:.12,transparent:true,opacity:.38,depthWrite:false});
+for(const floor of [2,3,4]){
+  const y=1.15+floor*1.72;
+  for(const col of [1,4,7,10]){
+    const x=-9.15+col*2.03;
+    const platformY=y-.62;
+    box(1.38,.13,.76,balconyMetal,x,platformY,1.08,apartment);
+    box(1.34,.045,.73,balconySnow,x,platformY+.085,1.08,apartment);
+    // Front glass balustrade with a dark metal cap and slim uprights.
+    box(1.20,.32,.045,balconyGlass,x,platformY+.34,1.43,apartment);
+    box(1.32,.065,.075,balconyMetal,x,platformY+.53,1.43,apartment);
+    box(1.32,.055,.075,balconyMetal,x,platformY+.15,1.43,apartment);
+    for(const dx of [-.60,0,.60])box(.045,.43,.055,balconyMetal,x+dx,platformY+.34,1.43,apartment);
+    // Short side returns visually connect the rail to the building wall.
+    for(const side of [-1,1]){
+      box(.045,.38,.48,balconyMetal,x+side*.65,platformY+.34,1.18,apartment);
+      box(.07,.055,.55,balconyMetal,x+side*.65,platformY+.53,1.18,apartment);
+      box(.07,.055,.55,balconyMetal,x+side*.65,platformY+.15,1.18,apartment);
+    }
+    // A compact planter gives a few balconies a lived-in winter detail.
+    if(col===1||col===10){
+      box(.32,.17,.24,mat(0x8a654d,.88),x+.39,platformY+.18,1.12,apartment);
+      const shrub=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),mat(0x376b50,.92));
+      shrub.scale.set(1.15,.72,.8);shrub.position.set(x+.39,platformY+.34,1.12);apartment.add(shrub);
+    }
+  }
+}
 // Real warm/cool point lights behind selected illuminated windows. Emissive panes alone
 // cannot light nearby snow or the facade, so these restrained local sources do that work.
 const windowLightSources=[];
@@ -942,6 +972,67 @@ signCtx.font='bold 23px Arial';signCtx.fillText('ПУНКТ ВЫДАЧИ',256,11
 const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
 const signMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.58,.4),new THREE.MeshBasicMaterial({map:signTexture}));
 signMesh.position.set(0,2.76,1.055);apartment.add(signMesh);
+// Consolidate the complete static apartment shell, facade trim, balconies, doors,
+// holiday decor and sign into one multi-material mesh. Only independently animated
+// window panes and the real point lights remain separate so their effects still work.
+function mergeApartmentStaticMeshes(){
+  const animatedMeshes=new Set(animatedWindowBatches.map(entry=>entry.batch));
+  const geometriesByMaterial=new Map();
+  const helperMatrix=new THREE.Matrix4();
+  const instanceMatrix=new THREE.Matrix4();
+  function addGeometry(sourceGeometry,transform,material){
+    let source=sourceGeometry.clone();
+    if(source.index){const nonIndexed=source.toNonIndexed();source.dispose();source=nonIndexed;}
+    source.applyMatrix4(transform);
+    const position=source.getAttribute('position');
+    if(!position){source.dispose();return;}
+    const clean=new THREE.BufferGeometry();
+    clean.setAttribute('position',position.clone());
+    if(source.getAttribute('normal'))clean.setAttribute('normal',source.getAttribute('normal').clone());
+    else clean.computeVertexNormals();
+    if(source.getAttribute('uv'))clean.setAttribute('uv',source.getAttribute('uv').clone());
+    else clean.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(position.count*2),2));
+    source.dispose();
+    if(!geometriesByMaterial.has(material))geometriesByMaterial.set(material,[]);
+    geometriesByMaterial.get(material).push(clean);
+  }
+  for(const child of [...apartment.children]){
+    if(!child.isMesh||animatedMeshes.has(child))continue;
+    child.updateMatrix();
+    if(child.isInstancedMesh){
+      for(let index=0;index<child.count;index++){
+        child.getMatrixAt(index,instanceMatrix);
+        helperMatrix.copy(child.matrix).multiply(instanceMatrix);
+        addGeometry(child.geometry,helperMatrix,child.material);
+      }
+    }else if(!Array.isArray(child.material)){
+      addGeometry(child.geometry,child.matrix,child.material);
+    }
+    apartment.remove(child);
+  }
+  const materialList=[],materialGeometries=[];
+  for(const [material,parts] of geometriesByMaterial){
+    const merged=parts.length===1?parts[0]:mergeGeometries(parts,false);
+    if(parts.length>1)parts.forEach(part=>part.dispose());
+    if(!merged)continue;
+    materialList.push(material);
+    materialGeometries.push(merged);
+  }
+  if(!materialGeometries.length)return;
+  const unifiedGeometry=materialGeometries.length===1?materialGeometries[0]:mergeGeometries(materialGeometries,true);
+  if(materialGeometries.length>1)materialGeometries.forEach(geometry=>geometry.dispose());
+  if(!unifiedGeometry)throw new Error('Не удалось объединить геометрию фасада дома.');
+  unifiedGeometry.computeBoundingBox();
+  unifiedGeometry.computeBoundingSphere();
+  const unifiedMesh=new THREE.Mesh(unifiedGeometry,materialList);
+  unifiedMesh.name='ApartmentUnifiedSingleMesh';
+  unifiedMesh.castShadow=true;
+  unifiedMesh.receiveShadow=true;
+  apartment.add(unifiedMesh);
+  apartment.userData.unifiedStaticMesh=unifiedMesh;
+  apartment.userData.staticMeshCount=1;
+}
+mergeApartmentStaticMeshes();
 // Tall rooftop television antenna, visible above the apartment roofline.
 const antennaGroup=new THREE.Group();antennaGroup.position.set(-1.8,9.78,-9.15);scene.add(antennaGroup);
 const antennaMetal=mat(0x596b78,.35,.72);
@@ -2068,6 +2159,41 @@ function breakEffect(type,x,y,z){
   });
   activeEffects.push({group,age:0,duration:.95});
 }
+function showWindGust(x,y,z,direction){
+  const group=new THREE.Group();
+  group.position.set(x,y,z);
+  group.renderOrder=12;
+  const pale=new THREE.MeshBasicMaterial({color:0xeafaff,transparent:true,opacity:.78,depthWrite:false,depthTest:false});
+  const blue=new THREE.MeshBasicMaterial({color:0x91d9f3,transparent:true,opacity:.58,depthWrite:false,depthTest:false});
+  // Three curved, tapered-looking air ribbons and a clear arrowhead reveal the gust direction.
+  for(let strand=0;strand<3;strand++){
+    const points=[];
+    for(let i=0;i<=8;i++){
+      const t=i/8;
+      const along=direction*(t*4.7-3.45);
+      const wave=Math.sin(t*Math.PI*2+strand*.9)*(.10+strand*.035);
+      points.push(new THREE.Vector3(along,wave+(strand-1)*.22,(strand-1)*.075));
+    }
+    const curve=new THREE.CatmullRomCurve3(points);
+    const ribbon=new THREE.Mesh(new THREE.TubeGeometry(curve,28,strand===1?.052:.028,6,false),strand===1?pale:blue);
+    ribbon.userData.baseOpacity=strand===1?.78:.58;
+    group.add(ribbon);
+  }
+  const arrow=new THREE.Mesh(new THREE.ConeGeometry(.19,.48,10),pale);
+  arrow.rotation.z=direction>0?-Math.PI/2:Math.PI/2;
+  arrow.position.set(direction*1.43,0,0);
+  arrow.userData.baseOpacity=.78;
+  group.add(arrow);
+  for(let i=0;i<9;i++){
+    const flake=new THREE.Mesh(new THREE.SphereGeometry(THREE.MathUtils.randFloat(.035,.075),7,6),new THREE.MeshBasicMaterial({color:0xf4fcff,transparent:true,opacity:.88,depthWrite:false,depthTest:false}));
+    flake.position.set(direction*THREE.MathUtils.randFloat(-2.2,1.1),THREE.MathUtils.randFloat(-.48,.48),THREE.MathUtils.randFloat(-.18,.18));
+    flake.userData.velocity=new THREE.Vector3(direction*THREE.MathUtils.randFloat(1.1,3.0),THREE.MathUtils.randFloat(-.05,.55),THREE.MathUtils.randFloat(-.12,.12));
+    flake.userData.baseOpacity=.88;
+    group.add(flake);
+  }
+  scene.add(group);
+  activeEffects.push({group,age:0,duration:1.05,wind:true,direction});
+}
 function showScorePopup(points,x,y,z){
   const canvas=document.createElement('canvas');
   canvas.width=960;canvas.height=288;
@@ -2686,6 +2812,7 @@ function animate(){
       const target=items[Math.floor(Math.random()*items.length)];
       target.userData.windVelocity=THREE.MathUtils.randFloat(-4.2,4.2);
       target.userData.windDuration=THREE.MathUtils.randFloat(.65,1.35);
+      showWindGust(target.position.x,target.position.y,target.position.z,Math.sign(target.userData.windVelocity)||1);
     }
   }
   // Trees and their hanging decorations sway very gently, each with its own phase.
@@ -2709,7 +2836,7 @@ function animate(){
     else item.userData.windVelocity*=Math.pow(.90,dt*60);
     item.position.y-=(item.userData.type==='icicle'?2.15:2.45)*dt;
     item.rotation.y+=dt*(item.userData.type==='icicle'?.95:1.35);
-    item.rotation.z=Math.sin(elapsed*2+item.userData.phase)*.12;
+    item.rotation.z=Math.sin(elapsed*2+item.userData.phase)*.12+(item.userData.windVelocity||0)*.035;
     const dx=Math.abs(item.position.x-hero.position.x);
     const dy=item.position.y-(heroY+1.45);
     const dz=Math.abs(item.position.z-hero.position.z);
@@ -2728,7 +2855,15 @@ function animate(){
   }
   for(let i=activeEffects.length-1;i>=0;i--){
     const fx=activeEffects[i];fx.age+=dt;const t=fx.age/fx.duration;
-    if(fx.simple){
+    if(fx.wind){
+      fx.group.position.x+=dt*fx.direction*1.35;
+      fx.group.position.y+=dt*.10;
+      fx.group.children.forEach(part=>{
+        if(part.userData.velocity)part.position.addScaledVector(part.userData.velocity,dt);
+        if(part.material?.transparent)part.material.opacity=Math.max(0,(part.userData.baseOpacity||.7)*(1-t));
+      });
+    }
+    else if(fx.simple){
       if(fx.floatText){
         fx.group.position.y+=dt*.62;
         fx.group.material.opacity=Math.max(0,1-t);
