@@ -125,7 +125,7 @@ const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || 
 const proceduralTextureSize = isMobileDevice ? 256 : 512;
 const proceduralTextureScale = proceduralTextureSize / 512;
 let lastMobileFrameTime = 0;
-let mobilePixelRatio = .68;
+let mobilePixelRatio = .78;
 let mobileFrameIntervalAverage = 16.7;
 let mobileSlowFrameStreak = 0;
 let mobilePerfWindowStart = performance.now();
@@ -4957,8 +4957,8 @@ function updateMobileResolution(frameTime){
       mobileFrameIntervalAverage=mobileFrameIntervalAverage*.85+interval*.15;
       if(interval>21)mobileSlowFrameStreak++;
       else mobileSlowFrameStreak=Math.max(0,mobileSlowFrameStreak-1);
-      if(mobileSlowFrameStreak>=12 && mobilePixelRatio>.52){
-        mobilePixelRatio=Math.max(.52,mobilePixelRatio-.04);
+      if(mobileSlowFrameStreak>=12 && mobilePixelRatio>.56){
+        mobilePixelRatio=Math.max(.56,mobilePixelRatio-.04);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobilePixelRatio));
         renderer.setSize(host.clientWidth,host.clientHeight,false);
         mobileSlowFrameStreak=0;
