@@ -2820,7 +2820,7 @@ starField.frustumCulled=false;
 starField.renderOrder=-900;
 scene.add(starField);
 
-const snowCount=520, snowPositions=new Float32Array(snowCount*3);
+const snowCount=isMobileDevice?320:520, snowPositions=new Float32Array(snowCount*3);
 for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*27;snowPositions[i*3+1]=Math.random()*15;snowPositions[i*3+2]=(Math.random()-.5)*25;}
 const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));
 const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.075,transparent:true,opacity:.56,depthWrite:false}));scene.add(snowPoints);
