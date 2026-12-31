@@ -1391,6 +1391,45 @@ const lampBeamMaterial=new THREE.ShaderMaterial({
 const lampBeam=new THREE.Mesh(new THREE.ConeGeometry(2.15,4.0,32,1,true),lampBeamMaterial);
 lampBeam.position.y=2.03;lampBeam.renderOrder=2;lampGroup.add(lampBeam);
 
+// A matching roadside lamp stands near the right-side firs.
+const additionalLampSources=[];
+function addRoadsideLamp(x,z){
+  const group=new THREE.Group();
+  group.position.set(x,0,z);group.name='RightRoadsideLamp';scene.add(group);
+  const metal=mat(0x26394b,.42,.3),glassMat=new THREE.MeshStandardMaterial({
+    color:0xc9d2d7,emissive:0xffc36f,emissiveIntensity:.02,transparent:true,opacity:.9
+  });
+  const bulbMat=new THREE.MeshStandardMaterial({
+    color:0xffe4a8,emissive:0xffb94d,emissiveIntensity:.02,roughness:.22
+  });
+  const poleMesh=new THREE.Mesh(new THREE.CylinderGeometry(.07,.1,4.1,8),metal);
+  poleMesh.position.y=2.05;poleMesh.castShadow=true;group.add(poleMesh);
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(.34,.42,.42,10),metal);
+  cap.position.y=4.1;cap.castShadow=true;group.add(cap);
+  const glassMesh=new THREE.Mesh(new THREE.CylinderGeometry(.255,.285,.31,12),glassMat);
+  glassMesh.position.y=4.05;group.add(glassMesh);
+  const roof=new THREE.Mesh(new THREE.ConeGeometry(.42,.2,10),metal);
+  roof.position.y=4.4;group.add(roof);
+  const bulb=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),bulbMat);
+  bulb.position.y=4.03;group.add(bulb);
+  const glowMat=new THREE.MeshBasicMaterial({color:0xffc66f,transparent:true,opacity:0,depthWrite:false,toneMapped:false});
+  const innerGlow=new THREE.Mesh(new THREE.SphereGeometry(.48,18,12),glowMat);
+  innerGlow.position.set(0,4.04,.015);innerGlow.scale.set(.18,.18,.18);group.add(innerGlow);
+  const point=new THREE.PointLight(0xffd49a,0,10,2);
+  point.position.set(0,3.8,0);group.add(point);
+  const target=new THREE.Object3D();
+  target.position.set(0,.03,4.25);group.add(target);
+  const spot=new THREE.SpotLight(0xffd49a,0,13,Math.PI*.25,.82,2);
+  spot.position.set(0,3.8,0);spot.target=target;group.add(spot);
+  const beamMat=lampBeamMaterial.clone();
+  beamMat.uniforms.opacity.value=0;
+  const beam=new THREE.Mesh(new THREE.ConeGeometry(2.0,4.0,32,1,true),beamMat);
+  beam.position.y=2.03;beam.renderOrder=2;group.add(beam);
+  additionalLampSources.push({point,spot,glassMat,bulbMat,glowMat,beamMat});
+  return group;
+}
+addRoadsideLamp(15.8,6.05);
+
 // Brawl-style character art direction: oversized expressive heads, compact bodies,
  // clean layered clothing, rounded silhouettes and deliberately separated parts.
 const skinMat=mat(0xd99b78,.72), skinShade=mat(0xb8755b,.78);
@@ -2102,7 +2141,16 @@ function updateDayNight(nowSeconds){
   lampBeamMaterial.uniforms.opacity.value=.052*lampFactor;
   lampLight.intensity=27*lampFactor;
   lampSpotLight.intensity=56*lampFactor;
+  additionalLampSources.forEach(source=>{
+    source.point.intensity=23*lampFactor;
+    source.spot.intensity=49*lampFactor;
+    source.glassMat.emissiveIntensity=.02+2.1*lampFactor;
+    source.bulbMat.emissiveIntensity=.02+2.3*lampFactor;
+    source.glowMat.opacity=.2*lampFactor;
+    source.beamMat.uniforms.opacity.value=.046*lampFactor;
+  });
   windowLightSources.forEach(light=>{light.intensity=light.userData.nightIntensity*lampFactor;});
+  backgroundHouseLights.forEach(light=>{light.intensity=light.userData.nightIntensity*lampFactor;});
   bloomPass.strength=.022+.045*lampFactor;
 
   winterGradePass.uniforms.saturation.value=THREE.MathUtils.lerp(.88,.82,nightFactor)+duskFactor*.025;
