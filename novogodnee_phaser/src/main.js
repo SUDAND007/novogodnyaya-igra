@@ -2312,21 +2312,54 @@ function makeItem(type,x,y,z){
   }
   const wasabi=new THREE.Mesh(new THREE.SphereGeometry(.10,12,8),avocado);wasabi.position.set(.54,.015,-.30);wasabi.scale.set(1,.55,1);g.add(wasabi);
  }else if(type==='nuggets'){
-  const crusts=[mat(0xd99a43,.88),mat(0xe8b45f,.86),mat(0xc98232,.9)];
-  const crumbLight=mat(0xffd88b,.94),crumbDark=mat(0xb8752c,.94),trayMat=mat(0xf1eee5,.72),sauceMat=mat(0xc94f32,.55);
-  const tray=new THREE.Mesh(new THREE.CylinderGeometry(.70,.73,.11,36),trayMat);tray.position.y=-.12;tray.scale.z=.72;g.add(tray);
-  const nuggetShapes=[[.32,.22,.25],[.29,.21,.24],[.34,.20,.25]];
-  for(let i=0;i<3;i++){
-    const nugget=new THREE.Mesh(new THREE.DodecahedronGeometry(1,2),crusts[i]);
-    nugget.scale.set(...nuggetShapes[i]);nugget.position.set((i-1)*.39,.12+(i%2)*.08,(i%2)*.12);nugget.rotation.set(.18*i,.2*i,-.12*i);g.add(nugget);
-    const crust=new THREE.Mesh(new THREE.DodecahedronGeometry(1,1),crumbLight);crust.scale.set(nuggetShapes[i][0]*.91,.055,nuggetShapes[i][2]*.86);crust.position.set(nugget.position.x,nugget.position.y+.16,nugget.position.z);crust.rotation.y=i*.4;g.add(crust);
-    for(let crumb=0;crumb<12;crumb++){
-      const dot=new THREE.Mesh(new THREE.SphereGeometry(.018+Math.random()*.012,7,5),crumb%3?crumbLight:crumbDark);
-      dot.position.set(nugget.position.x+(Math.random()-.5)*.48,nugget.position.y+.10+(Math.random()-.5)*.18,nugget.position.z+(Math.random()-.5)*.34);g.add(dot);
+  // Four soft, uneven chicken pieces with a golden breaded crust.
+  const crusts=[mat(0xd99a3f,.93),mat(0xe8ad55,.94),mat(0xc98532,.94),mat(0xe2a34a,.94)];
+  const crumbMats=[mat(0xf2c875,.96),mat(0xc47a2c,.96),mat(0xe8b45e,.96)];
+  const trayMat=mat(0xf1e8d8,.92),sauceCupMat=mat(0xe8dfce,.78),sauceMat=mat(0xc94f32,.58);
+  const tray=new THREE.Mesh(getRoundedBoxGeometry(1.48,.105,.94,5),trayMat);
+  tray.position.y=-.115;g.add(tray);
+  const liner=new THREE.Mesh(getRoundedBoxGeometry(1.34,.018,.80,4),mat(0xfff8e9,.98));
+  liner.position.y=-.052;g.add(liner);
+  const pieces=[
+    {x:-.34,z:-.18,sx:.34,sy:.19,sz:.245,rz:-.18},
+    {x:.13,z:-.20,sx:.32,sy:.18,sz:.235,rz:.24},
+    {x:-.18,z:.16,sx:.365,sy:.20,sz:.25,rz:.12},
+    {x:.34,z:.15,sx:.30,sy:.175,sz:.225,rz:-.30}
+  ];
+  pieces.forEach((shape,index)=>{
+    const geometry=new THREE.SphereGeometry(1,28,20);
+    const positions=geometry.attributes.position;
+    for(let v=0;v<positions.count;v++){
+      const x=positions.getX(v),y=positions.getY(v),z=positions.getZ(v);
+      const rough=1+.045*Math.sin(x*10.5+index*1.7)*Math.cos(z*11.2-y*4.0)+.025*Math.sin(y*17+z*8+index);
+      positions.setXYZ(v,x*rough,y*(.96+.025*Math.cos(x*7+index)),z*rough);
     }
-  }
-  const sauceCup=new THREE.Mesh(new THREE.CylinderGeometry(.15,.12,.16,18),mat(0xe9e1d3,.68));sauceCup.position.set(.52,.01,-.30);g.add(sauceCup);
-  const sauce=new THREE.Mesh(new THREE.CircleGeometry(.125,18),sauceMat);sauce.position.set(.52,.096,-.30);g.add(sauce);
+    geometry.computeVertexNormals();
+    const nugget=new THREE.Mesh(geometry,crusts[index]);
+    nugget.scale.set(shape.sx,shape.sy,shape.sz);
+    nugget.position.set(shape.x,.105+(index%2)*.018,shape.z);
+    nugget.rotation.set(.08*index,.23*index,shape.rz);
+    nugget.castShadow=true;g.add(nugget);
+    for(let crumb=0;crumb<23;crumb++){
+      const y=THREE.MathUtils.randFloat(-.42,.90),angle=Math.random()*Math.PI*2;
+      const ring=Math.sqrt(1-y*y),nx=Math.cos(angle)*ring,nz=Math.sin(angle)*ring;
+      const dot=new THREE.Mesh(new THREE.SphereGeometry(1,7,5),crumbMats[(crumb+index)%crumbMats.length]);
+      dot.position.set(shape.x+nx*shape.sx*1.015,nugget.position.y+y*shape.sy*1.035,shape.z+nz*shape.sz*1.015);
+      dot.scale.set(.012+Math.random()*.012,.008+Math.random()*.008,.012+Math.random()*.012);
+      dot.rotation.set(Math.random(),Math.random(),Math.random());g.add(dot);
+    }
+    for(let spot=0;spot<5;spot++){
+      const angle=Math.random()*Math.PI*2,x=Math.cos(angle)*shape.sx*.60,z=Math.sin(angle)*shape.sz*.60;
+      const patch=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),crumbMats[spot%2]);
+      patch.position.set(shape.x+x,nugget.position.y+shape.sy*.72,shape.z+z);
+      patch.scale.set(.035+Math.random()*.018,.009,.025+Math.random()*.018);
+      patch.rotation.y=angle;g.add(patch);
+    }
+  });
+  const sauceCup=new THREE.Mesh(new THREE.CylinderGeometry(.14,.12,.15,20),sauceCupMat);
+  sauceCup.position.set(.54,.015,-.30);g.add(sauceCup);
+  const sauce=new THREE.Mesh(new THREE.CircleGeometry(.115,20),sauceMat);
+  sauce.position.set(.54,.094,-.30);g.add(sauce);
  }else if(type==='cactus'){
   const green=itemMaterials.cactus,light=mat(0x58b879,.72),pot=mat(0xb85d3e,.72),rimMat=mat(0xe4a36a,.68);
   const body=new THREE.Mesh(new THREE.CylinderGeometry(.19,.23,.92,20,5),green);body.position.y=.48;body.castShadow=true;g.add(body);
@@ -2426,7 +2459,9 @@ function showScorePopup(points,x,y,z,type='gift'){
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.textAlign='center';ctx.textBaseline='middle';
   const label=(points>0?'+':'−')+Math.abs(points);
-  const palette=type==='mandarin'
+  const palette=type==='sushi'
+    ?{top:'#555b62',middle:'#24282d',bottom:'#050607',glow:'rgba(30,35,40,.72)'}
+    :type==='mandarin'
     ?{top:'#fff1d8',middle:'#ffc16e',bottom:'#ff7b20',glow:'rgba(255,132,34,.86)'}
     :type==='icicle'
       ?{top:'#f1fdff',middle:'#b9efff',bottom:'#48bde9',glow:'rgba(83,203,246,.9)'}
@@ -2435,8 +2470,8 @@ function showScorePopup(points,x,y,z,type='gift'){
         :{top:'#fffde2',middle:'#ffe77a',bottom:'#ffbd19',glow:'rgba(255,210,48,.9)'};
   ctx.font='1000 132px Inter, system-ui, sans-serif';
   ctx.lineJoin='round';
-  ctx.lineWidth=15;
-  ctx.strokeStyle='rgba(4,24,39,.96)';
+  ctx.lineWidth=type==='sushi'?19:15;
+  ctx.strokeStyle=type==='sushi'?'rgba(255,255,255,.98)':'rgba(4,24,39,.96)';
   ctx.shadowColor=palette.glow;
   ctx.shadowBlur=28;
   ctx.shadowOffsetY=7;
@@ -2969,11 +3004,43 @@ function setGameState(next){
   if(next!=='running')clearInputState();
 }
 let gameAudioContext=null;
+let winterMusicSource=null,winterMusicGain=null;
+function startWinterBackgroundMusic(){
+  if(!gameAudioContext||gameAudioContext.state!=='running'||winterMusicSource)return;
+  const sampleRate=gameAudioContext.sampleRate,duration=8;
+  const buffer=gameAudioContext.createBuffer(1,Math.floor(sampleRate*duration),sampleRate);
+  const samples=buffer.getChannelData(0);
+  const hz=midi=>440*Math.pow(2,(midi-69)/12);
+  const addNote=(frequency,start,length,level,kind='bell')=>{
+    const from=Math.max(0,Math.floor(start*sampleRate));
+    const to=Math.min(samples.length,Math.floor((start+length)*sampleRate));
+    for(let i=from;i<to;i++){
+      const t=(i-from)/sampleRate;
+      const envelope=kind==='bell'?Math.min(1,t/.018)*Math.exp(-t*4.6):Math.min(1,t/.12)*Math.min(1,(length-t)/.16);
+      const fundamental=Math.sin(2*Math.PI*frequency*t);
+      const harmonics=kind==='bell'
+        ?.28*Math.sin(2*Math.PI*frequency*2.01*t)+.10*Math.sin(2*Math.PI*frequency*3.98*t)
+        :.12*Math.sin(2*Math.PI*frequency*2*t);
+      samples[i]+=(fundamental+harmonics)*envelope*level;
+    }
+  };
+  const melody=[74,69,74,78,76,71,76,79,78,73,78,81,79,74,79,83,81,78,76,74,76,79,81,86,85,81,78,76,74,71,69,74];
+  melody.forEach((note,index)=>addNote(hz(note),index*.25,.23,.22,'bell'));
+  [50,50,55,57,50,55,57,50].forEach((note,index)=>addNote(hz(note),index,.88,.085,'pad'));
+  [[62,66,69],[55,59,62],[57,61,64],[62,66,69]].forEach((chord,bar)=>chord.forEach(note=>addNote(hz(note),bar*2,1.92,.025,'pad')));
+  const source=gameAudioContext.createBufferSource(),gain=gameAudioContext.createGain();
+  source.buffer=buffer;source.loop=true;
+  gain.gain.setValueAtTime(.0001,gameAudioContext.currentTime);
+  gain.gain.linearRampToValueAtTime(.075,gameAudioContext.currentTime+1.6);
+  source.connect(gain);gain.connect(gameAudioContext.destination);source.start();
+  winterMusicSource=source;winterMusicGain=gain;
+}
 function unlockGameAudio(){
   const AudioContextClass=window.AudioContext||window.webkitAudioContext;
   if(!AudioContextClass)return;
   if(!gameAudioContext)gameAudioContext=new AudioContextClass();
-  if(gameAudioContext.state==='suspended')gameAudioContext.resume().catch(()=>{});
+  if(gameAudioContext.state==='suspended')gameAudioContext.resume().then(startWinterBackgroundMusic).catch(()=>{});
+  else startWinterBackgroundMusic();
 }
 function createQuietMovementLoop(kind){
   if(!gameAudioContext||gameAudioContext.state!=='running')return null;
@@ -3252,6 +3319,42 @@ function playFireworksSound(){
   gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.13,now+.045);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
   noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
 }
+function playBoarEntranceSound(){
+  if(!gameAudioContext||gameAudioContext.state!=='running')return;
+  const now=gameAudioContext.currentTime,duration=.52;
+  const buffer=gameAudioContext.createBuffer(1,Math.floor(gameAudioContext.sampleRate*duration),gameAudioContext.sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++){
+    const t=i/gameAudioContext.sampleRate,steps=Math.max(0,Math.sin((t/.17)*Math.PI*2))**9;
+    data[i]=(Math.random()*2-1)*steps*(1-t/duration);
+  }
+  const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
+  noise.buffer=buffer;filter.type='lowpass';filter.frequency.value=520;
+  gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.052,now+.045);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+  [0,.16,.32].forEach((offset,index)=>{
+    const hoof=gameAudioContext.createOscillator(),hoofGain=gameAudioContext.createGain(),start=now+offset;
+    hoof.type='triangle';hoof.frequency.setValueAtTime(index===1?92:112,start);hoof.frequency.exponentialRampToValueAtTime(58,start+.095);
+    hoofGain.gain.setValueAtTime(.0001,start);hoofGain.gain.linearRampToValueAtTime(.026,start+.012);hoofGain.gain.exponentialRampToValueAtTime(.0001,start+.12);
+    hoof.connect(hoofGain);hoofGain.connect(gameAudioContext.destination);hoof.start(start);hoof.stop(start+.13);
+  });
+}
+function playPoleEntranceSound(){
+  if(!gameAudioContext||gameAudioContext.state!=='running')return;
+  const now=gameAudioContext.currentTime,duration=.72;
+  const buffer=gameAudioContext.createBuffer(1,Math.floor(gameAudioContext.sampleRate*duration),gameAudioContext.sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++){
+    const t=i/gameAudioContext.sampleRate;
+    data[i]=(Math.random()*2-1)*(.35+.65*Math.sin(Math.PI*t/duration))*(1-t/duration);
+  }
+  const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
+  noise.buffer=buffer;filter.type='bandpass';filter.frequency.value=760;filter.Q.value=.7;
+  gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.027,now+.10);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+  const wheel=gameAudioContext.createOscillator(),wheelGain=gameAudioContext.createGain();
+  wheel.type='sine';wheel.frequency.setValueAtTime(185,now);wheel.frequency.exponentialRampToValueAtTime(112,now+.62);
+  wheelGain.gain.setValueAtTime(.0001,now);wheelGain.gain.linearRampToValueAtTime(.016,now+.10);wheelGain.gain.exponentialRampToValueAtTime(.0001,now+.66);
+  wheel.connect(wheelGain);wheelGain.connect(gameAudioContext.destination);wheel.start(now);wheel.stop(now+.68);
+}
 function sayGameLine(text,pitch=1,rate=1,volume=.9,queue=false){
   if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return;
   try{
@@ -3259,7 +3362,7 @@ function sayGameLine(text,pitch=1,rate=1,volume=.9,queue=false){
     const maleName=/\bmale\b|муж|dmit|dmitry|pavel|павел|александр|alexandr|aleksandr|alexander|юрий|yuri|ivan|иван|михаил|mikhail|андрей|andrey|sergey|сергей|николай|nikolay|борис|boris|олег|oleg|максим|maxim|руслан|ruslan|евгений|evgeny/i;
     const preferred=voices.find(voice=>voice.lang&&voice.lang.toLowerCase().startsWith('ru')&&(voice.gender==='male'||maleName.test((voice.name||'')+' '+(voice.voiceURI||''))));
     if(!preferred)return;
-    if(!queue)synth.cancel();
+    // Never cancel a line already in progress: browsers queue new utterances.
     const line=new SpeechSynthesisUtterance(text);
     line.lang='ru-RU';line.pitch=pitch;line.rate=rate;line.volume=volume;line.voice=preferred;
     synth.speak(line);
@@ -3283,7 +3386,6 @@ function playCactusVoice(){
     const matching=voices.find(voice=>voice.lang&&voice.lang.toLowerCase().startsWith('ru')&&
       (isFemale?femaleName.test((voice.name||'')+' '+(voice.voiceURI||'')):(voice.gender==='male'||maleName.test((voice.name||'')+' '+(voice.voiceURI||'')))));
     if(!matching)return;
-    window.speechSynthesis.cancel();
     const line=new SpeechSynthesisUtterance(isFemale?'Ой, я села на кактус!':'Ой, я сел на кактус!');
     line.lang='ru-RU';line.voice=matching;line.pitch=isFemale?1.12:.9;line.rate=1.05;line.volume=1;
     window.speechSynthesis.speak(line);
@@ -4047,6 +4149,7 @@ function animate(){
     if(poleWarningTimer<=0){
       disposePoleWarning();
       poleActor=createPoleAthlete(poleWarningDirection,roadScreenLimit);
+      playPoleEntranceSound();
       playPoleAcrobatVoice();
       boarSpawnClock=0;
     }
@@ -4057,6 +4160,7 @@ function animate(){
       boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);
       const direction=Math.random()<.5?1:-1;
       boar=createBoar(direction,roadScreenLimit);
+      playBoarEntranceSound();
       playBoarEntranceVoice();
     }
   }
