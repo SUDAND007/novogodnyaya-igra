@@ -176,6 +176,10 @@ const windowGreenMat=new THREE.MeshStandardMaterial({color:0xb4ee9a,emissive:0x3
 const windowAmberMat=new THREE.MeshStandardMaterial({color:0xffd36b,emissive:0xc87518,emissiveIntensity:.52});
 const windowChoices=[windowOffMat,windowMat,windowCoolMat,windowPinkMat,windowGreenMat,windowAmberMat];
 const facadeTrimMat = mat(0x416b7d,.62,.08);
+const curtainCreamMat=mat(0xf2e5cf,.96);
+const curtainMintMat=mat(0xc7e4d7,.96);
+const curtainRoseMat=mat(0xeac8d0,.96);
+const curtainRodMat=mat(0x68828d,.72,.08);
 // A subtle procedural snow grain keeps large white planes from looking like blank plastic.
 const snowCanvas = document.createElement('canvas');
 snowCanvas.width = snowCanvas.height = 512;
@@ -452,6 +456,13 @@ for(let floor=0;floor<5;floor++){
     const pattern=(floor*5+col*7+3)%13;
     const paneMat=pattern<2?windowOffMat:pattern<5?windowCoolMat:pattern===5?windowPinkMat:pattern===6?windowGreenMat:pattern===7?windowAmberMat:windowMat;
     box(.92,1.12,.075,paneMat,x,y,.67,apartment);
+    // Selected windows show softly colored curtains and a slim rail behind the glazing.
+    if((floor*3+col*5)%13===2 || (floor*3+col*5)%13===8){
+      const curtain=(floor+col)%3===0?curtainMintMat:(floor+col)%3===1?curtainRoseMat:curtainCreamMat;
+      box(.145,.84,.022,curtain,x-.30,y,.714,apartment);
+      box(.145,.84,.022,curtain,x+.30,y,.714,apartment);
+      box(.66,.035,.028,curtainRodMat,x,y+.465,.728,apartment);
+    }
     // A few windows carry tiny indoor holiday lights rather than a uniform flat glow.
     if(pattern>=9 && (floor+col)%2===0){
       const cordPoints=[];
