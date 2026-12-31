@@ -1,0 +1,103 @@
+name: Build Windows desktop game
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "novogodnee_phaser/**"
+      - ".github/workflows/build-windows-desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: novogodnee_phaser/package.json
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install game and desktop dependencies
+        working-directory: novogodnee_phaser
+        run: npm install
+
+      - name: Generate natural Russian neural voices
+        shell: bash
+        run: |
+          python -m pip install --disable-pip-version-check edge-tts
+          mkdir -p novogodnee_phaser/public/art/voices
+          python - <<'PY'
+          import asyncio
+          from pathlib import Path
+          import edge_tts
+
+          output = Path("novogodnee_phaser/public/art/voices")
+          voices = [
+              ("cactus-male.mp3", "Ой, я сел на кактус!", "ru-RU-DmitryNeural", "-15%", "-2Hz"),
+              ("cactus-female.mp3", "Ой, я села на кактус!", "ru-RU-SvetlanaNeural", "-15%", "+0Hz"),
+              ("boar-1.mp3", "Котик... наркотик!", "ru-RU-DmitryNeural", "-20%", "-5Hz"),
+              ("boar-2.mp3", "Скинь ножки!", "ru-RU-DmitryNeural", "-17%", "-4Hz"),
+              ("pole-1.mp3", "Мне пересадили... сердца!", "ru-RU-DmitryNeural", "-16%", "+0Hz"),
+              ("pole-2.mp3", "Ох, Полиночка... давненько не виделись!", "ru-RU-DmitryNeural", "-18%", "+0Hz"),
+          ]
+
+          async def generate(filename, text, voice, rate, pitch):
+              target = output / filename
+              temporary = output / (filename + ".part")
+              last_error = None
+              for attempt in range(1, 6):
+                  try:
+                      await edge_tts.Communicate(
+                          text, voice, rate=rate, pitch=pitch, volume="+0%"
+                      ).save(str(temporary))
+                      if not temporary.exists() or temporary.stat().st_size < 1500:
+                          raise RuntimeError(f"Empty or incomplete voice file: {filename}")
+                      temporary.replace(target)
+                      print(f"Generated {filename}: {target.stat().st_size} bytes")
+                      return
+                  except Exception as error:
+                      last_error = error
+                      temporary.unlink(missing_ok=True)
+                      if attempt == 5:
+                          break
+                      delay = attempt * 5
+                      print(f"Voice service retry {attempt}/5 for {filename}: {error}; waiting {delay}s")
+                      await asyncio.sleep(delay)
+              raise RuntimeError(f"Could not generate {filename} after 5 attempts: {last_error}")
+
+          async def main():
+              for index, item in enumerate(voices):
+                  if index:
+                      await asyncio.sleep(4)
+                  await generate(*item)
+
+          asyncio.run(main())
+          PY
+
+      - name: Build Windows installer and portable executable
+        working-directory: novogodnee_phaser
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run desktop:dist
+
+      - name: Upload Windows desktop builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: novogodnyaya-igra-windows
+          path: |
+            novogodnee_phaser/release/*.exe
+          if-no-files-found: error
+          retention-days: 30
