@@ -134,6 +134,45 @@ const vignettePass = new ShaderPass(VignetteShader);
 vignettePass.uniforms.offset.value = .92;
 vignettePass.uniforms.darkness.value = .085;
 composer.addPass(vignettePass);
+// Gentle winter grade: muted saturation, controlled midtone contrast and cool shadows.
+// Kept before OutputPass so the final ACES/sRGB conversion remains physically consistent.
+const winterGradePass=new ShaderPass({
+  uniforms:{
+    tDiffuse:{value:null},
+    saturation:{value:.88},
+    contrast:{value:1.045},
+    exposure:{value:.985},
+    coolShadows:{value:.16}
+  },
+  vertexShader:`
+    varying vec2 vUv;
+    void main(){
+      vUv=uv;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+    }
+  `,
+  fragmentShader:`
+    uniform sampler2D tDiffuse;
+    uniform float saturation;
+    uniform float contrast;
+    uniform float exposure;
+    uniform float coolShadows;
+    varying vec2 vUv;
+    void main(){
+      vec3 color=texture2D(tDiffuse,vUv).rgb;
+      float luminance=dot(color,vec3(.2126,.7152,.0722));
+      color=mix(vec3(luminance),color,saturation);
+      color=(color-vec3(.18))*contrast+vec3(.18);
+      float shadows=1.0-smoothstep(.035,.46,luminance);
+      color*=mix(vec3(1.0),vec3(.94,.985,1.075),shadows*coolShadows);
+      float highlights=smoothstep(.58,1.18,luminance);
+      color*=mix(vec3(1.0),vec3(1.012,1.006,.99),highlights*.05);
+      color=max(color*exposure,vec3(0.0));
+      gl_FragColor=vec4(color,1.0);
+    }
+  `
+});
+composer.addPass(winterGradePass);
 // Final output stage applies the renderer's ACES tone mapping and sRGB conversion.
 composer.addPass(new OutputPass());
 // Two-sample MSAA gives clean edges while keeping full-screen render targets affordable.
