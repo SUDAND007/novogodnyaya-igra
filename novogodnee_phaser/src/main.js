@@ -12,8 +12,8 @@ const host = document.querySelector('#game');
 if (!host) throw new Error('В index.html не найден контейнер #game.');
 host.dataset.bootState = 'module-loaded';
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x82c9f2);
-scene.fog = new THREE.Fog(0x91b6cf, 112, 265);
+scene.background = new THREE.Color(0x8299ae);
+scene.fog = new THREE.Fog(0x8299ad, 34, 118);
 
 const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 240);
 camera.position.set(0, 7.6, 19.5);
@@ -24,10 +24,10 @@ camera.lookAt(0, 3.4, 0);
 const skyGeometry=new THREE.SphereGeometry(180,40,24);
 const skyMaterial=new THREE.ShaderMaterial({
   uniforms:{
-    horizonColor:{value:new THREE.Color(0x9dbbd0)}, 
-    midColor:{value:new THREE.Color(0x4e8fb9)}, 
-    topColor:{value:new THREE.Color(0x1b4778)}, 
-    warmHaze:{value:new THREE.Color(0xc5d5df)}
+    horizonColor:{value:new THREE.Color(0x8fa9bd)}, 
+    midColor:{value:new THREE.Color(0x496b87)}, 
+    topColor:{value:new THREE.Color(0x203b5a)}, 
+    warmHaze:{value:new THREE.Color(0x9eafbd)}
   },
   vertexShader:`
     varying float vHeight;
@@ -47,7 +47,7 @@ const skyMaterial=new THREE.ShaderMaterial({
       vec3 color=mix(horizonColor,midColor,smoothstep(.04,.52,h));
       color=mix(color,topColor,smoothstep(.48,1.0,h));
       float glow=exp(-pow((h-.42)*12.0,2.0));
-      color=mix(color,warmHaze,glow*.07);
+      color=mix(color,warmHaze,glow*.035);
       gl_FragColor=vec4(color,1.0);
     }
   `,
@@ -65,8 +65,8 @@ scene.add(skyDome);
 // Puffy low-poly clouds are instanced into two layers, so the sky gains depth
 // without adding a separate draw call for every cloud lobe.
 const cloudGeometry=new THREE.SphereGeometry(1,18,12);
-const cloudWhite=new THREE.MeshStandardMaterial({color:0xe5eef5,roughness:.98});
-const cloudShade=new THREE.MeshStandardMaterial({color:0xb8cbd9,roughness:.98});
+const cloudWhite=new THREE.MeshStandardMaterial({color:0xd9e4ed,roughness:.98});
+const cloudShade=new THREE.MeshStandardMaterial({color:0xaebfce,roughness:.98});
 const cloudMainInstances=[],cloudShadeInstances=[];
 function addSoftCloud(cx,cy,cz,scale){
   const main=[
@@ -122,17 +122,17 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
+renderer.toneMappingExposure = .94;
 host.appendChild(renderer.domElement);
 host.dataset.bootState = 'renderer-created';
 // Subtle cinematic finish: restrained bloom on lamps/windows plus a soft edge vignette.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .035, .14, .98);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .022, .12, .985);
 composer.addPass(bloomPass);
 const vignettePass = new ShaderPass(VignetteShader);
-vignettePass.uniforms.offset.value = .96;
-vignettePass.uniforms.darkness.value = .045;
+vignettePass.uniforms.offset.value = .92;
+vignettePass.uniforms.darkness.value = .085;
 composer.addPass(vignettePass);
 // Final output stage applies the renderer's ACES tone mapping and sRGB conversion.
 composer.addPass(new OutputPass());
@@ -143,10 +143,10 @@ if(renderer.capabilities.isWebGL2){
   composer.renderTarget2.samples=samples;
 }
 
-const hemi = new THREE.HemisphereLight(0xdceaf4, 0x70879a, 2.25);
+const hemi = new THREE.HemisphereLight(0xb9ccdc, 0x526779, 1.45);
 scene.add(hemi);
-scene.add(new THREE.AmbientLight(0xdce8f1,.48));
-const sun = new THREE.DirectionalLight(0xdceaff, 2.25);
+scene.add(new THREE.AmbientLight(0xb8c9d8,.28));
+const sun = new THREE.DirectionalLight(0xc3d7ee, 1.85);
 sun.position.set(-5, 12, 7);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048);
@@ -159,21 +159,21 @@ sun.shadow.bias = -0.0002;
 sun.shadow.autoUpdate = false;
 sun.shadow.needsUpdate = true;
 scene.add(sun);
-const fill = new THREE.DirectionalLight(0x9fc9e8, 1.15);
+const fill = new THREE.DirectionalLight(0x82a8ca, .62);
 fill.position.set(7,5,-8); scene.add(fill);
 
 const mat = (color, roughness=.8, metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
-const snowMat = mat(0xe4edf4);
+const snowMat = mat(0xcbd8e4);
 const darkSnowMat = mat(0xc1d4e1);
 const woodMat = mat(0x8b6d52);
 const benchGreenMat = mat(0x28a45d);
 const wallMat = mat(0x31566e);
-const windowMat = new THREE.MeshStandardMaterial({color:0xffd99b,emissive:0xffa53d,emissiveIntensity:1.15});
+const windowMat = new THREE.MeshStandardMaterial({color:0xe5c995,emissive:0x9b682e,emissiveIntensity:.46});
 const windowOffMat=mat(0x29465c,.32,.12);
-const windowCoolMat=new THREE.MeshStandardMaterial({color:0x9be5ff,emissive:0x267ca8,emissiveIntensity:.42});
-const windowPinkMat=new THREE.MeshStandardMaterial({color:0xff9fbd,emissive:0xb83c68,emissiveIntensity:.38});
-const windowGreenMat=new THREE.MeshStandardMaterial({color:0xb4ee9a,emissive:0x3d8b47,emissiveIntensity:.38});
-const windowAmberMat=new THREE.MeshStandardMaterial({color:0xffd36b,emissive:0xc87518,emissiveIntensity:.52});
+const windowCoolMat=new THREE.MeshStandardMaterial({color:0x9be5ff,emissive:0x267ca8,emissiveIntensity:.22});
+const windowPinkMat=new THREE.MeshStandardMaterial({color:0xff9fbd,emissive:0xb83c68,emissiveIntensity:.18});
+const windowGreenMat=new THREE.MeshStandardMaterial({color:0xb4ee9a,emissive:0x3d8b47,emissiveIntensity:.18});
+const windowAmberMat=new THREE.MeshStandardMaterial({color:0xffd36b,emissive:0xc87518,emissiveIntensity:.24});
 const windowChoices=[windowOffMat,windowMat,windowCoolMat,windowPinkMat,windowGreenMat,windowAmberMat];
 const facadeTrimMat = mat(0x416b7d,.62,.08);
 const curtainCreamMat=mat(0xf2e5cf,.96);
@@ -1240,7 +1240,7 @@ const lampHead=new THREE.Mesh(new THREE.CylinderGeometry(.34,.42,.42,10),mat(0x2
 const lampGlass=new THREE.Mesh(new THREE.CylinderGeometry(.255,.285,.31,12),new THREE.MeshStandardMaterial({color:0xffe2a2,emissive:0xffb94d,emissiveIntensity:2.2,transparent:true,opacity:.88}));lampGlass.position.y=4.05;lampGroup.add(lampGlass);
 const lampCap=new THREE.Mesh(new THREE.ConeGeometry(.42,.2,10),mat(0x293d50,.4,.42));lampCap.position.y=4.4;lampGroup.add(lampCap);
 const lampBulb=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),new THREE.MeshBasicMaterial({color:0xffe4a8}));lampBulb.position.y=4.03;lampGroup.add(lampBulb);
-const lampLight=new THREE.PointLight(0xffc979,16,8,2);lampLight.position.set(0,3.8,0);lampGroup.add(lampLight);
+const lampLight=new THREE.PointLight(0xffd49a,3.8,7,2);lampLight.position.set(0,3.8,0);lampGroup.add(lampLight);
 
 // Brawl-style character art direction: oversized expressive heads, compact bodies,
  // clean layered clothing, rounded silhouettes and deliberately separated parts.
@@ -1804,7 +1804,7 @@ function reactToPickup(type){
 const snowCount=520, snowPositions=new Float32Array(snowCount*3);
 for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*27;snowPositions[i*3+1]=Math.random()*15;snowPositions[i*3+2]=(Math.random()-.5)*25;}
 const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));
-const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.075,transparent:true,opacity:.82,depthWrite:false}));scene.add(snowPoints);
+const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.075,transparent:true,opacity:.56,depthWrite:false}));scene.add(snowPoints);
 
 
 // Fine packed-snow tire impressions and boot tracks add scale to the courtyard.
