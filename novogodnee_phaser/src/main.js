@@ -15,9 +15,97 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x82c9f2);
 scene.fog = new THREE.Fog(0xa9d9f4, 72, 175);
 
-const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 240);
 camera.position.set(0, 7.6, 19.5);
 camera.lookAt(0, 3.4, 0);
+
+// A soft hand-painted gradient sky replaces the flat blue background with a
+// clean horizon haze while keeping the courtyard geometry untouched.
+const skyGeometry=new THREE.SphereGeometry(180,40,24);
+const skyMaterial=new THREE.ShaderMaterial({
+  uniforms:{
+    horizonColor:{value:new THREE.Color(0xbde4f5)},
+    midColor:{value:new THREE.Color(0x65b3e8)},
+    topColor:{value:new THREE.Color(0x2165ad)},
+    warmHaze:{value:new THREE.Color(0xffe6c6)}
+  },
+  vertexShader:`
+    varying float vHeight;
+    void main(){
+      vHeight=normalize(position).y;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);
+    }
+  `,
+  fragmentShader:`
+    varying float vHeight;
+    uniform vec3 horizonColor;
+    uniform vec3 midColor;
+    uniform vec3 topColor;
+    uniform vec3 warmHaze;
+    void main(){
+      float h=clamp(vHeight*.5+.5,0.0,1.0);
+      vec3 color=mix(horizonColor,midColor,smoothstep(.04,.52,h));
+      color=mix(color,topColor,smoothstep(.48,1.0,h));
+      float glow=exp(-pow((h-.42)*12.0,2.0));
+      color=mix(color,warmHaze,glow*.19);
+      gl_FragColor=vec4(color,1.0);
+    }
+  `,
+  side:THREE.BackSide,
+  depthWrite:false,
+  depthTest:true,
+  fog:false
+});
+const skyDome=new THREE.Mesh(skyGeometry,skyMaterial);
+skyDome.name='WinterGradientSky';
+skyDome.frustumCulled=false;
+skyDome.renderOrder=-1000;
+scene.add(skyDome);
+
+// Puffy low-poly clouds are instanced into two layers, so the sky gains depth
+// without adding a separate draw call for every cloud lobe.
+const cloudGeometry=new THREE.SphereGeometry(1,18,12);
+sharedGeometrySet.add(cloudGeometry);
+const cloudWhite=mat(0xf6fbff,.98);
+const cloudShade=mat(0xd8eaf3,.98);
+const cloudMainInstances=[],cloudShadeInstances=[];
+function addSoftCloud(cx,cy,cz,scale){
+  const main=[
+    [-1.00,-.05,0,.58],[-.53,.16,0,.78],[-.05,.26,.02,.94],
+    [.48,.17,0,.78],[.95,-.035,-.01,.57],[.12,-.10,.22,.68]
+  ];
+  const shade=[
+    [-.56,-.22,.04,.57],[.08,-.24,.13,.68],[.62,-.20,.04,.54]
+  ];
+  for(const [x,y,z,r] of main)cloudMainInstances.push({
+    position:[cx+x*scale,cy+y*scale,cz+z*scale],
+    scale:[r*scale,r*.72*scale,r*.52*scale]
+  });
+  for(const [x,y,z,r] of shade)cloudShadeInstances.push({
+    position:[cx+x*scale,cy+y*scale,cz+z*scale],
+    scale:[r*scale,r*.38*scale,r*.43*scale]
+  });
+}
+addSoftCloud(-25,15.2,-37,2.3);
+addSoftCloud(-5,17.1,-43,1.75);
+addSoftCloud(17,15.6,-40,2.1);
+addSoftCloud(36,17.0,-34,1.55);
+function makeCloudInstances(instances,material,name){
+  const mesh=new THREE.InstancedMesh(cloudGeometry,material,instances.length);
+  const helper=new THREE.Object3D();
+  mesh.name=name;mesh.castShadow=false;mesh.receiveShadow=false;
+  instances.forEach((item,index)=>{
+    helper.position.set(...item.position);
+    helper.rotation.set(0,0,0);
+    helper.scale.set(...item.scale);
+    helper.updateMatrix();mesh.setMatrixAt(index,helper.matrix);
+  });
+  mesh.instanceMatrix.needsUpdate=true;
+  mesh.frustumCulled=false;
+  scene.add(mesh);
+}
+makeCloudInstances(cloudMainInstances,cloudWhite,'SoftCartoonClouds');
+makeCloudInstances(cloudShadeInstances,cloudShade,'SoftCartoonCloudShadows');
 
 let renderer;
 try {
