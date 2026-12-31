@@ -662,6 +662,33 @@ box(84, .12, .16, mat(0xd7e2e4), 0, 5.51, -23.72);
 for (let x = -40; x < 41; x += 4.5) {
   box(2.2, .025, .09, mat(0xf4efdf), x, 5.49, -22.7);
 }
+// Reusable distant fir model. This helper was missing after the skyline cleanup,
+// which stopped the scene during startup before the game could render.
+function addDistantPine(x,z,scale=1){
+  const group=new THREE.Group();
+  group.position.set(x,0,z);
+  group.scale.setScalar(scale);
+  group.userData.swayPhase=Math.random()*Math.PI*2;
+  swayingTrees.push(group);
+  scene.add(group);
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.11,.16,1.05,7),woodMat);
+  trunk.position.y=.52;group.add(trunk);
+  for(let tier=0;tier<4;tier++){
+    const radius=1.02-tier*.17;
+    const crown=new THREE.Mesh(new THREE.ConeGeometry(radius,1.72,7),mat(tier===1?0x28594d:0x1d493d));
+    crown.position.y=1.05+tier*.67;
+    crown.castShadow=true;crown.receiveShadow=true;group.add(crown);
+    const snowCap=new THREE.Mesh(new THREE.ConeGeometry(radius*.86,.17,7),snowMat);
+    snowCap.position.y=1.61+tier*.67;group.add(snowCap);
+  }
+  return group;
+}
+function buildDistantPineForest(){
+  // A final rear row fills the horizon behind the nearer staggered tree rows.
+  for(let i=0,x=-48;x<=48;i++,x+=4.2){
+    addDistantPine(x,-44.5-(i%3)*.65,.78+(i%4)*.08);
+  }
+}
 // No distant apartment blocks or village houses: the far view opens into a deep winter forest.
 const backgroundHouseLights=[];
 for (let i = 0, x = -43; x <= 43; i++, x += 2.35) {
