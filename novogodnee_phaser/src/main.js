@@ -125,6 +125,7 @@ const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || 
 const proceduralTextureSize = 512;
 const proceduralTextureScale = proceduralTextureSize / 512;
 let lastMobileFrameTime = 0;
+let lastMobileIdleRenderTime = 0;
 let mobilePixelRatio = 1.0;
 let mobileFrameIntervalAverage = 16.7;
 let mobileSlowFrameStreak = 0;
@@ -264,7 +265,7 @@ snowTexture.colorSpace=THREE.SRGBColorSpace;
 snowTexture.minFilter=THREE.LinearMipmapLinearFilter;
 snowTexture.magFilter=THREE.LinearFilter;
 snowTexture.generateMipmaps=true;
-snowTexture.anisotropy=Math.min(isMobileDevice?2:12,renderer.capabilities.getMaxAnisotropy());
+snowTexture.anisotropy=Math.min(isMobileDevice?4:12,renderer.capabilities.getMaxAnisotropy());
 const groundSnowMat=snowMat.clone();
 
 groundSnowMat.map=snowTexture;
@@ -321,7 +322,7 @@ function makeSurfaceMaps(kind){
   map.minFilter=THREE.LinearMipmapLinearFilter;
   map.magFilter=THREE.LinearFilter;
   map.generateMipmaps=true;
-  map.anisotropy=Math.min(isMobileDevice?2:12,renderer.capabilities.getMaxAnisotropy());
+  map.anisotropy=Math.min(isMobileDevice?4:12,renderer.capabilities.getMaxAnisotropy());
   // A second copy of every procedural texture is only used for bump mapping.
   // On mobile the albedo map is retained, while the duplicate GPU texture is omitted.
   let bump=null;
@@ -360,7 +361,7 @@ asphaltTexture.repeat.set(7,2);asphaltTexture.colorSpace=THREE.SRGBColorSpace;
 asphaltTexture.minFilter=THREE.LinearMipmapLinearFilter;
 asphaltTexture.magFilter=THREE.LinearFilter;
 asphaltTexture.generateMipmaps=true;
-asphaltTexture.anisotropy=Math.min(isMobileDevice?2:12,renderer.capabilities.getMaxAnisotropy());
+asphaltTexture.anisotropy=Math.min(isMobileDevice?4:12,renderer.capabilities.getMaxAnisotropy());
 const roadSurfaceMat=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltTexture,roughness:.92});
 const roundedBoxGeometryCache = new Map();
 const sharedGeometrySet = new Set();
@@ -2871,7 +2872,7 @@ starField.frustumCulled=false;
 starField.renderOrder=-900;
 scene.add(starField);
 
-const snowCount=isMobileDevice?72:520, snowPositions=new Float32Array(snowCount*3);
+const snowCount=isMobileDevice?96:520, snowPositions=new Float32Array(snowCount*3);
 for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*27;snowPositions[i*3+1]=Math.random()*15;snowPositions[i*3+2]=(Math.random()-.5)*25;}
 const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));
 const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.075,transparent:true,opacity:.56,depthWrite:false}));scene.add(snowPoints);
@@ -3220,7 +3221,7 @@ function primeGameVoiceClips(){
   if(!gameAudioContext)return;
   for(const file of gameVoiceFiles)loadGameVoiceClip(file).catch(error=>console.warn('Не удалось подготовить голос:',error));
 }
-function playGameVoiceClip(file,fallbackText,pitch=1,rate=1,volume=.85){
+function playGameVoiceClip(file,fallbackText,pitch=1,rate=.95,volume=.9){
   if(!gameAudioContext){
     sayGameLine(fallbackText,pitch,rate,volume);
     return;
@@ -4318,7 +4319,7 @@ function sayGameLine(text,pitch=1,rate=1,volume=.9,queue=false){
     // If the preferred voice list is still loading on the first event, let the
     // browser use its default voice rather than dropping the spoken line.
     const line=new SpeechSynthesisUtterance(text);
-    line.lang='ru-RU';line.pitch=pitch;line.rate=rate;line.volume=volume;
+    line.lang='ru-RU';line.pitch=pitch;line.rate=Math.min(.94,rate);line.volume=volume;
     if(preferred||fallback)line.voice=preferred||fallback;
     synth.speak(line);
   }catch(error){console.warn('Не удалось воспроизвести игровую реплику:',error);}
@@ -4329,7 +4330,7 @@ function playBoarEntranceVoice(){
     {file:'boar-2.mp3',text:'Скинь ножки!'}
   ];
   const line=lines[Math.floor(Math.random()*lines.length)];
-  playGameVoiceClip(line.file,line.text,.82,1.12,.92);
+  playGameVoiceClip(line.file,line.text,.9,.94,.98);
 }
 function playPoleAcrobatVoice(){
   const lines=[
@@ -4337,14 +4338,14 @@ function playPoleAcrobatVoice(){
     {file:'pole-2.mp3',text:'Ох, Полиночка, давненько не виделись!'}
   ];
   const line=lines[Math.floor(Math.random()*lines.length)];
-  playGameVoiceClip(line.file,line.text,.94,1,.88);
+  playGameVoiceClip(line.file,line.text,.96,.95,.94);
 }
 function playCactusVoice(){
   const isFemale=selectedCharacter==='milanka';
   playGameVoiceClip(
     isFemale?'cactus-female.mp3':'cactus-male.mp3',
     isFemale?'Ой, я села на кактус!':'Ой, я сел на кактус!',
-    isFemale?1.12:.9,1.05,.95
+    isFemale?1.08:.92,.95,.98
   );
 }
 let scoreCelebration=null,scoreCelebrationTriggered=false;
@@ -5063,11 +5064,11 @@ function updateMobileResolution(frameTime){
       mobileSlowFrameStreak=0;
     }else{
       mobileFrameIntervalAverage=mobileFrameIntervalAverage*.85+interval*.15;
-      if(interval>25)mobileSlowFrameStreak++;
+      if(interval>23)mobileSlowFrameStreak++;
       else mobileSlowFrameStreak=Math.max(0,mobileSlowFrameStreak-1);
-      // Only trim resolution after a sustained slowdown, and keep the image crisp.
-      if(mobileSlowFrameStreak>=24 && mobilePixelRatio>.9){
-        mobilePixelRatio=Math.max(.9,mobilePixelRatio-.025);
+      // Let a longer slowdown window pass before reducing resolution; hold a crisp floor.
+      if(mobileSlowFrameStreak>=36 && mobilePixelRatio>.86){
+        mobilePixelRatio=Math.max(.86,mobilePixelRatio-.02);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobilePixelRatio));
         renderer.setSize(host.clientWidth,host.clientHeight,false);
         mobileSlowFrameStreak=0;
@@ -5079,6 +5080,10 @@ function updateMobileResolution(frameTime){
 }
 function animate(){
   const frameTime=performance.now();
+  // The idle menu and pause screen do not need a full 60 FPS on mobile.
+  // Keep the active game and entrance animation at the display's full rate.
+  if(isMobileDevice&&gameState!=='running'&&gameState!=='intro'&&frameTime-lastMobileIdleRenderTime<32)return;
+  if(isMobileDevice&&gameState!=='running'&&gameState!=='intro')lastMobileIdleRenderTime=frameTime;
   updateMobileResolution(frameTime);
   const rawDt=clock.getDelta();
   // Sky details keep moving on the menu and during pause as well as in active play.
