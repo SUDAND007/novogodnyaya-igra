@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { VignetteShader } from 'three/addons/shaders/VignetteShader.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import './style.css';
 
 const host = document.querySelector('#game');
@@ -1019,7 +1020,44 @@ for(const x of [-12.64,-5.29,2.06])makePathRibbon(x,-8.45,1.85,4.9,'z');
 makePathRibbon(0,-8.65,15.7,1.8,'x');
 const rightApproach=makePathRibbon(10.05,-3.6,1.75,7.9,'z');
 
-// Cars are parked on the snowy strip to the left of the central path, clear of road and walkway.
+// Collapse a static model hierarchy into one BufferGeometry-backed Mesh.
+// Parts sharing a material are merged together, preserving paint, glass, rubber and chrome.
+function collapseStaticModel(group,name){
+  group.updateMatrixWorld(true);
+  const inverseRoot=group.matrixWorld.clone().invert();
+  const buckets=new Map();
+  group.traverse(object=>{
+    if(!object.isMesh || !object.geometry || !object.material)return;
+    const material=Array.isArray(object.material)?object.material[0]:object.material;
+    const geometry=object.geometry.clone();
+    const relativeMatrix=inverseRoot.clone().multiply(object.matrixWorld);
+    geometry.applyMatrix4(relativeMatrix);
+    if(!buckets.has(material))buckets.set(material,[]);
+    buckets.get(material).push(geometry);
+  });
+  const chunks=[],materials=[];
+  for(const [material,geometries] of buckets){
+    const merged=mergeGeometries(geometries,false);
+    geometries.forEach(geometry=>geometry.dispose());
+    if(!merged)continue;
+    merged.computeBoundingSphere();
+    chunks.push(merged);materials.push(material);
+  }
+  if(!chunks.length)return group;
+  const combined=mergeGeometries(chunks,true);
+  chunks.forEach(geometry=>geometry.dispose());
+  if(!combined)return group;
+  combined.computeBoundingSphere();
+  group.clear();
+  const mesh=new THREE.Mesh(combined,materials);
+  mesh.name=name;
+  mesh.castShadow=true;
+  mesh.receiveShadow=true;
+  group.add(mesh);
+  group.name=name;
+  return group;
+}
+// Cars are parked on the snowy strip to the left of the central path.
 function parkedCar(x,z,color){
   const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
   const paint=new THREE.MeshStandardMaterial({color,metalness:.28,roughness:.38});
@@ -1082,6 +1120,7 @@ function parkedCar(x,z,color){
   }
   front(1.28,.13,.1,chrome,-1.82,.42,0);
   rear(1.28,.13,.1,chrome,1.82,.42,0);
+  collapseStaticModel(g,'ParkedCarMesh');
   return g;
 }
 const blueCar=parkedCar(-14.2,1.35,0x456b82);
@@ -1219,6 +1258,7 @@ function chevroletNexia(x,z){
   box(.025,.28,.025,dark,1.96,.72,0,g);
   // Front license plate sits flat on the bumper, not as a large floating block.
   frontBox(.42,.105,.025,mat(0xe6e9e9,.6,.1),-2.225,.51,0);
+  collapseStaticModel(g,'NexiaMesh');
   return g;
 }
 const nexia=chevroletNexia(11.2,-6.4);
