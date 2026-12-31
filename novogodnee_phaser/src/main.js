@@ -2419,7 +2419,7 @@ function showScorePopup(points,x,y,z,type='gift'){
     :type==='icicle'
       ?{top:'#f1fdff',middle:'#b9efff',bottom:'#48bde9',glow:'rgba(83,203,246,.9)'}
       :type==='alarm'
-        ?{top:'#fff4dc',middle:'#ffc16b',bottom:'#ed7041',glow:'rgba(255,116,54,.85)'}
+        ?{top:'#fffde0',middle:'#ffe45c',bottom:'#f4b900',glow:'rgba(255,218,40,.92)'}
         :{top:'#fffde2',middle:'#ffe77a',bottom:'#ffbd19',glow:'rgba(255,210,48,.9)'};
   ctx.font='1000 132px Inter, system-ui, sans-serif';
   ctx.lineJoin='round';
@@ -3260,6 +3260,22 @@ function playBoarEntranceVoice(){
 function playPoleAcrobatVoice(){
   sayGameLine('Мне пересадили сердца!',.94,.96,.9);
   sayGameLine('Ох, Полиночка, давненько не виделись!',.94,1,.9,true);
+}
+function playCactusVoice(){
+  if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return;
+  const isFemale=selectedCharacter==='milanka';
+  const maleName=/\bmale\b|муж|dmit|dmitry|pavel|павел|александр|alexandr|aleksandr|alexander|юрий|yuri|ivan|иван|михаил|mikhail|андрей|andrey|sergey|сергей|николай|nikolay|борис|boris|олег|oleg|максим|maxim|руслан|ruslan|евгений|evgeny/i;
+  const femaleName=/\bfemale\b|жен|elena|елена|anna|анна|maria|мария|irina|ирина|olga|ольга|tatiana|татьяна|svetlana|светлана|natalia|наталья|yulia|юлия|ekaterina|екатерина|daria|дарья|marina|марина|polina|полина|alena|алёна|алена/i;
+  try{
+    const voices=window.speechSynthesis.getVoices();
+    const matching=voices.find(voice=>voice.lang&&voice.lang.toLowerCase().startsWith('ru')&&
+      (isFemale?femaleName.test((voice.name||'')+' '+(voice.voiceURI||'')):(voice.gender==='male'||maleName.test((voice.name||'')+' '+(voice.voiceURI||'')))));
+    if(!matching)return;
+    window.speechSynthesis.cancel();
+    const line=new SpeechSynthesisUtterance(isFemale?'Ой, я села на кактус!':'Ой, я сел на кактус!');
+    line.lang='ru-RU';line.voice=matching;line.pitch=isFemale?1.12:.9;line.rate=1.05;line.volume=1;
+    window.speechSynthesis.speak(line);
+  }catch(error){console.warn('Не удалось воспроизвести реплику при попадании кактуса:',error);}
 }
 let scoreCelebration=null,scoreCelebrationTriggered=false;
 overlayAction.addEventListener('click',()=>{
@@ -4113,7 +4129,7 @@ function animate(){
     const itemRadius=item.userData.type==='icicle'?.48:item.userData.type==='cactus'?.52:item.userData.type==='alarm'?.55:item.userData.type==='soda'?.50:item.userData.type==='sushi'?.50:item.userData.type==='nuggets'?.50:.43;
     if(dx<.9+itemRadius&&dz<.72+itemRadius&&dy>-1.45-itemRadius&&dy<1.95+itemRadius){
       const type=item.userData.type;
-      if(type==='cactus'){slowTimer+=5;slowSource='cactus';cactusSlowActive=true;attachStuckCactus();setHeroTint(0x43c96b,1);burstEffect(type,item.position.x,item.position.y,item.position.z);reactToPickup(type);}
+      if(type==='cactus'){slowTimer+=5;slowSource='cactus';cactusSlowActive=true;attachStuckCactus();setHeroTint(0x43c96b,1);burstEffect(type,item.position.x,item.position.y,item.position.z);reactToPickup(type);playCactusVoice();}
       else{
         if(type==='icicle'){setHeroTint(0x75d9f4,1);playIceCrackSound();}
         const points=type==='gift'||type==='sushi'||type==='nuggets'?15:type==='mandarin'?10:type==='soda'?-5:type==='alarm'?-10:-20;
