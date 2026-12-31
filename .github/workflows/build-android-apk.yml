@@ -51,19 +51,35 @@ jobs:
               ("pole-2.mp3", "Ох, Полиночка... давненько не виделись!", "ru-RU-DmitryNeural", "-18%", "+0Hz"),
           ]
 
+          async def generate(filename, text, voice, rate, pitch):
+              target = output / filename
+              temporary = output / (filename + ".part")
+              last_error = None
+              for attempt in range(1, 6):
+                  try:
+                      await edge_tts.Communicate(
+                          text, voice, rate=rate, pitch=pitch, volume="+0%"
+                      ).save(str(temporary))
+                      if not temporary.exists() or temporary.stat().st_size < 1500:
+                          raise RuntimeError(f"Empty or incomplete voice file: {filename}")
+                      temporary.replace(target)
+                      print(f"Generated {filename}: {target.stat().st_size} bytes")
+                      return
+                  except Exception as error:
+                      last_error = error
+                      temporary.unlink(missing_ok=True)
+                      if attempt == 5:
+                          break
+                      delay = attempt * 5
+                      print(f"Voice service retry {attempt}/5 for {filename}: {error}; waiting {delay}s")
+                      await asyncio.sleep(delay)
+              raise RuntimeError(f"Could not generate {filename} after 5 attempts: {last_error}")
+
           async def main():
-              for filename, text, voice, rate, pitch in voices:
-                  target = output / filename
-                  await edge_tts.Communicate(
-                      text,
-                      voice,
-                      rate=rate,
-                      pitch=pitch,
-                      volume="+0%",
-                  ).save(str(target))
-                  if not target.exists() or target.stat().st_size < 1500:
-                      raise RuntimeError(f"Voice file was not generated correctly: {target}")
-                  print(f"Generated {target.name}: {target.stat().st_size} bytes")
+              for index, item in enumerate(voices):
+                  if index:
+                      await asyncio.sleep(4)
+                  await generate(*item)
 
           asyncio.run(main())
           PY
