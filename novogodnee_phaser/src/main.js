@@ -3066,18 +3066,18 @@ function drawPoleWarning(seconds){
   ctx.save();ctx.textBaseline='middle';ctx.textAlign='center';ctx.lineJoin='round';
   // PUMA-inspired black, white and electric-blue warning strip.
   ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=18;
-  const panel=ctx.createLinearGradient(0,18,0,172);panel.addColorStop(0,'#252b35');panel.addColorStop(1,'#080a0f');
+  const panel=ctx.createLinearGradient(0,18,0,172);panel.addColorStop(0,'#30343b');panel.addColorStop(.52,'#11151b');panel.addColorStop(1,'#050609');
   ctx.fillStyle=panel;ctx.beginPath();ctx.roundRect(24,12,952,166,30);ctx.fill();
-  ctx.shadowBlur=0;ctx.strokeStyle='#1687f8';ctx.lineWidth=9;ctx.beginPath();ctx.roundRect(28,16,944,158,26);ctx.stroke();
-  ctx.fillStyle='#1687f8';ctx.fillRect(54,34,13,122);
+  ctx.shadowBlur=0;ctx.strokeStyle='#e31b23';ctx.lineWidth=10;ctx.beginPath();ctx.roundRect(28,16,944,158,26);ctx.stroke();
+  ctx.fillStyle='#e31b23';ctx.fillRect(54,34,15,122);
   // PUMA-like athletic identity: bold italic lettering, black/white/blue palette.
-  ctx.save();ctx.translate(0,0);ctx.fillStyle='#ffffff';ctx.font='italic 900 34px Arial Black, Arial';ctx.textAlign='left';ctx.fillText('PUMA',88,55);ctx.restore();
+  ctx.save();ctx.translate(0,0);ctx.fillStyle='#ffffff';ctx.font='italic 900 42px Arial Black, Arial';ctx.textAlign='left';ctx.fillText('PUMA',88,55);ctx.restore();
   const label=direction>0?'СЛЕВА':'СПРАВА';
-  ctx.font='italic 900 76px Arial Black, Arial';ctx.lineWidth=9;ctx.strokeStyle='#050609';
+  ctx.font='italic 900 80px Arial Black, Arial';ctx.lineWidth=10;ctx.strokeStyle='#050609';
   ctx.strokeText(label,302,104);ctx.fillStyle='#ffffff';ctx.fillText(label,302,96);
   ctx.font='italic 900 86px Arial Black, Arial';ctx.strokeText(String(Math.max(1,Math.ceil(seconds))),842,104);
-  ctx.fillStyle='#1687f8';ctx.fillText(String(Math.max(1,Math.ceil(seconds))),842,96);
-  ctx.strokeStyle='#1687f8';ctx.lineWidth=15;ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.fillStyle='#e31b23';ctx.fillText(String(Math.max(1,Math.ceil(seconds))),842,96);
+  ctx.strokeStyle='#e31b23';ctx.lineWidth=16;ctx.lineCap='round';ctx.lineJoin='round';
   const ax=direction>0?500:640,ay=94,tip=direction>0?720:420,sign=direction>0?1:-1;
   ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(tip,ay);ctx.stroke();
   ctx.beginPath();ctx.moveTo(tip-sign*34,ay-29);ctx.lineTo(tip,ay);ctx.lineTo(tip-sign*34,ay+29);ctx.stroke();
@@ -3099,7 +3099,8 @@ function createPoleAthlete(direction,roadLimit){
   const chromeDark=new THREE.MeshStandardMaterial({color:0x536273,metalness:.72,roughness:.28});
   const platformMat=new THREE.MeshStandardMaterial({color:0x222a37,roughness:.42,metalness:.35});
   const blue=new THREE.MeshPhysicalMaterial({color:0x1261c9,roughness:.55,clearcoat:.4});
-  const blueLight=new THREE.MeshStandardMaterial({color:0x52a5f8,roughness:.5});
+  const blueLight=new THREE.MeshStandardMaterial({color:0x72b5ff,roughness:.42,metalness:.04});
+  const redTrim=new THREE.MeshStandardMaterial({color:0xe31b23,roughness:.48});
   const dark=new THREE.MeshStandardMaterial({color:0x202633,roughness:.78});
   const pantsMat=new THREE.MeshStandardMaterial({color:0x20232b,roughness:.84});
   const skin=new THREE.MeshStandardMaterial({color:0xd9a17f,roughness:.82});
@@ -3132,7 +3133,7 @@ function createPoleAthlete(direction,roadLimit){
   const poleTop=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),accent);
   poleTop.position.y=5.02;group.add(poleTop);
   const spinPivot=new THREE.Group();spinPivot.position.y=2.5;group.add(spinPivot);
-  const performer=new THREE.Group();performer.position.set(.98,-2.02,0);performer.scale.setScalar(1.48);spinPivot.add(performer);
+  const performer=new THREE.Group();performer.position.set(1.04,-2.08,0);performer.scale.setScalar(1.65);spinPivot.add(performer);
   // Fully clothed athlete in a logo-marked sports jacket and tapered skinny track pants.
   oval(performer,dark,0,.79,0,.34,.43,.23);
   oval(performer,blue,0,.83,.005,.325,.425,.225);
@@ -3145,7 +3146,8 @@ function createPoleAthlete(direction,roadLimit){
   oval(performer,white,0,1.20,.235,.055,.035,.018);
   for(let i=0;i<5;i++)oval(performer,dark,0,.68+i*.105,.252,.018,.018,.012);
   for(const side of [-1,1]){
-    tube(performer,[[side*.19,1.20,.19],[side*.22,.98,.225],[side*.20,.72,.22]],.012,blueLight);
+    tube(performer,[[side*.19,1.20,.19],[side*.22,.98,.225],[side*.20,.72,.22]],.018,blueLight);
+    tube(performer,[[side*.205,1.17,.205],[side*.235,.96,.235],[side*.215,.73,.225]],.009,redTrim);
     oval(performer,accent,side*.285,.98,.04,.025,.035,.025);
   }
   tube(performer,[[0,1.18,.215],[0,.92,.235],[0,.54,.24]],.012,white);
@@ -3155,7 +3157,7 @@ function createPoleAthlete(direction,roadLimit){
   }
   const logoTexture=createPumaDecalTexture();
   const logoMaterial=new THREE.MeshBasicMaterial({map:logoTexture,transparent:true,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
-  const chestLogo=new THREE.Mesh(new THREE.PlaneGeometry(.58,.18),logoMaterial);
+  const chestLogo=new THREE.Mesh(new THREE.PlaneGeometry(.72,.23),logoMaterial);
   chestLogo.position.set(.015,.98,.245);performer.add(chestLogo);
   const backLogo=new THREE.Mesh(new THREE.PlaneGeometry(.58,.18),logoMaterial);
   backLogo.position.set(.015,.98,-.245);backLogo.rotation.y=Math.PI;performer.add(backLogo);
@@ -3182,6 +3184,12 @@ function createPoleAthlete(direction,roadLimit){
   for(let i=0;i<9;i++){
     const angle=(i/9)*Math.PI*2+.22;
     oval(head,i%3===0?hairLight:hair,Math.cos(angle)*.105,.365,Math.sin(angle)*.10,.068,.064,.066);
+  }
+  // Extra front curls create a distinct, dense silhouette even during fast spins.
+  for(let i=0;i<7;i++){
+    const x=(i-3)*.052;
+    const curl=oval(head,i%3===0?hairLight:hair,x,.285,.174+Math.cos(i*.7)*.018,.061,.071,.058);
+    curl.rotation.z=(i-3)*.12;
   }
   for(const side of [-1,1]){
     oval(head,dark,side*.075,.04,.163,.025,.038,.018);
@@ -3211,7 +3219,7 @@ function createPoleAthlete(direction,roadLimit){
     sole.rotation.x=Math.PI/2;sole.scale.set(1,.62,1);sole.position.z=.035;shoe.add(sole);
     oval(shoe,dark,0,.015,.025,.105,.09,.19);
     tube(shoe,[[-.06,.035,.16],[0,.08,.19],[.06,.035,.16]],.014,accent);
-    const shoeLogo=new THREE.Mesh(new THREE.PlaneGeometry(.12,.045),logoMaterial);
+    const shoeLogo=new THREE.Mesh(new THREE.PlaneGeometry(.15,.055),logoMaterial);
     shoeLogo.position.set(0,.075,.225);shoe.add(shoeLogo);
     legPivots.push(leg);
   }
