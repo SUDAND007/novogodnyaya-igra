@@ -16,6 +16,8 @@ scene.background = new THREE.Color(0x8299ae);
 scene.fog = new THREE.Fog(0x91abc4, 52, 205);
 
 const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 240);
+const heroViewPositionScratch = new THREE.Vector3();
+const neutralTorsoScale = new THREE.Vector3(1,1,1);
 camera.position.set(0, 7.6, 19.5);
 camera.lookAt(0, 3.4, 0);
 
@@ -123,9 +125,14 @@ const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || 
 const proceduralTextureSize = isMobileDevice ? 256 : 512;
 const proceduralTextureScale = proceduralTextureSize / 512;
 let lastMobileFrameTime = 0;
+let mobilePixelRatio = .68;
+let mobileFrameIntervalAverage = 16.7;
+let mobileSlowFrameStreak = 0;
+let mobilePerfWindowStart = performance.now();
+let mobilePerfFrameCount = 0;
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias:!isMobileDevice, powerPreference:isMobileDevice?'low-power':'high-performance', failIfMajorPerformanceCaveat:false });
+  renderer = new THREE.WebGLRenderer({ antialias:!isMobileDevice, powerPreference:'high-performance', failIfMajorPerformanceCaveat:false });
 } catch (primaryError) {
   console.warn('Не удалось создать WebGL-контекст с высокопроизводительными настройками; пробую безопасный режим.', primaryError);
   renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'default', failIfMajorPerformanceCaveat:false });
@@ -134,7 +141,7 @@ const deviceCores = navigator.hardwareConcurrency || 4;
 const deviceMemory = navigator.deviceMemory || 4;
 const lowPowerDevice = isMobileDevice || deviceCores <= 4 || deviceMemory <= 4;
 // Mobile WebViews often report a high devicePixelRatio; cap it to avoid GPU memory spikes.
-const renderPixelRatioCap = isMobileDevice ? 0.68 : lowPowerDevice ? 1.0 : 2.0;
+const renderPixelRatioCap = isMobileDevice ? mobilePixelRatio : lowPowerDevice ? 1.0 : 2.0;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderPixelRatioCap));
 renderer.shadowMap.enabled = !isMobileDevice;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -240,13 +247,13 @@ snowCanvas.width = snowCanvas.height = proceduralTextureSize;
 const snowCtx = snowCanvas.getContext('2d');
 snowCtx.scale(proceduralTextureScale,proceduralTextureScale);
 snowCtx.fillStyle = '#f3f7fa'; snowCtx.fillRect(0,0,512,512);
-for(let i=0;i<9800;i++){
+for(let i=0;i<(isMobileDevice?2600:9800);i++){
   const v=190+Math.floor(Math.random()*60);
   snowCtx.fillStyle=`rgba(${v},${v+Math.min(5,255-v)},${Math.min(255,v+8)},${.018+Math.random()*.065})`;
   const r=Math.random()*1.15+.2;
   snowCtx.beginPath();snowCtx.arc(Math.random()*512,Math.random()*512,r,0,Math.PI*2);snowCtx.fill();
 }
-for(let i=0;i<90;i++){
+for(let i=0;i<(isMobileDevice?38:90);i++){
   snowCtx.fillStyle='rgba(170,190,205,.08)';
   snowCtx.beginPath();snowCtx.ellipse(Math.random()*512,Math.random()*512,Math.random()*18+4,Math.random()*8+2,Math.random()*Math.PI,0,Math.PI*2);snowCtx.fill();
 }
@@ -260,7 +267,10 @@ snowTexture.generateMipmaps=true;
 snowTexture.anisotropy=Math.min(isMobileDevice?2:12,renderer.capabilities.getMaxAnisotropy());
 const groundSnowMat=snowMat.clone();
 
-groundSnowMat.map=snowTexture;groundSnowMat.bumpMap=snowTexture;groundSnowMat.bumpScale=.012;groundSnowMat.needsUpdate=true;
+groundSnowMat.map=snowTexture;
+groundSnowMat.bumpMap=isMobileDevice?null:snowTexture;
+groundSnowMat.bumpScale=isMobileDevice?0:.012;
+groundSnowMat.needsUpdate=true;
 
 // Fine, material-specific surface detail. These are texture maps on existing meshes,
 // not extra scene geometry: timber grain, painted metal, concrete and coated facade.
@@ -271,19 +281,19 @@ function makeSurfaceMaps(kind){
   ctx.scale(proceduralTextureScale,proceduralTextureScale);
   ctx.fillStyle='#dedede';ctx.fillRect(0,0,512,512);
   if(kind==='wood'){
-    for(let i=0;i<150;i++){
+    for(let i=0;i<(isMobileDevice?75:150);i++){
       const y=Math.random()*512;
       ctx.strokeStyle=`rgba(65,42,27,${.035+Math.random()*.10})`;
       ctx.lineWidth=Math.random()*2.2+.35;
       ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(120,y-5,330,y+5,512,y+Math.random()*5-2);ctx.stroke();
     }
-    for(let i=0;i<2600;i++){
+    for(let i=0;i<(isMobileDevice?850:2600);i++){
       const v=110+Math.random()*115;
       ctx.fillStyle=`rgba(${v},${v},${v},.10)`;
       ctx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*3,.5+Math.random()*1.5);
     }
   }else if(kind==='paint'){
-    for(let i=0;i<12500;i++){
+    for(let i=0;i<(isMobileDevice?3200:12500);i++){
       const v=135+Math.random()*105;
       ctx.fillStyle=`rgba(${v},${v},${v},.10)`;
       ctx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*2,1+Math.random()*2);
@@ -293,13 +303,13 @@ function makeSurfaceMaps(kind){
       ctx.beginPath();ctx.moveTo(Math.random()*512,Math.random()*512);ctx.lineTo(Math.random()*512,Math.random()*512);ctx.stroke();
     }
   }else{
-    for(let i=0;i<10500;i++){
+    for(let i=0;i<(isMobileDevice?3200:10500);i++){
       const v=115+Math.random()*125;
       ctx.fillStyle=`rgba(${v},${v},${v},.12)`;
       const size=Math.random()*2.4+.35;
       ctx.fillRect(Math.random()*512,Math.random()*512,size,size);
     }
-    for(let i=0;i<180;i++){
+    for(let i=0;i<(isMobileDevice?60:180);i++){
       ctx.fillStyle='rgba(75,90,100,.045)';
       ctx.beginPath();ctx.ellipse(Math.random()*512,Math.random()*512,Math.random()*10+2,Math.random()*3+1,Math.random()*Math.PI,0,Math.PI*2);ctx.fill();
     }
@@ -312,7 +322,14 @@ function makeSurfaceMaps(kind){
   map.magFilter=THREE.LinearFilter;
   map.generateMipmaps=true;
   map.anisotropy=Math.min(isMobileDevice?2:12,renderer.capabilities.getMaxAnisotropy());
-  const bump=map.clone();bump.colorSpace=THREE.NoColorSpace;bump.needsUpdate=true;
+  // A second copy of every procedural texture is only used for bump mapping.
+  // On mobile the albedo map is retained, while the duplicate GPU texture is omitted.
+  let bump=null;
+  if(!isMobileDevice){
+    bump=map.clone();
+    bump.colorSpace=THREE.NoColorSpace;
+    bump.needsUpdate=true;
+  }
   return {map,bump};
 }
 function addSurfaceDetail(material,kind,bumpScale){
@@ -332,7 +349,7 @@ addSurfaceDetail(darkSnowMat,'concrete',.008);
 const asphaltCanvas=document.createElement('canvas');asphaltCanvas.width=asphaltCanvas.height=proceduralTextureSize;
 const asphaltCtx=asphaltCanvas.getContext('2d');
 asphaltCtx.scale(proceduralTextureScale,proceduralTextureScale);asphaltCtx.fillStyle='#718da3';asphaltCtx.fillRect(0,0,512,512);
-for(let i=0;i<14500;i++){
+for(let i=0;i<(isMobileDevice?3800:14500);i++){
   const shade=104+Math.floor(Math.random()*34);
   asphaltCtx.fillStyle=`rgba(${shade},${shade+9},${shade+15},${.035+Math.random()*.075})`;
   asphaltCtx.fillRect(Math.random()*512,Math.random()*512,Math.random()*2.2+.3,Math.random()*2.2+.3);
@@ -360,6 +377,10 @@ function getRoundedBoxGeometry(w,h,d,segments=3){
 }
 const sphereGeometryCache = new Map();
 function getSphereGeometry(radius,widthSegments=28,heightSegments=20){
+  if(isMobileDevice){
+    widthSegments=Math.min(widthSegments,18);
+    heightSegments=Math.min(heightSegments,12);
+  }
   const key=[radius,widthSegments,heightSegments].join(':');
   let geometry=sphereGeometryCache.get(key);
   if(!geometry){
@@ -413,8 +434,10 @@ function building(x,z,w,h,color) {
   return g;
 }
 // Snowy firs frame the far left and right edges of the courtyard, outside the building footprint.
+const edgeFirBatchRoot=new THREE.Group();
+scene.add(edgeFirBatchRoot);
 function edgeFir(x,z,scale=1){
-  const treeGroup=new THREE.Group();treeGroup.position.set(x,0,z);treeGroup.scale.setScalar(scale);treeGroup.userData.swayPhase=Math.random()*Math.PI*2;swayingTrees.push(treeGroup);scene.add(treeGroup);
+  const treeGroup=new THREE.Group();treeGroup.position.set(x,0,z);treeGroup.scale.setScalar(scale);treeGroup.userData.swayPhase=Math.random()*Math.PI*2;swayingTrees.push(treeGroup);edgeFirBatchRoot.add(treeGroup);
   const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.14,.2,1.1,8),woodMat);trunk.position.y=.55;treeGroup.add(trunk);
   for(let tier=0;tier<3;tier++){
     const crown=new THREE.Mesh(new THREE.ConeGeometry(.92-tier*.16,1.65,8),mat(tier===1?0x28594d:0x1d493d));
@@ -431,9 +454,11 @@ for(const [x,z,s] of [
   [19.9,-7.0,1.0],[21.8,-10.3,1.12],[19.4,-13.6,.9],[23.0,-14.2,1.02]
 ]) edgeFir(x,z,s);
 // Small natural snow drifts add unevenness along the outer courtyard edges, never across paths.
+const groundDecorationBatchRoot=new THREE.Group();
+scene.add(groundDecorationBatchRoot);
 function snowDrift(x,z,rx,rz,h){
   const mound=new THREE.Mesh(new THREE.SphereGeometry(1,14,9),snowMat);
-  mound.position.set(x,-.12+h*.42,z);mound.scale.set(rx,h,rz);mound.castShadow=true;mound.receiveShadow=true;scene.add(mound);
+  mound.position.set(x,-.12+h*.42,z);mound.scale.set(rx,h,rz);mound.castShadow=true;mound.receiveShadow=true;groundDecorationBatchRoot.add(mound);
 }
 for(const [x,z,rx,rz,h] of [
   [-17.2,2.0,1.2,.85,.32],[-18.5,-1.8,1.55,1.0,.38],[-16.9,-5.0,.85,1.2,.25],
@@ -478,8 +503,10 @@ function detailBench(group){
     cap.scale.set(1.5,.12,.45);cap.position.set(x,.67,-.25);group.add(cap);
   }
 }
+const detailedBinBatchRoot=new THREE.Group();
+scene.add(detailedBinBatchRoot);
 function detailedBin(x,z){
-  const group=new THREE.Group();group.position.set(x,0,z);scene.add(group);
+  const group=new THREE.Group();group.position.set(x,0,z);detailedBinBatchRoot.add(group);
   const green=new THREE.MeshStandardMaterial({color:0x239653,metalness:.06,roughness:.52});
   const dark=mat(0x174d37,.65,.12),steel=mat(0x9aaeb4,.4,.32);
   const body=new THREE.Mesh(new THREE.CylinderGeometry(.32,.37,.82,24,1),green);
@@ -501,16 +528,16 @@ const wetSnowMat=new THREE.MeshStandardMaterial({color:0xb5c6cb,roughness:.3,met
 const twigMat=mat(0x554538,.95), shrubMat=mat(0x294c3c,.9);
 function groundStone(x,z,s=1){
   const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(.22*s,0),stoneMat);
-  stone.position.set(x,.04*s,z);stone.scale.set(1.35,.48,.8);stone.rotation.y=(x-z)*.31;stone.castShadow=true;scene.add(stone);
+  stone.position.set(x,.04*s,z);stone.scale.set(1.35,.48,.8);stone.rotation.y=(x-z)*.31;stone.castShadow=true;groundDecorationBatchRoot.add(stone);
   const snowDust=new THREE.Mesh(new THREE.SphereGeometry(.16*s,8,6),snowMat);
-  snowDust.position.set(x-.04,.13*s,z-.02);snowDust.scale.set(1.3,.24,.8);scene.add(snowDust);
+  snowDust.position.set(x-.04,.13*s,z-.02);snowDust.scale.set(1.3,.24,.8);groundDecorationBatchRoot.add(snowDust);
 }
 function wetPatch(x,z,sx,sz){
   const patch=new THREE.Mesh(new THREE.CircleGeometry(1,24),wetSnowMat);
-  patch.rotation.x=-Math.PI/2;patch.position.set(x,.006,z);patch.scale.set(sx,sz,1);scene.add(patch);
+  patch.rotation.x=-Math.PI/2;patch.position.set(x,.006,z);patch.scale.set(sx,sz,1);groundDecorationBatchRoot.add(patch);
 }
 function twig(x,z,angle=0){
-  const branch=new THREE.Group();branch.position.set(x,.06,z);branch.rotation.y=angle;scene.add(branch);
+  const branch=new THREE.Group();branch.position.set(x,.06,z);branch.rotation.y=angle;groundDecorationBatchRoot.add(branch);
   const stem=new THREE.Mesh(new THREE.CylinderGeometry(.018,.03,.72,6),twigMat);stem.rotation.z=Math.PI/2;stem.position.y=.02;branch.add(stem);
   for(const side of [-1,1]){
     const off=side*.19;
@@ -518,8 +545,10 @@ function twig(x,z,angle=0){
     fork.position.set(off,.13,0);fork.rotation.z=side*.72;branch.add(fork);
   }
 }
+const lowShrubBatchRoot=new THREE.Group();
+scene.add(lowShrubBatchRoot);
 function lowShrub(x,z,s=1){
-  const bush=new THREE.Group();bush.position.set(x,.02,z);bush.scale.setScalar(s);scene.add(bush);
+  const bush=new THREE.Group();bush.position.set(x,.02,z);bush.scale.setScalar(s);lowShrubBatchRoot.add(bush);
   for(let i=0;i<7;i++){
     const a=i*Math.PI*2/7;
     const leaf=new THREE.Mesh(new THREE.SphereGeometry(.22,9,7),shrubMat);
@@ -533,8 +562,10 @@ for(const [x,z,s] of [[-16,3,.9],[-18,-3,.75],[-15,-10,1],[14,-1,.85],[17,-9,.9]
 for(const [x,z,sx,sz] of [[-15,0,1.5,.65],[-18,-5,1.2,.55],[14,2,1.7,.7],[17,-4,1.4,.6],[22,-13,1.5,.7],[29,-21,1.7,.8],[-12,-14,1.2,.5]])wetPatch(x,z,sx,sz);
 for(const [x,z,a] of [[-17,-2,.3],[-19,-8,1.2],[15,-3,.8],[18,-11,2.1],[24,-17,.4],[30,-24,1.5]])twig(x,z,a);
 // Traditional freestanding clothes racks on the far-right side, behind the fir trees.
+const clothesRackBatchRoot=new THREE.Group();
+scene.add(clothesRackBatchRoot);
 function oldClothesRack(x,z,angle=0){
-  const rack=new THREE.Group();rack.position.set(x,5.55,z);rack.rotation.y=angle;scene.add(rack);
+  const rack=new THREE.Group();rack.position.set(x,5.55,z);rack.rotation.y=angle;clothesRackBatchRoot.add(rack);
   const iron=mat(0x3c4548,.48,.62),wood=mat(0x76563c,.76);
   for(const side of [-1,1]){
     const post=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,2.15,8),iron);
@@ -558,8 +589,10 @@ function oldClothesRack(x,z,angle=0){
 oldClothesRack(25.5,-29.4,-.12);
 oldClothesRack(28.0,-30.6,.08);
 // Small wooden gazebo at the far-right map edge, partially screened by the trees.
+const distantGazeboBatchRoot=new THREE.Group();
+scene.add(distantGazeboBatchRoot);
 function distantGazebo(x,z){
-  const gazebo=new THREE.Group();gazebo.position.set(x,5.55,z);scene.add(gazebo);
+  const gazebo=new THREE.Group();gazebo.position.set(x,5.55,z);distantGazeboBatchRoot.add(gazebo);
   const wood=mat(0x79553b,.78),darkWood=mat(0x49382e,.82);
   const posts=[];
   for(const [px,pz] of [[-1.25,-1.05],[1.25,-1.05],[-1.25,1.05],[1.25,1.05]]){
@@ -729,10 +762,12 @@ for (let x = -40; x < 41; x += 4.5) {
   box(2.2, .025, .09, mat(0xf4efdf), x, 5.49, -22.7);
 }
 // Detached houses stand beyond the road, with the forest farther behind them.
+const distantHouseBatchRoot=new THREE.Group();
+scene.add(distantHouseBatchRoot);
 function distantHouse(x, z, width, height, wallColor, roofColor) {
   const g = new THREE.Group();
   g.position.set(x, 5.55, z);
-  scene.add(g);
+  distantHouseBatchRoot.add(g);
   const wall=mat(wallColor,.88), roofMat=mat(roofColor,.78), trim=mat(0xe4e9e9,.72);
   box(width,height,1.55,wall,0,height/2,0,g);
   // A true pitched gable roof with visible eaves, ridge and snow on both slopes.
@@ -794,6 +829,8 @@ for(const [x,y,z] of [
   scene.add(light);
   backgroundHouseLights.push(light);
 }
+const distantPineBatchRoot=new THREE.Group();
+scene.add(distantPineBatchRoot);
 for (const [x, z, scale] of [
   [-23, -29.5, 1.5], [-17, -31.0, 1.25], [-10, -30.5, 1.2],
   [-3, -31.8, 1.45], [5, -31.2, 1.35], [12, -31.6, 1.2],
@@ -801,7 +838,7 @@ for (const [x, z, scale] of [
 ]) {
   const pine = new THREE.Group();
   pine.position.set(x, 5.48, z);
-  scene.add(pine);
+  distantPineBatchRoot.add(pine);
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.11, .16, .9, 7), woodMat);
   trunk.position.y = .45;
   pine.add(trunk);
@@ -1251,7 +1288,10 @@ function staticMaterialKey(material){
     material.opacity??1,material.depthWrite?1:0,material.side??0,
     material.clearcoat??0,material.clearcoatRoughness??0,
     material.transmission??0,material.ior??0,
-    material.vertexColors?1:0,material.map?.uuid??''
+    material.vertexColors?1:0,material.map?.uuid??'',
+    material.bumpMap?.uuid??'',material.normalMap?.uuid??'',
+    material.roughnessMap?.uuid??'',material.metalnessMap?.uuid??'',
+    material.alphaMap?.uuid??'',material.emissiveMap?.uuid??''
   ].join('|');
 }
 function collapseStaticModel(group,name){
@@ -1278,6 +1318,9 @@ function collapseStaticModel(group,name){
       geometry.setAttribute('position',source.attributes.position.clone());
       if(source.attributes.normal)geometry.setAttribute('normal',source.attributes.normal.clone());
       else geometry.computeVertexNormals();
+      const uv=source.getAttribute('uv');
+      if(uv)geometry.setAttribute('uv',uv.clone());
+      else geometry.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(source.attributes.position.count*2),2));
       source.dispose();
       temporaryGeometries.add(geometry);
       let bucket=buckets.get(key);
@@ -1638,6 +1681,13 @@ scene.children.filter(o=>o.isGroup && o!==apartment && o!==bench).forEach(o=>{})
 for(const obj of scene.children){
   if(obj===apartment||obj===bench||obj===leftBench||obj===stairFoundation||obj===ground||obj===road)continue;
   if(obj.position && obj.position.z < -1.0) obj.position.x-=.8;
+}
+if(isMobileDevice){
+  for(const root of [distantHouseBatchRoot,distantPineBatchRoot,edgeFirBatchRoot,groundDecorationBatchRoot,lowShrubBatchRoot,clothesRackBatchRoot,distantGazeboBatchRoot,detailedBinBatchRoot]){
+    for(const child of root.children){
+      if(child.position && child.position.z < -1.0)child.position.x-=.8;
+    }
+  }
 }
 // Align the staircase, its approach paths, and the right-side bench/bin with the shifted right entrance.
 // The cross-path along the facade stays centered on the WB entrance.
@@ -2724,7 +2774,9 @@ function activateSodaEffect(){
   controlsReversedTimer=5;fizzyEffectTimer=5;
   setHeroTint(0xffdf55,1,.72);playSodaSipSound();
 }
+let currentFaceExpression=null;
 function setFaceExpression(kind='neutral'){
+  currentFaceExpression=kind;
   const happy=kind==='happy',surprised=kind==='surprised',pleased=kind==='pleased',annoyed=kind==='annoyed';
   face.mouthLine.visible=!surprised;face.mouthOpen.visible=surprised;face.lowerLip.visible=surprised;
   face.mouthLine.scale.set(happy?1.38:pleased?1.18:annoyed?.92:1,happy?1.35:annoyed?1.5:1,1);
@@ -4876,12 +4928,50 @@ function renderFrame(){
   // exceed the memory budget of mobile WebViews and make the scene disappear.
   if(composer)composer.render();
   else renderer.render(scene,camera);
+  if(isMobileDevice){
+    mobilePerfFrameCount++;
+    const now=performance.now();
+    if(now-mobilePerfWindowStart>=5000){
+      const seconds=(now-mobilePerfWindowStart)/1000;
+      console.info('[Mobile graphics performance]',{
+        fps:Math.round(mobilePerfFrameCount/seconds),
+        drawCalls:renderer.info.render.calls,
+        triangles:renderer.info.render.triangles,
+        geometries:renderer.info.memory.geometries,
+        textures:renderer.info.memory.textures,
+        pixelRatio:renderer.getPixelRatio()
+      });
+      mobilePerfWindowStart=now;
+      mobilePerfFrameCount=0;
+    }
+  }
   if(!firstFrameReady)completeBootScreen();
+}
+function updateMobileResolution(frameTime){
+  if(!isMobileDevice)return;
+  if(lastMobileFrameTime>0){
+    const interval=frameTime-lastMobileFrameTime;
+    if(interval>1000){
+      mobileFrameIntervalAverage=16.7;
+      mobileSlowFrameStreak=0;
+    }else{
+      mobileFrameIntervalAverage=mobileFrameIntervalAverage*.85+interval*.15;
+      if(interval>21)mobileSlowFrameStreak++;
+      else mobileSlowFrameStreak=Math.max(0,mobileSlowFrameStreak-1);
+      if(mobileSlowFrameStreak>=12 && mobilePixelRatio>.52){
+        mobilePixelRatio=Math.max(.52,mobilePixelRatio-.04);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobilePixelRatio));
+        renderer.setSize(host.clientWidth,host.clientHeight,false);
+        mobileSlowFrameStreak=0;
+        console.info('[Mobile graphics] render scale adjusted:',renderer.getPixelRatio());
+      }
+    }
+  }
+  lastMobileFrameTime=frameTime;
 }
 function animate(){
   const frameTime=performance.now();
-  if(isMobileDevice && frameTime-lastMobileFrameTime<32)return;
-  lastMobileFrameTime=frameTime;
+  updateMobileResolution(frameTime);
   const rawDt=clock.getDelta();
   // Sky details keep moving on the menu and during pause as well as in active play.
   updateDayNight(performance.now()/1000);
@@ -4923,7 +5013,7 @@ function animate(){
    updateHeroTint(dt);
    if(poleSitTimer>0)poleSitTimer=Math.max(0,poleSitTimer-dt);
   camera.updateMatrixWorld();
-  const heroViewPosition=new THREE.Vector3(hero.position.x,1.0,hero.position.z).applyMatrix4(camera.matrixWorldInverse);
+  const heroViewPosition=heroViewPositionScratch.set(hero.position.x,1.0,hero.position.z).applyMatrix4(camera.matrixWorldInverse);
   const visibleHalfWidth=(-heroViewPosition.z)*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*camera.aspect;
   const roadScreenLimit=Math.min(16.15,Math.max(9.2,visibleHalfWidth*.985));
   const heroScreenLimit=Math.max(0,roadScreenLimit-(poleSitTimer>0?1.45:0));
@@ -5010,8 +5100,8 @@ function animate(){
       torso.scale.y=1-.07*pulse;
     }
   }else{
-    setFaceExpression('neutral');
-    torso.scale.lerp(new THREE.Vector3(1,1,1),Math.min(1,dt*7));
+    if(currentFaceExpression!=='neutral')setFaceExpression('neutral');
+    torso.scale.lerp(neutralTorsoScale,Math.min(1,dt*7));
     arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,0,Math.min(1,dt*8));
     arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,0,Math.min(1,dt*8));
     head.rotation.z=THREE.MathUtils.lerp(head.rotation.z,0,Math.min(1,dt*7));
@@ -5300,6 +5390,21 @@ function animate(){
   host.dataset.bootState = 'first-frame-rendered';
 }
 if(isMobileDevice){
+  // Merge distant static scenery by material to cut mobile draw calls. UVs are
+  // retained so snow and wood grain remain visible on the consolidated geometry.
+  const mobileStaticBatches=[
+    ['DistantHousesMobileBatch',distantHouseBatchRoot],
+    ['DistantPinesMobileBatch',distantPineBatchRoot],
+    ['EdgeFirsMobileBatch',edgeFirBatchRoot],
+    ['GroundDecorMobileBatch',groundDecorationBatchRoot],
+    ['LowShrubsMobileBatch',lowShrubBatchRoot],
+    ['ClothesRacksMobileBatch',clothesRackBatchRoot],
+    ['DistantGazeboMobileBatch',distantGazeboBatchRoot],
+    ['DetailedBinsMobileBatch',detailedBinBatchRoot],
+    ['RightBenchMobileBatch',bench],
+    ['LeftBenchMobileBatch',leftBench]
+  ];
+  for(const [name,root] of mobileStaticBatches)collapseStaticModel(root,name);
   // The courtyard contains decorative point/spot lights that are expensive on
   // entry-level mobile GPUs even when their intensity is zero. Keep the main
   // hemisphere and directional lighting, and remove only those extra lights.
