@@ -1625,15 +1625,15 @@ function createCharacter(kind){
     collarShape.moveTo(0,.12);collarShape.lineTo(.13,.22);collarShape.lineTo(.09,-.03);collarShape.lineTo(.015,-.14);collarShape.closePath();
     const collarGeometry=new THREE.ShapeGeometry(collarShape);
     const collarL=new THREE.Mesh(collarGeometry,materials.shirt);
-    collarL.position.set(-.12,.29,.225);collarL.material.side=THREE.DoubleSide;torso.add(collarL);
+    collarL.position.set(-.12,.29,.185);collarL.material.side=THREE.DoubleSide;torso.add(collarL);
     const collarR=new THREE.Mesh(collarGeometry.clone(),materials.shirt);
-    collarR.position.set(.12,.29,.225);collarR.scale.x=-1;collarR.material.side=THREE.DoubleSide;torso.add(collarR);
+    collarR.position.set(.12,.29,.185);collarR.scale.x=-1;collarR.material.side=THREE.DoubleSide;torso.add(collarR);
     const tieShape=new THREE.Shape();
     tieShape.moveTo(-.055,.29);tieShape.lineTo(.055,.29);tieShape.lineTo(.085,-.25);tieShape.lineTo(0,-.35);tieShape.lineTo(-.085,-.25);tieShape.closePath();
     const tie=new THREE.Mesh(new THREE.ShapeGeometry(tieShape),materials.tie);
-    tie.name='BlackTie';tie.position.set(0,.005,.258);tie.material.side=THREE.DoubleSide;torso.add(tie);
+    tie.name='BlackTie';tie.position.set(0,.005,.213);tie.material.side=THREE.DoubleSide;torso.add(tie);
     const knot=new THREE.Mesh(new RoundedBoxGeometry(.13,.12,.065,4,.028),materials.tie);
-    knot.position.set(0,.30,.27);torso.add(knot);
+    knot.position.set(0,.30,.205);torso.add(knot);
     for(let y=-.2;y<.23;y+=.17)sphere(torso,.012,materials.shirtShade,0,y,.205,.8,.8,.5);
     const pocketShape=new THREE.Shape();
     pocketShape.moveTo(0,0);pocketShape.lineTo(.13,0);pocketShape.lineTo(.13,-.13);pocketShape.lineTo(0,-.13);pocketShape.closePath();
@@ -2005,6 +2005,7 @@ const nightColors={
   snowParticles:new THREE.Color(0xb8d3f0)
 };
 const duskColors={
+  sun:new THREE.Color(0xe4b18f),
   horizon:new THREE.Color(0xb18a80),
   mid:new THREE.Color(0x6c5965),
   haze:new THREE.Color(0xc49b87),
@@ -2032,8 +2033,8 @@ function updateDayNight(nowSeconds){
   scene.fog.far=THREE.MathUtils.lerp(118,91,nightFactor);
 
   // The key light keeps its direction, preserving the baked static shadow map.
-  sun.color.copy(dayColors.sun).lerp(nightColors.sun,nightFactor);
-  sun.intensity=THREE.MathUtils.lerp(1.85,.13,nightFactor);
+  sun.color.copy(dayColors.sun).lerp(nightColors.sun,nightFactor).lerp(duskColors.sun,duskFactor*.46);
+  sun.intensity=THREE.MathUtils.lerp(1.85,.13,nightFactor)*(1-duskFactor*.16);
   hemi.color.copy(dayColors.hemi).lerp(nightColors.hemi,nightFactor);
   hemi.groundColor.copy(dayColors.ground).lerp(nightColors.ground,nightFactor);
   hemi.intensity=THREE.MathUtils.lerp(1.45,.48,nightFactor);
