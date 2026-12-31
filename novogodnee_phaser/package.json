@@ -43,13 +43,13 @@
             "x64"
           ]
         }
-      ],
-      "artifactName": "${productName}-${version}-${target}.${ext}"
+      ]
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
-      "allowToChangeInstallationDirectory": true
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}-${version}-installer.${ext}"
     },
     "portable": {
       "artifactName": "${productName}-${version}-portable.${ext}"
