@@ -1465,6 +1465,42 @@ function makeHairCap(material){
   geo.setIndex(indices);geo.computeVertexNormals();
   const cap=new THREE.Mesh(geo,material);cap.castShadow=true;cap.receiveShadow=true;return cap;
 }
+function addUnifiedCharacterMesh(parent,parts,name,materialOptions={}){
+  const geometries=[];
+  for(const part of parts){
+    const geometry=part.mesh.geometry.clone();
+    part.mesh.updateMatrix();
+    geometry.applyMatrix4(part.mesh.matrix);
+    if(geometry.groups?.length)geometry.clearGroups();
+    const positions=geometry.attributes.position;
+    const base=new THREE.Color(part.color);
+    const highlight=base.clone().lerp(new THREE.Color(0xffffff),.14);
+    const colors=new Float32Array(positions.count*3);
+    for(let i=0;i<positions.count;i++){
+      const y=positions.getY(i);
+      const vertical=THREE.MathUtils.clamp((y+.18)*.62,0,1);
+      const shine=materialOptions.subtleHighlights===false?0:(.035+vertical*.12);
+      const c=base.clone().lerp(highlight,shine);
+      colors[i*3]=c.r;colors[i*3+1]=c.g;colors[i*3+2]=c.b;
+    }
+    geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+    geometries.push(geometry);
+    part.mesh.geometry.dispose();
+  }
+  const combined=mergeGeometries(geometries,false);
+  geometries.forEach(geometry=>geometry.dispose());
+  if(!combined)throw new Error('Не удалось объединить геометрию модели: '+name);
+  combined.computeVertexNormals();
+  combined.computeBoundingSphere();
+  const material=new THREE.MeshPhysicalMaterial({
+    color:0xffffff,vertexColors:true,roughness:materialOptions.roughness??.5,
+    metalness:0,clearcoat:materialOptions.clearcoat??.2,clearcoatRoughness:.4
+  });
+  const mesh=new THREE.Mesh(combined,material);
+  mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;
+  parent.add(mesh);
+  return mesh;
+}
 function createCharacter(kind){
   const girl=kind==='milanka',root=new THREE.Group();
   root.name=girl?'MilankaRoot':'NikitkaRoot';
@@ -1595,67 +1631,55 @@ function createCharacter(kind){
     sphere(head,.052,materials.skinShade,side*.45,-.02,.058,.7,1.08,.32);
     sphere(head,.026,materials.skinLight,side*.445,.005,.074,.65,.8,.28);
   }
-  // Rounded crown cap and layered individual locks reproduce the rich sculpted hair finish.
-  head.add(makeHairCap(materials.hair));
+  // Each hairstyle is a single smooth mesh: scalp, fringe and flowing side masses are
+  // combined into one vertex-coloured surface instead of dozens of separate rendered objects.
+  const hairParts=[{mesh:makeHairCap(materials.hair),color:girl?0xb98a55:0x98633f}];
   if(girl){
-    // Long side masses sit behind the cheeks and fall naturally toward the shoulders.
-    for(const side of [-1,1]){
-      const primary=makeTaperedHairStrand([
-        [side*.27,.43,-.015],[side*.42,.23,.025],[side*.49,-.08,.015],
-        [side*.48,-.40,.035],[side*.43,-.72,.055],[side*.38,-.92,.025]
-      ],.095,materials.hair,11);head.add(primary);
-      for(let k=0;k<5;k++){
-        const x=side*(.30+k*.022);
-        const strand=makeTaperedHairStrand([
-          [x,.42,.045],[side*(.41+k*.012),.20,.105],
-          [side*(.47+k*.012),-.12,.105],[side*(.44+k*.014),-.43,.12],
-          [side*(.39+k*.015),-.75,.09]
-        ],.022+(k%2)*.004,k%2?materials.hairLight:materials.hairDark,7);
-        head.add(strand);
-      }
-    }
-    // The parting sweeps the fringe diagonally across the forehead without covering the eyes.
-    for(let i=0;i<12;i++){
-      const t=i/11,x=-.32+t*.58;
-      const y=.43-.055*Math.sin(t*Math.PI);
-      const lock=makeTaperedHairStrand([
-        [x-.025,.47,.10],[x+.015,.39,.255],[x+.075,.30,.30],[x+.11,.235,.275]
-      ],.035, i%4===0?materials.hairLight:materials.hair,8);
-      head.add(lock);
-    }
-    // Additional strands create the bright, layered lock that rests over the right shoulder.
-    for(let i=0;i<7;i++){
-      const offset=(i-3)*.035;
-      head.add(makeTaperedHairStrand([
-        [.30+offset,.30,.16],[.43+offset,.05,.265],[.49+offset,-.28,.285],
-        [.44+offset,-.60,.245],[.36+offset,-.91,.17]
-      ],.034,i%3===0?materials.hairLight:materials.hair,8));
-    }
-    // Fine highlight strokes follow the direction of the hair.
-    for(let i=0;i<9;i++){
-      const x=-.28+i*.07;
-      head.add(makeTaperedHairStrand([[x,.53,.015],[x+.035,.43,.19],[x+.09,.31,.25]],.009,materials.hairLight,6));
-    }
+    hairParts.push(
+      {mesh:makeTaperedHairStrand([
+        [-.29,.40,-.02],[-.42,.19,.015],[-.47,-.12,.025],[-.44,-.48,.055],[-.35,-.84,.045]
+      ],.145,materials.hair,14),color:0xb98a55},
+      {mesh:makeTaperedHairStrand([
+        [.29,.40,-.02],[.42,.18,.015],[.47,-.12,.035],[.46,-.48,.075],[.40,-.85,.10]
+      ],.145,materials.hair,14),color:0xb98a55},
+      {mesh:makeTaperedHairStrand([
+        [-.31,.45,.10],[-.18,.40,.245],[.02,.34,.30],[.24,.27,.27],[.34,.20,.20]
+      ],.095,materials.hair,12),color:0xb98a55},
+      {mesh:makeTaperedHairStrand([
+        [.25,.34,.15],[.39,.10,.27],[.43,-.22,.29],[.39,-.55,.25],[.31,-.86,.17]
+      ],.105,materials.hair,12),color:0xa98250},
+      {mesh:makeTaperedHairStrand([
+        [-.23,.52,.08],[-.15,.47,.235],[.02,.40,.29],[.12,.34,.29]
+      ],.014,materials.hairLight,7),color:0xe0b778},
+      {mesh:makeTaperedHairStrand([
+        [.08,.54,.04],[.18,.47,.19],[.27,.39,.255],[.33,.33,.23]
+      ],.012,materials.hairLight,7),color:0xe0b778}
+    );
   }else{
-    // Short, neatly swept light-brown hair with a soft fringe and clear sideburns.
-    for(let i=0;i<17;i++){
-      const t=i/16,x=-.36+t*.70;
-      head.add(makeTaperedHairStrand([
-        [x-.05,.49,.015],[x-.005,.42,.20],[x+.055,.32,.29],[x+.08,.235,.275]
-      ],.034+(i%3)*.003,i%5===0?materials.hairLight:materials.hair,8));
-    }
-    for(const side of [-1,1]){
-      head.add(makeTaperedHairStrand([
-        [side*.37,.26,.02],[side*.43,.08,.055],[side*.42,-.12,.04],[side*.39,-.23,.015]
-      ],.052,materials.hair,9));
-    }
-    for(let i=0;i<8;i++){
-      const x=-.30+i*.085;
-      head.add(makeTaperedHairStrand([
-        [x,.52,-.02],[x+.025,.59,.02],[x+.075,.55,.12],[x+.11,.46,.20]
-      ],.018,materials.hairLight,7));
-    }
+    hairParts.push(
+      {mesh:makeTaperedHairStrand([
+        [-.34,.43,.09],[-.22,.43,.235],[.00,.38,.30],[.22,.29,.28],[.34,.20,.20]
+      ],.105,materials.hair,12),color:0x98633f},
+      {mesh:makeTaperedHairStrand([
+        [-.37,.22,.025],[-.43,.04,.055],[-.41,-.14,.04],[-.37,-.23,.015]
+      ],.064,materials.hair,10),color:0x98633f},
+      {mesh:makeTaperedHairStrand([
+        [.37,.22,.025],[.43,.04,.055],[.41,-.14,.04],[.37,-.23,.015]
+      ],.064,materials.hair,10),color:0x98633f},
+      {mesh:makeTaperedHairStrand([
+        [-.24,.49,-.02],[-.08,.57,.035],[.12,.55,.13],[.28,.45,.19]
+      ],.075,materials.hair,11),color:0x98633f},
+      {mesh:makeTaperedHairStrand([
+        [-.25,.55,.02],[-.12,.52,.17],[.04,.47,.24]
+      ],.014,materials.hairLight,7),color:0xc38a59},
+      {mesh:makeTaperedHairStrand([
+        [.02,.58,.02],[.17,.52,.15],[.27,.43,.21]
+      ],.012,materials.hairLight,7),color:0xc38a59}
+    );
   }
+  addUnifiedCharacterMesh(head,hairParts,girl?'MilankaUnifiedHair':'NikitkaUnifiedHair',{
+    roughness:.49,clearcoat:.28
+  });
   const face={eyes:[],brows:[],cheeks:[],mouthLine:null,mouthOpen:null,lowerLip:null};
   // Large glassy eyes have layered irises, limbal rings, clear catchlights and soft lids.
   for(const x of [-.185,.185]){
