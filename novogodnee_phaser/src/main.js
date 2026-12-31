@@ -1433,12 +1433,12 @@ function chevroletAveoSedan(x,z,bodyColor=0xb6bdc3,scale=1){
   const midSilver=new THREE.MeshStandardMaterial({color:0x87939b,metalness:.42,roughness:.34});
   const dark=mat(0x111a20,.66,.12),rubber=mat(0x283139,.92);
   const glass=new THREE.MeshStandardMaterial({color:0x1b303a,metalness:.22,roughness:.16,transparent:true,opacity:.93,side:THREE.DoubleSide});
-  const chrome=new THREE.MeshStandardMaterial({color:0xe1e6e8,metalness:.82,roughness:.18});
+  const chrome=new THREE.MeshStandardMaterial({color:0xe1e6e8,metalness:.82,roughness:.18,side:THREE.DoubleSide});
   const tire=mat(0x111519,.96),alloy=new THREE.MeshStandardMaterial({color:0xd3d9dc,metalness:.72,roughness:.25});
   const lamp=new THREE.MeshStandardMaterial({color:0xfff8e9,emissive:0xffdba0,emissiveIntensity:.025,roughness:.12,metalness:.08,side:THREE.DoubleSide});
   const amber=new THREE.MeshStandardMaterial({color:0xffb34d,emissive:0x7a3e0a,emissiveIntensity:.08,roughness:.25,side:THREE.DoubleSide});
   const red=new THREE.MeshStandardMaterial({color:0xc52d36,emissive:0x37080c,roughness:.25,side:THREE.DoubleSide});
-  const tailWhite=mat(0xe5e8e8,.3,.16);
+  const tailWhite=new THREE.MeshStandardMaterial({color:0xe5e8e8,roughness:.3,metalness:.16,side:THREE.DoubleSide});
   const interior=mat(0x202a31,.92),seatMat=mat(0x3b454d,.92);
   // One continuous, rounded side silhouette: short nose, sculpted hood, arched roof,
   // sloping rear screen and a distinct raised sedan boot.
