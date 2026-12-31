@@ -2226,6 +2226,9 @@ const animalCharacters=[];
 let petrykEvent=null,petrykEventClock=12,petrykEventInterval=THREE.MathUtils.randFloat(18,28);
 const petrykProjectiles=[];
 let petrykOriginalAudio=null;
+let petrykAudioPrimed=false;
+let petrykAudioWantsToPlay=false;
+let petrykFallbackSpoken=false;
 const animalMilestonesTriggered=new Set();
 let windClock=5.5;
 const itemMaterials={gift:mat(0xc83e50,.42,.06),mandarin:mat(0xff8a20,.62),icicle:new THREE.MeshPhysicalMaterial({color:0x9fe5f5,roughness:.12,metalness:.08,transparent:true,opacity:.9,transmission:.22,clearcoat:1}),cactus:mat(0x278b58,.78),alarm:mat(0xd5a93f,.34,.28)};
@@ -3030,8 +3033,19 @@ function setGameState(next){
   if(next!=='running')clearInputState();
 }
 let gameAudioContext=null;
+let gameSfxMasterGain=null;
+function getGameSfxOutput(){
+  if(!gameAudioContext)return null;
+  if(!gameSfxMasterGain){
+    gameSfxMasterGain=gameAudioContext.createGain();
+    gameSfxMasterGain.gain.value=1.18;
+    gameSfxMasterGain.connect(gameAudioContext.destination);
+  }
+  return gameSfxMasterGain;
+}
 function unlockGameAudio(){
   startBackgroundMusic();
+  primePetrykAudio();
   const AudioContextClass=window.AudioContext||window.webkitAudioContext;
   if(!AudioContextClass)return;
   if(!gameAudioContext)gameAudioContext=new AudioContextClass();
@@ -3091,12 +3105,12 @@ function createQuietMovementLoop(kind){
   const source=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
   source.buffer=buffer;source.loop=true;filter.type='lowpass';filter.frequency.value=kind==='boar'?430:760;
   gain.gain.value=kind==='boar' ? .16 : .078;
-  source.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);source.start();
+  source.connect(filter);filter.connect(gain);gain.connect(getGameSfxOutput());source.start();
   let wheelTone=null,wheelGain=null;
   if(kind==='pole'){
     wheelTone=gameAudioContext.createOscillator();wheelGain=gameAudioContext.createGain();
     wheelTone.type='sine';wheelTone.frequency.value=92;wheelGain.gain.value=.024;
-    wheelTone.connect(wheelGain);wheelGain.connect(gameAudioContext.destination);wheelTone.start();
+    wheelTone.connect(wheelGain);wheelGain.connect(getGameSfxOutput());wheelTone.start();
   }
   return {source,filter,gain,wheelTone,wheelGain};
 }
@@ -3266,7 +3280,7 @@ function playAnimalVoice(kind){
       osc.type='triangle';osc.frequency.setValueAtTime(178,start);osc.frequency.exponentialRampToValueAtTime(92,start+.12);
       filter.type='lowpass';filter.frequency.value=620;
       gain.gain.setValueAtTime(.0001,start);gain.gain.linearRampToValueAtTime(.17,start+.018);gain.gain.exponentialRampToValueAtTime(.0001,start+.16);
-      osc.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);osc.start(start);osc.stop(start+.17);
+      osc.connect(filter);filter.connect(gain);gain.connect(getGameSfxOutput());osc.start(start);osc.stop(start+.17);
     }
   }else{
     // A rising and falling tonal glide gives Kuzya a short, recognizable meow.
@@ -3276,7 +3290,7 @@ function playAnimalVoice(kind){
     harmonic.frequency.setValueAtTime(1120,now);harmonic.frequency.exponentialRampToValueAtTime(1700,now+.16);harmonic.frequency.exponentialRampToValueAtTime(1180,now+.48);
     filter.type='lowpass';filter.frequency.value=1450;
     gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.105,now+.045);gain.gain.setValueAtTime(.095,now+.27);gain.gain.exponentialRampToValueAtTime(.0001,now+.52);
-    osc.connect(filter);harmonic.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);
+    osc.connect(filter);harmonic.connect(filter);filter.connect(gain);gain.connect(getGameSfxOutput());
     osc.start(now);harmonic.start(now);osc.stop(now+.54);harmonic.stop(now+.54);
   }
 }
@@ -3383,26 +3397,83 @@ function createPetrykRabbit(direction){
   root.rotation.y=direction>0?Math.PI/2:-Math.PI/2;
   return {root,cabbage,legs,head};
 }
-function playPetrykCall(){
-  // Original recording: "Петрик, капусточка!" by Stanislav Dudik.
-  // Keep the real recording only; never overlay generated speech.
+function getPetrykAudio(){
   if(!petrykOriginalAudio){
-    petrykOriginalAudio=new Audio('https://pika.net.ua/wp-content/uploads/2026/11/petryk.mp4');
+    // MP3 version of the short "Петрик, капусточка!" meme sound.
+    petrykOriginalAudio=new Audio('https://helpme.freetls.fastly.net/media/sounds/patrik-kapustochka.mp3');
     petrykOriginalAudio.preload='auto';
     petrykOriginalAudio.volume=1;
     petrykOriginalAudio.muted=false;
     petrykOriginalAudio.playsInline=true;
+    petrykOriginalAudio.addEventListener('ended',()=>{petrykAudioWantsToPlay=false;});
     petrykOriginalAudio.addEventListener('error',()=>{
       console.warn('Не удалось загрузить оригинальную запись Петрика:',petrykOriginalAudio.error);
+      if(petrykAudioWantsToPlay)playPetrykFallbackVoice();
     });
   }
-  petrykOriginalAudio.pause();
-  petrykOriginalAudio.volume=1;
-  petrykOriginalAudio.muted=false;
-  try{petrykOriginalAudio.currentTime=0;}catch{}
-  const playback=petrykOriginalAudio.play();
-  if(playback&&typeof playback.catch==='function'){
-    playback.catch(error=>console.warn('Не удалось воспроизвести оригинальную запись Петрика:',error));
+  return petrykOriginalAudio;
+}
+function primePetrykAudio(){
+  const audio=getPetrykAudio();
+  if(petrykAudioPrimed)return;
+  // A muted play during the start-button tap prepares the clip for mobile autoplay rules.
+  audio.muted=true;
+  const priming=audio.play();
+  if(priming&&typeof priming.then==='function'){
+    priming.then(()=>{
+      petrykAudioPrimed=true;
+      if(!petrykAudioWantsToPlay){
+        audio.pause();
+        try{audio.currentTime=0;}catch{}
+        audio.muted=false;
+      }
+    }).catch(error=>{
+      audio.muted=false;
+      console.warn('Не удалось заранее подготовить звук Петрика:',error);
+    });
+  }else{
+    audio.pause();
+    audio.muted=false;
+    petrykAudioPrimed=true;
+  }
+}
+function playPetrykFallbackVoice(){
+  if(petrykFallbackSpoken)return;
+  petrykFallbackSpoken=true;
+  if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return;
+  try{
+    const synth=window.speechSynthesis;
+    const voices=synth.getVoices();
+    const voice=voices.find(item=>item.lang&&item.lang.toLowerCase().startsWith('uk'))||
+      voices.find(item=>item.lang&&item.lang.toLowerCase().startsWith('ru'));
+    const line=new SpeechSynthesisUtterance('Пеетрик, капусточкаааа!');
+    line.lang=voice?.lang||'uk-UA';
+    line.pitch=.94;
+    line.rate=.86;
+    line.volume=1;
+    if(voice)line.voice=voice;
+    synth.speak(line);
+  }catch(error){console.warn('Не удалось озвучить реплику Петрика:',error);}
+}
+function playPetrykCall(){
+  const audio=getPetrykAudio();
+  petrykFallbackSpoken=false;
+  petrykAudioWantsToPlay=true;
+  audio.pause();
+  audio.volume=1;
+  audio.muted=false;
+  try{audio.currentTime=0;}catch{}
+  try{
+    const playback=audio.play();
+    if(playback&&typeof playback.catch==='function'){
+      playback.catch(error=>{
+        console.warn('Не удалось воспроизвести оригинальный звук Петрика:',error);
+        playPetrykFallbackVoice();
+      });
+    }
+  }catch(error){
+    console.warn('Не удалось запустить оригинальный звук Петрика:',error);
+    playPetrykFallbackVoice();
   }
 }
 function playCabbageThrowSound(){
@@ -3421,7 +3492,7 @@ function playCabbageThrowSound(){
   noise.buffer=buffer;filter.type='bandpass';filter.frequency.value=920;filter.Q.value=.55;
   gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.13,now+.045);
   gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-  noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+  noise.connect(filter);filter.connect(gain);gain.connect(getGameSfxOutput());noise.start(now);
 }
 function startPetrykEvent(roadScreenLimit){
   // Four random entrances: ground level from either side or either upper corner.
@@ -3443,7 +3514,7 @@ function startPetrykEvent(roadScreenLimit){
   }
   rabbit.root.position.set(startX,startY,spawnZ);
   scene.add(rabbit.root);
-  petrykEvent={...rabbit,direction,startX,targetX,startY,targetY,isTop,phase:'enter',age:0};
+  petrykEvent={...rabbit,direction,startX,targetX,startY,targetY,isTop,phase:'enter',age:0,voicePlayed:false};
 }
 function updatePetrykEvent(dt,roadScreenLimit){
   if(!petrykEvent&&!petrykProjectiles.length){
@@ -3462,9 +3533,14 @@ function updatePetrykEvent(dt,roadScreenLimit){
     event.root.position.y=THREE.MathUtils.lerp(event.root.position.y,event.targetY,Math.min(1,dt*5))+
       Math.sin(event.age*13)*(event.isTop?.035:.055);
     event.legs.forEach((leg,index)=>{leg.rotation.x=Math.sin(event.age*15+(index%2)*Math.PI)*.52;});
+    // Start the line exactly when the rabbit crosses into the visible play area.
+    if(!event.voicePlayed&&Math.abs(event.root.position.x)<=roadScreenLimit){
+      event.voicePlayed=true;
+      playPetrykCall();
+    }
     if(Math.abs(distance)<.04){
       event.root.position.x=event.targetX;event.root.position.y=event.targetY;
-      event.phase='call';event.age=0;playPetrykCall();
+      event.phase='call';event.age=0;
     }
   }else if(event.phase==='call'){
     event.root.position.y=event.targetY+Math.sin(event.age*4)*.025;
@@ -3782,7 +3858,7 @@ function playAlarmClockSound(){
       gain.gain.setValueAtTime(.027,start+.12);
       gain.gain.exponentialRampToValueAtTime(.0001,start+.16);
     }
-    oscillator.connect(gain);gain.connect(gameAudioContext.destination);
+    oscillator.connect(gain);gain.connect(getGameSfxOutput());
     oscillator.start(now);oscillator.stop(now+1.22);
   }
 }
@@ -3798,7 +3874,7 @@ function playMagicPickupSound(type){
     gain.gain.setValueAtTime(.0001,start);
     gain.gain.exponentialRampToValueAtTime(index===3?.025:.045,start+.018);
     gain.gain.exponentialRampToValueAtTime(.0001,start+.30);
-    osc.connect(gain);gain.connect(gameAudioContext.destination);osc.start(start);osc.stop(start+.32);
+    osc.connect(gain);gain.connect(getGameSfxOutput());osc.start(start);osc.stop(start+.32);
   });
 }
 function playCartoonImpactSound(){
@@ -3807,12 +3883,12 @@ function playCartoonImpactSound(){
   const thump=gameAudioContext.createOscillator(),thumpGain=gameAudioContext.createGain();
   thump.type='triangle';thump.frequency.setValueAtTime(175,now);thump.frequency.exponentialRampToValueAtTime(48,now+.22);
   thumpGain.gain.setValueAtTime(.0001,now);thumpGain.gain.exponentialRampToValueAtTime(.18,now+.012);thumpGain.gain.exponentialRampToValueAtTime(.0001,now+.24);
-  thump.connect(thumpGain);thumpGain.connect(gameAudioContext.destination);thump.start(now);thump.stop(now+.25);
+  thump.connect(thumpGain);thumpGain.connect(getGameSfxOutput());thump.start(now);thump.stop(now+.25);
   const buffer=gameAudioContext.createBuffer(1,Math.floor(gameAudioContext.sampleRate*.12),gameAudioContext.sampleRate);
   const data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(1-i/data.length);
   const noise=gameAudioContext.createBufferSource(),noiseGain=gameAudioContext.createGain();
   noise.buffer=buffer;noiseGain.gain.setValueAtTime(.10,now);noiseGain.gain.exponentialRampToValueAtTime(.0001,now+.12);
-  noise.connect(noiseGain);noiseGain.connect(gameAudioContext.destination);noise.start(now);
+  noise.connect(noiseGain);noiseGain.connect(getGameSfxOutput());noise.start(now);
 }
 function playIceCrackSound(){
   if(!gameAudioContext||gameAudioContext.state!=='running')return;
@@ -3822,13 +3898,13 @@ function playIceCrackSound(){
   const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),noiseGain=gameAudioContext.createGain();
   noise.buffer=buffer;filter.type='highpass';filter.frequency.value=1450;
   noiseGain.gain.setValueAtTime(.085,now);noiseGain.gain.exponentialRampToValueAtTime(.0001,now+.16);
-  noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(gameAudioContext.destination);noise.start(now);
+  noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(getGameSfxOutput());noise.start(now);
   [1180,1620,2140].forEach((frequency,index)=>{
     const osc=gameAudioContext.createOscillator(),gain=gameAudioContext.createGain();
     osc.type='sine';osc.frequency.setValueAtTime(frequency,now+index*.018);
     gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.045-index*.008,now+.012+index*.018);
     gain.gain.exponentialRampToValueAtTime(.0001,now+.22+index*.025);
-    osc.connect(gain);gain.connect(gameAudioContext.destination);osc.start(now);osc.stop(now+.27+index*.025);
+    osc.connect(gain);gain.connect(getGameSfxOutput());osc.start(now);osc.stop(now+.27+index*.025);
   });
 }
 function playEatingSound(type){
@@ -3842,12 +3918,12 @@ function playEatingSound(type){
   const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
   noise.buffer=buffer;filter.type='lowpass';filter.frequency.value=type==='sushi'?1250:1750;
   gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.105,now+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+.34);
-  noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+  noise.connect(filter);filter.connect(gain);gain.connect(getGameSfxOutput());noise.start(now);
   const crunch=gameAudioContext.createOscillator(),crunchGain=gameAudioContext.createGain();
   crunch.type='triangle';crunch.frequency.setValueAtTime(type==='sushi'?410:560,now+.04);
   crunch.frequency.exponentialRampToValueAtTime(190,now+.19);
   crunchGain.gain.setValueAtTime(.0001,now);crunchGain.gain.linearRampToValueAtTime(.035,now+.04);crunchGain.gain.exponentialRampToValueAtTime(.0001,now+.23);
-  crunch.connect(crunchGain);crunchGain.connect(gameAudioContext.destination);crunch.start(now);crunch.stop(now+.24);
+  crunch.connect(crunchGain);crunchGain.connect(getGameSfxOutput());crunch.start(now);crunch.stop(now+.24);
 }
 function playSodaSipSound(){
   if(!gameAudioContext||gameAudioContext.state!=='running')return;
@@ -3856,12 +3932,12 @@ function playSodaSipSound(){
     const osc=gameAudioContext.createOscillator(),gain=gameAudioContext.createGain(),start=now+i*.105;
     osc.type='sine';osc.frequency.setValueAtTime(480-i*55,start);osc.frequency.exponentialRampToValueAtTime(220-i*24,start+.13);
     gain.gain.setValueAtTime(.0001,start);gain.gain.linearRampToValueAtTime(.055,start+.02);gain.gain.exponentialRampToValueAtTime(.0001,start+.17);
-    osc.connect(gain);gain.connect(gameAudioContext.destination);osc.start(start);osc.stop(start+.18);
+    osc.connect(gain);gain.connect(getGameSfxOutput());osc.start(start);osc.stop(start+.18);
   }
   const fizz=gameAudioContext.createOscillator(),fizzGain=gameAudioContext.createGain();
   fizz.type='triangle';fizz.frequency.setValueAtTime(920,now);fizz.frequency.exponentialRampToValueAtTime(430,now+.32);
   fizzGain.gain.setValueAtTime(.0001,now);fizzGain.gain.linearRampToValueAtTime(.018,now+.025);fizzGain.gain.exponentialRampToValueAtTime(.0001,now+.34);
-  fizz.connect(fizzGain);fizzGain.connect(gameAudioContext.destination);fizz.start(now);fizz.stop(now+.35);
+  fizz.connect(fizzGain);fizzGain.connect(getGameSfxOutput());fizz.start(now);fizz.stop(now+.35);
 }
 function playDizzySound(){
   if(!gameAudioContext||gameAudioContext.state!=='running')return;
@@ -3873,7 +3949,7 @@ function playDizzySound(){
     osc.frequency.linearRampToValueAtTime(i?260:195,now+.24);
     osc.frequency.linearRampToValueAtTime(i?450:330,now+.52);
     gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.045,now+.04);gain.gain.exponentialRampToValueAtTime(.0001,now+.56);
-    osc.connect(gain);gain.connect(gameAudioContext.destination);osc.start(now);osc.stop(now+.58);
+    osc.connect(gain);gain.connect(getGameSfxOutput());osc.start(now);osc.stop(now+.58);
   }
 }
 function playFireworksSound(){
@@ -3884,7 +3960,7 @@ function playFireworksSound(){
   const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
   noise.buffer=buffer;filter.type='highpass';filter.frequency.value=680;
   gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.13,now+.045);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-  noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+  noise.connect(filter);filter.connect(gain);gain.connect(getGameSfxOutput());noise.start(now);
 }
 function playWindGustSound(){
   if(!gameAudioContext)return;
@@ -3906,7 +3982,7 @@ function playWindGustSound(){
   filter.frequency.exponentialRampToValueAtTime(470,now+duration);
   gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.095,now+.12);
   gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-  noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+  noise.connect(filter);filter.connect(gain);gain.connect(getGameSfxOutput());noise.start(now);
 }
 function playAnimalAngrySound(kind){
   if(!gameAudioContext)return;
@@ -3923,7 +3999,7 @@ function playAnimalAngrySound(kind){
     filter.type='lowpass';filter.frequency.value=430;
     gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.20,now+.055);
     gain.gain.exponentialRampToValueAtTime(.0001,now+.62);
-    growl.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);
+    growl.connect(filter);filter.connect(gain);gain.connect(getGameSfxOutput());
     vibrato.start(now);growl.start(now);vibrato.stop(now+.58);growl.stop(now+.58);
   }else{
     // Kuzya answers the failed catch with a nasal, descending irritated meow
@@ -3942,7 +4018,7 @@ function playAnimalAngrySound(kind){
     gain.gain.linearRampToValueAtTime(.17,now+.07);
     gain.gain.setValueAtTime(.135,now+.24);
     gain.gain.exponentialRampToValueAtTime(.0001,now+.58);
-    meow.connect(filter);harmonic.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);
+    meow.connect(filter);harmonic.connect(filter);filter.connect(gain);gain.connect(getGameSfxOutput());
     vibrato.start(now);meow.start(now);harmonic.start(now);
     vibrato.stop(now+.58);meow.stop(now+.58);harmonic.stop(now+.58);
     const sampleRate=gameAudioContext.sampleRate,duration=.34;
@@ -3952,7 +4028,7 @@ function playAnimalAngrySound(kind){
     hiss.buffer=buffer;hissFilter.type='bandpass';hissFilter.frequency.value=1850;hissFilter.Q.value=.8;
     hissGain.gain.setValueAtTime(.0001,now);hissGain.gain.linearRampToValueAtTime(.075,now+.045);
     hissGain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-    hiss.connect(hissFilter);hissFilter.connect(hissGain);hissGain.connect(gameAudioContext.destination);hiss.start(now);
+    hiss.connect(hissFilter);hissFilter.connect(hissGain);hissGain.connect(getGameSfxOutput());hiss.start(now);
   }
 }
 function playAnimalBiteSound(){
@@ -3971,12 +4047,12 @@ function playAnimalBiteSound(){
   noise.buffer=buffer;filter.type='lowpass';filter.frequency.value=1250;
   gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.23,now+.012);
   gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-  noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+  noise.connect(filter);filter.connect(gain);gain.connect(getGameSfxOutput());noise.start(now);
   const thump=gameAudioContext.createOscillator(),thumpGain=gameAudioContext.createGain();
   thump.type='triangle';thump.frequency.setValueAtTime(145,now);thump.frequency.exponentialRampToValueAtTime(68,now+.11);
   thumpGain.gain.setValueAtTime(.0001,now);thumpGain.gain.linearRampToValueAtTime(.14,now+.01);
   thumpGain.gain.exponentialRampToValueAtTime(.0001,now+.13);
-  thump.connect(thumpGain);thumpGain.connect(gameAudioContext.destination);thump.start(now);thump.stop(now+.14);
+  thump.connect(thumpGain);thumpGain.connect(getGameSfxOutput());thump.start(now);thump.stop(now+.14);
 }
 
 function playBoarEntranceSound(){
@@ -3991,12 +4067,12 @@ function playBoarEntranceSound(){
   const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
   noise.buffer=buffer;filter.type='lowpass';filter.frequency.value=520;
   gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.105,now+.045);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-  noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+  noise.connect(filter);filter.connect(gain);gain.connect(getGameSfxOutput());noise.start(now);
   [0,.16,.32].forEach((offset,index)=>{
     const hoof=gameAudioContext.createOscillator(),hoofGain=gameAudioContext.createGain(),start=now+offset;
     hoof.type='triangle';hoof.frequency.setValueAtTime(index===1?92:112,start);hoof.frequency.exponentialRampToValueAtTime(58,start+.095);
     hoofGain.gain.setValueAtTime(.0001,start);hoofGain.gain.linearRampToValueAtTime(.055,start+.012);hoofGain.gain.exponentialRampToValueAtTime(.0001,start+.12);
-    hoof.connect(hoofGain);hoofGain.connect(gameAudioContext.destination);hoof.start(start);hoof.stop(start+.13);
+    hoof.connect(hoofGain);hoofGain.connect(getGameSfxOutput());hoof.start(start);hoof.stop(start+.13);
   });
 }
 function playPoleEntranceSound(){
@@ -4011,11 +4087,11 @@ function playPoleEntranceSound(){
   const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
   noise.buffer=buffer;filter.type='bandpass';filter.frequency.value=760;filter.Q.value=.7;
   gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.075,now+.10);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-  noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+  noise.connect(filter);filter.connect(gain);gain.connect(getGameSfxOutput());noise.start(now);
   const wheel=gameAudioContext.createOscillator(),wheelGain=gameAudioContext.createGain();
   wheel.type='sine';wheel.frequency.setValueAtTime(185,now);wheel.frequency.exponentialRampToValueAtTime(112,now+.62);
   wheelGain.gain.setValueAtTime(.0001,now);wheelGain.gain.linearRampToValueAtTime(.038,now+.10);wheelGain.gain.exponentialRampToValueAtTime(.0001,now+.66);
-  wheel.connect(wheelGain);wheelGain.connect(gameAudioContext.destination);wheel.start(now);wheel.stop(now+.68);
+  wheel.connect(wheelGain);wheelGain.connect(getGameSfxOutput());wheel.start(now);wheel.stop(now+.68);
 }
 function sayGameLine(text,pitch=1,rate=1,volume=.9,queue=false){
   if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return;
