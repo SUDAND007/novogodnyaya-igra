@@ -52,7 +52,7 @@ jobs:
               raise SystemExit(f"Expected one MainActivity.java, found {len(java_files)}")
           activity_file = java_files[0]
           original = activity_file.read_text(encoding="utf-8")
-          package_match = re.search(r"^\\s*package\\s+([\\w.]+)\\s*;", original, re.M)
+          package_match = re.search(r"^\s*package\s+([\w.]+)\s*;", original, re.M)
           if not package_match:
               raise SystemExit("Could not detect the MainActivity Java package")
           package_name = package_match.group(1)
@@ -110,7 +110,7 @@ jobs:
 
           manifest = Path("android/app/src/main/AndroidManifest.xml")
           xml = manifest.read_text(encoding="utf-8")
-          activity_tags = list(re.finditer(r"<activity\\b[^>]*>", xml, re.S))
+          activity_tags = list(re.finditer(r"<activity\b[^>]*>", xml, re.S))
           target = next((m for m in activity_tags if "MainActivity" in m.group(0)), None)
           if target is None:
               raise SystemExit("Could not find the MainActivity entry in AndroidManifest.xml")
