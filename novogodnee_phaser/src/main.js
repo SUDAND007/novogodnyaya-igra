@@ -159,11 +159,11 @@ host.dataset.bootState = 'renderer-created';
 // Restrained cinematic finish: a small bloom halo around actual light sources, without a screen vignette.
 const composer = isMobileDevice ? null : new EffectComposer(renderer);
 if (composer) composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .006, .10, 1.22);
+const bloomPass = composer ? new UnrealBloomPass(new THREE.Vector2(1, 1), .006, .10, 1.22) : null;
 if (composer) composer.addPass(bloomPass);
 // Gentle winter grade: muted saturation, controlled midtone contrast and cool shadows.
 // Kept before OutputPass so the final ACES/sRGB conversion remains physically consistent.
-const winterGradePass=new ShaderPass({
+const winterGradePass=composer ? new ShaderPass({
   uniforms:{
     tDiffuse:{value:null},
     saturation:{value:.88},
@@ -198,7 +198,7 @@ const winterGradePass=new ShaderPass({
       gl_FragColor=vec4(color,1.0);
     }
   `
-});
+}) : null;
 if (composer) composer.addPass(winterGradePass);
 // Final output stage applies the renderer's ACES tone mapping and sRGB conversion.
 if (composer) composer.addPass(new OutputPass());
@@ -3240,11 +3240,13 @@ function updateDayNight(nowSeconds){
   lampGlassMaterial.emissiveIntensity=.015+2.7*lampFactor;
   lampBulbMaterial.emissiveIntensity=.015+2.9*lampFactor;
   lampGlowMaterial.opacity=.22*lampFactor;
+    if(!isMobileDevice){
     lampLight.intensity=27*lampFactor;
-  lampSpotLight.intensity=56*lampFactor;
+    lampSpotLight.intensity=56*lampFactor;
+  }
   additionalLampSources.forEach(source=>{
-    source.point.intensity=23*lampFactor;
-    source.spot.intensity=49*lampFactor;
+    if(source.point)source.point.intensity=23*lampFactor;
+    if(source.spot)source.spot.intensity=49*lampFactor;
     source.glassMat.emissiveIntensity=.02+2.1*lampFactor;
     source.bulbMat.emissiveIntensity=.02+2.3*lampFactor;
     source.glowMat.opacity=.2*lampFactor;
@@ -3254,14 +3256,18 @@ function updateDayNight(nowSeconds){
   // By day the headlamp glass only catches a faint sun reflection. At night the
   // real spotlights illuminate the road; no artificial cone texture is drawn.
   if(nexia.userData.headlampMaterial)nexia.userData.headlampMaterial.emissiveIntensity=.035+2.35*lampFactor;
-  carHeadlightSources.forEach(source=>{
-    source.spot.intensity=42*lampFactor;
-    source.fill.intensity=7*lampFactor;
-  });
-  bloomPass.strength=.022+.045*lampFactor;
+  if(!isMobileDevice){
+    carHeadlightSources.forEach(source=>{
+      source.spot.intensity=42*lampFactor;
+      source.fill.intensity=7*lampFactor;
+    });
+  }
+  if(bloomPass)bloomPass.strength=.022+.045*lampFactor;
 
-  winterGradePass.uniforms.saturation.value=THREE.MathUtils.lerp(.88,.82,nightFactor)+duskFactor*.025;
-  winterGradePass.uniforms.exposure.value=THREE.MathUtils.lerp(1.08,.91,nightFactor);
+  if(winterGradePass){
+    winterGradePass.uniforms.saturation.value=THREE.MathUtils.lerp(.88,.82,nightFactor)+duskFactor*.025;
+    winterGradePass.uniforms.exposure.value=THREE.MathUtils.lerp(1.08,.91,nightFactor);
+  }
   if(timeOfDayNode){
     const label=nightFactor>.67?'☾ НОЧЬ':nightFactor>.27?'◒ СУМЕРКИ':'☀ ДЕНЬ';
     const phaseName=nightFactor>.67?'night':nightFactor>.27?'dusk':'day';
