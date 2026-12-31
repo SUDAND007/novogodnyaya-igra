@@ -126,14 +126,17 @@ const proceduralTextureSize = 512;
 const proceduralTextureScale = proceduralTextureSize / 512;
 let lastMobileFrameTime = 0;
 let lastMobileIdleRenderTime = 0;
-let mobilePixelRatio = 1.0;
+let mobilePixelRatio = 1.5;
+const mobilePixelRatioMax = 1.5;
+const mobilePixelRatioMin = 1.0;
 let mobileFrameIntervalAverage = 16.7;
 let mobileSlowFrameStreak = 0;
+let mobileFastFrameStreak = 0;
 let mobilePerfWindowStart = performance.now();
 let mobilePerfFrameCount = 0;
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias:!isMobileDevice, powerPreference:'high-performance', failIfMajorPerformanceCaveat:false });
+  renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance', failIfMajorPerformanceCaveat:false });
 } catch (primaryError) {
   console.warn('Не удалось создать WebGL-контекст с высокопроизводительными настройками; пробую безопасный режим.', primaryError);
   renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'default', failIfMajorPerformanceCaveat:false });
@@ -142,7 +145,7 @@ const deviceCores = navigator.hardwareConcurrency || 4;
 const deviceMemory = navigator.deviceMemory || 4;
 const lowPowerDevice = isMobileDevice || deviceCores <= 4 || deviceMemory <= 4;
 // Mobile WebViews often report a high devicePixelRatio; cap it to avoid GPU memory spikes.
-const renderPixelRatioCap = isMobileDevice ? mobilePixelRatio : lowPowerDevice ? 1.0 : 2.0;
+const renderPixelRatioCap = isMobileDevice ? mobilePixelRatioMax : lowPowerDevice ? 1.0 : 2.0;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderPixelRatioCap));
 renderer.shadowMap.enabled = !isMobileDevice;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -265,7 +268,7 @@ snowTexture.colorSpace=THREE.SRGBColorSpace;
 snowTexture.minFilter=THREE.LinearMipmapLinearFilter;
 snowTexture.magFilter=THREE.LinearFilter;
 snowTexture.generateMipmaps=true;
-snowTexture.anisotropy=Math.min(isMobileDevice?4:12,renderer.capabilities.getMaxAnisotropy());
+snowTexture.anisotropy=Math.min(isMobileDevice?8:12,renderer.capabilities.getMaxAnisotropy());
 const groundSnowMat=snowMat.clone();
 
 groundSnowMat.map=snowTexture;
@@ -322,7 +325,7 @@ function makeSurfaceMaps(kind){
   map.minFilter=THREE.LinearMipmapLinearFilter;
   map.magFilter=THREE.LinearFilter;
   map.generateMipmaps=true;
-  map.anisotropy=Math.min(isMobileDevice?4:12,renderer.capabilities.getMaxAnisotropy());
+  map.anisotropy=Math.min(isMobileDevice?8:12,renderer.capabilities.getMaxAnisotropy());
   // A second copy of every procedural texture is only used for bump mapping.
   // On mobile the albedo map is retained, while the duplicate GPU texture is omitted.
   let bump=null;
@@ -361,7 +364,7 @@ asphaltTexture.repeat.set(7,2);asphaltTexture.colorSpace=THREE.SRGBColorSpace;
 asphaltTexture.minFilter=THREE.LinearMipmapLinearFilter;
 asphaltTexture.magFilter=THREE.LinearFilter;
 asphaltTexture.generateMipmaps=true;
-asphaltTexture.anisotropy=Math.min(isMobileDevice?4:12,renderer.capabilities.getMaxAnisotropy());
+asphaltTexture.anisotropy=Math.min(isMobileDevice?8:12,renderer.capabilities.getMaxAnisotropy());
 const roadSurfaceMat=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltTexture,roughness:.92});
 const roundedBoxGeometryCache = new Map();
 const sharedGeometrySet = new Set();
@@ -5068,17 +5071,25 @@ function updateMobileResolution(frameTime){
     if(interval>1000){
       mobileFrameIntervalAverage=16.7;
       mobileSlowFrameStreak=0;
+      mobileFastFrameStreak=0;
     }else{
       mobileFrameIntervalAverage=mobileFrameIntervalAverage*.85+interval*.15;
-      if(interval>23)mobileSlowFrameStreak++;
-      else mobileSlowFrameStreak=Math.max(0,mobileSlowFrameStreak-1);
-      // Let a longer slowdown window pass before reducing resolution; hold a crisp floor.
-      if(mobileSlowFrameStreak>=36 && mobilePixelRatio>.86){
-        mobilePixelRatio=Math.max(.86,mobilePixelRatio-.02);
+      if(interval>23){mobileSlowFrameStreak++;mobileFastFrameStreak=0;}
+      else if(interval<18){mobileFastFrameStreak++;mobileSlowFrameStreak=Math.max(0,mobileSlowFrameStreak-1);}
+      else{mobileSlowFrameStreak=Math.max(0,mobileSlowFrameStreak-1);mobileFastFrameStreak=0;}
+      // Reduce resolution only after sustained slowdown; restore it after stable frames.
+      if(mobileSlowFrameStreak>=90 && mobilePixelRatio>mobilePixelRatioMin){
+        mobilePixelRatio=Math.max(mobilePixelRatioMin,mobilePixelRatio-.05);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobilePixelRatio));
         renderer.setSize(host.clientWidth,host.clientHeight,false);
-        mobileSlowFrameStreak=0;
-        console.info('[Mobile graphics] render scale adjusted:',renderer.getPixelRatio());
+        mobileSlowFrameStreak=0;mobileFastFrameStreak=0;
+        console.info('[Mobile graphics] render scale reduced:',renderer.getPixelRatio());
+      }else if(mobileFastFrameStreak>=300 && mobilePixelRatio<mobilePixelRatioMax){
+        mobilePixelRatio=Math.min(mobilePixelRatioMax,mobilePixelRatio+.05);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobilePixelRatio));
+        renderer.setSize(host.clientWidth,host.clientHeight,false);
+        mobileFastFrameStreak=0;
+        console.info('[Mobile graphics] render scale restored:',renderer.getPixelRatio());
       }
     }
   }
