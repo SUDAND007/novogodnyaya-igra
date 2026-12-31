@@ -5329,8 +5329,7 @@ function renderFrame(){
   if(!firstFrameReady)completeBootScreen();
 }
 function updateMobileResolution(frameTime){
-  if(!lowPowerDevice)return;
-  // Adapt render resolution only for constrained devices during active gameplay.
+  // Adapt render resolution on every device during active gameplay.
   if(gameState!=='running'&&gameState!=='intro'){
     lastMobileFrameTime=0;
     mobileSlowFrameStreak=0;
@@ -5353,13 +5352,13 @@ function updateMobileResolution(frameTime){
         renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobilePixelRatio));
         renderer.setSize(host.clientWidth,host.clientHeight,false);
         mobileSlowFrameStreak=0;mobileFastFrameStreak=0;
-        console.info('[Mobile graphics] render scale reduced:',renderer.getPixelRatio());
+        console.info('[Adaptive graphics] render scale reduced:',renderer.getPixelRatio());
       }else if(mobileFastFrameStreak>=300 && mobilePixelRatio<mobilePixelRatioMax){
         mobilePixelRatio=Math.min(mobilePixelRatioMax,mobilePixelRatio+.05);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobilePixelRatio));
         renderer.setSize(host.clientWidth,host.clientHeight,false);
         mobileFastFrameStreak=0;
-        console.info('[Mobile graphics] render scale restored:',renderer.getPixelRatio());
+        console.info('[Adaptive graphics] render scale restored:',renderer.getPixelRatio());
       }
     }
   }
