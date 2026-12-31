@@ -122,10 +122,10 @@ function updateCloudMotion(dt){
 }
 
 const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.matchMedia('(pointer: coarse)').matches;
-const proceduralTextureSize = isMobileDevice ? 256 : 512;
+const proceduralTextureSize = 512;
 const proceduralTextureScale = proceduralTextureSize / 512;
 let lastMobileFrameTime = 0;
-let mobilePixelRatio = .78;
+let mobilePixelRatio = 1.0;
 let mobileFrameIntervalAverage = 16.7;
 let mobileSlowFrameStreak = 0;
 let mobilePerfWindowStart = performance.now();
@@ -146,7 +146,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderPixelRatioCa
 renderer.shadowMap.enabled = !isMobileDevice;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = isMobileDevice ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = .94;
 host.appendChild(renderer.domElement);
 host.dataset.bootState = 'renderer-created';
@@ -3186,6 +3186,59 @@ function getGameSfxOutput(){
   }
   return gameSfxMasterGain;
 }
+const gameVoiceFiles=[
+  'cactus-male.mp3','cactus-female.mp3',
+  'boar-1.mp3','boar-2.mp3',
+  'pole-1.mp3','pole-2.mp3'
+];
+const gameVoiceBufferCache=new Map();
+const gameVoiceLoadPromises=new Map();
+function loadGameVoiceClip(file){
+  if(!gameAudioContext)return Promise.reject(new Error('Web Audio недоступен'));
+  if(gameVoiceBufferCache.has(file))return Promise.resolve(gameVoiceBufferCache.get(file));
+  if(!gameVoiceLoadPromises.has(file)){
+    const request=fetch('/art/voices/'+file)
+      .then(response=>{
+        if(!response.ok)throw new Error('Не удалось загрузить голос '+file+': '+response.status);
+        return response.arrayBuffer();
+      })
+      .then(data=>gameAudioContext.decodeAudioData(data.slice(0)))
+      .then(buffer=>{
+        gameVoiceBufferCache.set(file,buffer);
+        gameVoiceLoadPromises.delete(file);
+        return buffer;
+      })
+      .catch(error=>{
+        gameVoiceLoadPromises.delete(file);
+        throw error;
+      });
+    gameVoiceLoadPromises.set(file,request);
+  }
+  return gameVoiceLoadPromises.get(file);
+}
+function primeGameVoiceClips(){
+  if(!gameAudioContext)return;
+  for(const file of gameVoiceFiles)loadGameVoiceClip(file).catch(error=>console.warn('Не удалось подготовить голос:',error));
+}
+function playGameVoiceClip(file,fallbackText,pitch=1,rate=1,volume=.85){
+  if(!gameAudioContext){
+    sayGameLine(fallbackText,pitch,rate,volume);
+    return;
+  }
+  loadGameVoiceClip(file).then(buffer=>{
+    const source=gameAudioContext.createBufferSource();
+    const gain=gameAudioContext.createGain();
+    source.buffer=buffer;
+    source.playbackRate.value=rate;
+    gain.gain.value=volume;
+    source.connect(gain);
+    gain.connect(getGameSfxOutput());
+    source.start();
+  }).catch(error=>{
+    console.warn('Не удалось воспроизвести встроенную реплику:',error);
+    sayGameLine(fallbackText,pitch,rate,volume);
+  });
+}
 function unlockGameAudio(){
   startBackgroundMusic();
   primePetrykAudio();
@@ -3193,6 +3246,7 @@ function unlockGameAudio(){
   if(!AudioContextClass)return;
   if(!gameAudioContext)gameAudioContext=new AudioContextClass();
   if(gameAudioContext.state==='suspended')gameAudioContext.resume().catch(()=>{});
+  primeGameVoiceClips();
 }
 let backgroundMusic=null;
 const backgroundTracks=[
@@ -4270,27 +4324,28 @@ function sayGameLine(text,pitch=1,rate=1,volume=.9,queue=false){
   }catch(error){console.warn('Не удалось воспроизвести игровую реплику:',error);}
 }
 function playBoarEntranceVoice(){
-  const lines=['Котик-наркотик!','Скинь ножки!'];
-  sayGameLine(lines[Math.floor(Math.random()*lines.length)],.82,1.12,1);
+  const lines=[
+    {file:'boar-1.mp3',text:'Котик-наркотик!'},
+    {file:'boar-2.mp3',text:'Скинь ножки!'}
+  ];
+  const line=lines[Math.floor(Math.random()*lines.length)];
+  playGameVoiceClip(line.file,line.text,.82,1.12,.92);
 }
 function playPoleAcrobatVoice(){
-  const lines=['Мне пересадили сердца!','Ох, Полиночка, давненько не виделись!'];
-  sayGameLine(lines[Math.floor(Math.random()*lines.length)],.94,1,.9);
+  const lines=[
+    {file:'pole-1.mp3',text:'Мне пересадили сердца!'},
+    {file:'pole-2.mp3',text:'Ох, Полиночка, давненько не виделись!'}
+  ];
+  const line=lines[Math.floor(Math.random()*lines.length)];
+  playGameVoiceClip(line.file,line.text,.94,1,.88);
 }
 function playCactusVoice(){
-  if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return;
   const isFemale=selectedCharacter==='milanka';
-  const maleName=/\bmale\b|муж|dmit|dmitry|pavel|павел|александр|alexandr|aleksandr|alexander|юрий|yuri|ivan|иван|михаил|mikhail|андрей|andrey|sergey|сергей|николай|nikolay|борис|boris|олег|oleg|максим|maxim|руслан|ruslan|евгений|evgeny/i;
-  const femaleName=/\bfemale\b|жен|elena|елена|anna|анна|maria|мария|irina|ирина|olga|ольга|tatiana|татьяна|svetlana|светлана|natalia|наталья|yulia|юлия|ekaterina|екатерина|daria|дарья|marina|марина|polina|полина|alena|алёна|алена/i;
-  try{
-    const voices=window.speechSynthesis.getVoices();
-    const matching=voices.find(voice=>voice.lang&&voice.lang.toLowerCase().startsWith('ru')&&
-      (isFemale?femaleName.test((voice.name||'')+' '+(voice.voiceURI||'')):(voice.gender==='male'||maleName.test((voice.name||'')+' '+(voice.voiceURI||'')))));
-    if(!matching)return;
-    const line=new SpeechSynthesisUtterance(isFemale?'Ой, я села на кактус!':'Ой, я сел на кактус!');
-    line.lang='ru-RU';line.voice=matching;line.pitch=isFemale?1.12:.9;line.rate=1.05;line.volume=1;
-    window.speechSynthesis.speak(line);
-  }catch(error){console.warn('Не удалось воспроизвести реплику при попадании кактуса:',error);}
+  playGameVoiceClip(
+    isFemale?'cactus-female.mp3':'cactus-male.mp3',
+    isFemale?'Ой, я села на кактус!':'Ой, я сел на кактус!',
+    isFemale?1.12:.9,1.05,.95
+  );
 }
 let scoreCelebration=null,scoreCelebrationTriggered=false;
 overlayAction.addEventListener('click',()=>{
@@ -5008,10 +5063,11 @@ function updateMobileResolution(frameTime){
       mobileSlowFrameStreak=0;
     }else{
       mobileFrameIntervalAverage=mobileFrameIntervalAverage*.85+interval*.15;
-      if(interval>21)mobileSlowFrameStreak++;
+      if(interval>25)mobileSlowFrameStreak++;
       else mobileSlowFrameStreak=Math.max(0,mobileSlowFrameStreak-1);
-      if(mobileSlowFrameStreak>=12 && mobilePixelRatio>.56){
-        mobilePixelRatio=Math.max(.56,mobilePixelRatio-.04);
+      // Only trim resolution after a sustained slowdown, and keep the image crisp.
+      if(mobileSlowFrameStreak>=24 && mobilePixelRatio>.9){
+        mobilePixelRatio=Math.max(.9,mobilePixelRatio-.025);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobilePixelRatio));
         renderer.setSize(host.clientWidth,host.clientHeight,false);
         mobileSlowFrameStreak=0;
