@@ -64,10 +64,11 @@ scene.add(skyDome);
 
 // Puffy low-poly clouds are instanced into two layers, so the sky gains depth
 // without adding a separate draw call for every cloud lobe.
-const cloudGeometry=new THREE.SphereGeometry(1,18,12);
+const cloudGeometry=new THREE.SphereGeometry(1,30,20);
 const cloudWhite=new THREE.MeshStandardMaterial({color:0xd9e4ed,roughness:.98});
 const cloudShade=new THREE.MeshStandardMaterial({color:0xaebfce,roughness:.98});
 const cloudMainInstances=[],cloudShadeInstances=[];
+const cloudLayerMeshes=[];
 function addSoftCloud(cx,cy,cz,scale){
   const main=[
     [-1.00,-.05,0,.58],[-.53,.16,0,.78],[-.05,.26,.02,.94],
@@ -85,10 +86,14 @@ function addSoftCloud(cx,cy,cz,scale){
     scale:[r*scale,r*.38*scale,r*.43*scale]
   });
 }
-addSoftCloud(-25,15.2,-37,2.3);
-addSoftCloud(-5,17.1,-43,1.75);
-addSoftCloud(17,15.6,-40,2.1);
-addSoftCloud(36,17.0,-34,1.55);
+const cloudPresets=[
+  [-25,15.2,-37,2.3],[-5,17.1,-43,1.75],
+  [17,15.6,-40,2.1],[36,17.0,-34,1.55]
+];
+// Repeated cloud groups keep the horizon populated through the whole animation loop.
+for(const offset of [-130,-65,0,65,130]){
+  for(const [x,y,z,scale] of cloudPresets)addSoftCloud(x+offset,y,z,scale);
+}
 function makeCloudInstances(instances,material,name){
   const mesh=new THREE.InstancedMesh(cloudGeometry,material,instances.length);
   const helper=new THREE.Object3D();
@@ -102,9 +107,16 @@ function makeCloudInstances(instances,material,name){
   mesh.instanceMatrix.needsUpdate=true;
   mesh.frustumCulled=false;
   scene.add(mesh);
+  cloudLayerMeshes.push(mesh);
 }
 makeCloudInstances(cloudMainInstances,cloudWhite,'SoftCartoonClouds');
 makeCloudInstances(cloudShadeInstances,cloudShade,'SoftCartoonCloudShadows');
+function updateCloudMotion(dt){
+  for(const layer of cloudLayerMeshes){
+    layer.position.x+=dt*.58;
+    if(layer.position.x>=65)layer.position.x-=65;
+  }
+}
 
 let renderer;
 try {
@@ -116,7 +128,7 @@ try {
 const deviceCores = navigator.hardwareConcurrency || 4;
 const deviceMemory = navigator.deviceMemory || 4;
 const lowPowerDevice = deviceCores <= 4 || deviceMemory <= 4;
-const renderPixelRatioCap = lowPowerDevice ? 1.7 : 1.9;
+const renderPixelRatioCap = lowPowerDevice ? 2.0 : 2.4;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderPixelRatioCap));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -221,10 +233,10 @@ const snowCanvas = document.createElement('canvas');
 snowCanvas.width = snowCanvas.height = 512;
 const snowCtx = snowCanvas.getContext('2d');
 snowCtx.fillStyle = '#f3f7fa'; snowCtx.fillRect(0,0,512,512);
-for(let i=0;i<14500;i++){
+for(let i=0;i<9800;i++){
   const v=190+Math.floor(Math.random()*60);
-  snowCtx.fillStyle=`rgba(${v},${v+Math.min(8,255-v)},${Math.min(255,v+12)},${.035+Math.random()*.11})`;
-  const r=Math.random()*1.8+.25;
+  snowCtx.fillStyle=`rgba(${v},${v+Math.min(5,255-v)},${Math.min(255,v+8)},${.018+Math.random()*.065})`;
+  const r=Math.random()*1.15+.2;
   snowCtx.beginPath();snowCtx.arc(Math.random()*512,Math.random()*512,r,0,Math.PI*2);snowCtx.fill();
 }
 for(let i=0;i<90;i++){
@@ -235,19 +247,27 @@ const snowTexture = new THREE.CanvasTexture(snowCanvas);
 snowTexture.wrapS=snowTexture.wrapT=THREE.RepeatWrapping;
 snowTexture.repeat.set(24,16);
 snowTexture.colorSpace=THREE.SRGBColorSpace;
+snowTexture.minFilter=THREE.LinearMipmapLinearFilter;
+snowTexture.magFilter=THREE.LinearFilter;
+snowTexture.generateMipmaps=true;
+snowTexture.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());
 const groundSnowMat=snowMat.clone();
-groundSnowMat.map=snowTexture;groundSnowMat.bumpMap=snowTexture;groundSnowMat.bumpScale=.025;groundSnowMat.needsUpdate=true;
+groundSnowMat.map=snowTexture;groundSnowMat.bumpMap=snowTexture;groundSnowMat.bumpScale=.012;groundSnowMat.needsUpdate=true;
 // Fine asphalt grain for the broad courtyard road.
 const asphaltCanvas=document.createElement('canvas');asphaltCanvas.width=asphaltCanvas.height=512;
 const asphaltCtx=asphaltCanvas.getContext('2d');asphaltCtx.fillStyle='#718da3';asphaltCtx.fillRect(0,0,512,512);
-for(let i=0;i<23000;i++){
-  const shade=92+Math.floor(Math.random()*48);
-  asphaltCtx.fillStyle=`rgba(${shade},${shade+12},${shade+20},${.09+Math.random()*.14})`;
+for(let i=0;i<14500;i++){
+  const shade=104+Math.floor(Math.random()*34);
+  asphaltCtx.fillStyle=`rgba(${shade},${shade+9},${shade+15},${.035+Math.random()*.075})`;
   asphaltCtx.fillRect(Math.random()*512,Math.random()*512,Math.random()*2.2+.3,Math.random()*2.2+.3);
 }
 const asphaltTexture=new THREE.CanvasTexture(asphaltCanvas);
 asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
 asphaltTexture.repeat.set(7,2);asphaltTexture.colorSpace=THREE.SRGBColorSpace;
+asphaltTexture.minFilter=THREE.LinearMipmapLinearFilter;
+asphaltTexture.magFilter=THREE.LinearFilter;
+asphaltTexture.generateMipmaps=true;
+asphaltTexture.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());
 const roadSurfaceMat=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltTexture,roughness:.92});
 const roundedBoxGeometryCache = new Map();
 const sharedGeometrySet = new Set();
@@ -2400,7 +2420,7 @@ pauseButton.addEventListener('click',()=>{
   else if(gameState==='paused')setGameState('running');
 });
 exitMenuButton.addEventListener('click',()=>{
-  if(gameState==='paused')setGameState('ready');
+  if(gameState==='paused')returnToMenu();
 });
 let score=0, spawnClock=0, elapsed=0, jumpVelocity=0, heroY=0, move=0, stepClock=0;
 const footprints=[];
@@ -2438,15 +2458,21 @@ controls.querySelectorAll('button').forEach(btn=>{
   btn.addEventListener('pointercancel',up);
   btn.addEventListener('lostpointercapture',up);
 });
+function pointOnSpawnPlane(ndcX,ndcY,spawnZ){
+  const rayPoint=new THREE.Vector3(ndcX,ndcY,.5).unproject(camera);
+  const rayDirection=rayPoint.sub(camera.position).normalize();
+  const distance=(spawnZ-camera.position.z)/rayDirection.z;
+  return camera.position.clone().addScaledVector(rayDirection,distance);
+}
 function spawn(){
   const types=['gift','mandarin','icicle'];const type=types[Math.floor(Math.random()*types.length)];
   const spawnZ=4.0;
   camera.updateMatrixWorld(true);
-  const rayPoint=new THREE.Vector3(0,1.08,.5).unproject(camera);
-  const rayDirection=rayPoint.sub(camera.position).normalize();
-  const t=(spawnZ-camera.position.z)/rayDirection.z;
-  const screenTopY=camera.position.y+rayDirection.y*t;
-  makeItem(type,THREE.MathUtils.randFloat(-11.2,11.2),screenTopY+THREE.MathUtils.randFloat(1.25,2.7),spawnZ);
+  const left=pointOnSpawnPlane(-.96,0,spawnZ);
+  const right=pointOnSpawnPlane(.96,0,spawnZ);
+  const top=pointOnSpawnPlane(0,.98,spawnZ);
+  const minX=Math.min(left.x,right.x),maxX=Math.max(left.x,right.x);
+  makeItem(type,THREE.MathUtils.randFloat(minX,maxX),top.y+THREE.MathUtils.randFloat(1.25,2.7),spawnZ);
 }
 function resize(){
   const w=host.clientWidth,h=host.clientHeight;
@@ -2457,17 +2483,71 @@ window.addEventListener('resize',resize);new ResizeObserver(resize).observe(host
 
 const clock=new THREE.Clock();
 let landingTimer=0,jumpPoseTimer=0,jumpWasDown=false;
+function resetGameRun(){
+  for(const item of items){scene.remove(item);disposeTransientObject(item);}
+  items.length=0;
+  for(const fx of activeEffects){
+    scene.remove(fx.group);
+    if(fx.simple){
+      fx.group.material.map?.dispose();
+      fx.group.material.dispose();
+    }else{
+      fx.group.traverse(object=>{
+        object.geometry?.dispose();
+        if(object.material){
+          const materials=Array.isArray(object.material)?object.material:[object.material];
+          materials.forEach(material=>material.dispose());
+        }
+      });
+    }
+  }
+  activeEffects.length=0;
+  for(const footprint of footprints){
+    scene.remove(footprint.mesh);
+    footprint.mesh.material.dispose();
+  }
+  footprints.length=0;
+  score=0;scoreNode.textContent='0';scoreNode.classList.remove('score-negative');
+  spawnClock=0;elapsed=0;jumpVelocity=0;heroY=0;move=0;stepClock=0;
+  landingTimer=0;jumpPoseTimer=0;jumpWasDown=false;
+  reactionTimer=0;reactionKind='';
+  clearInputState();
+  hero.position.set(0,0,4);hero.rotation.set(0,0,0);
+  torso.position.y=1.12;torso.rotation.set(0,0,0);torso.scale.set(1,1,1);
+  head.rotation.set(0,0,0);
+  arms.forEach(part=>part.rotation.set(0,0,0));
+  legs.forEach(part=>part.rotation.set(0,0,0));
+  skirt.forEach(part=>part.rotation.set(0,0,0));
+  if(tie)tie.rotation.set(0,0,0);
+  setFaceExpression('neutral');
+  shadow.position.set(0,.015,4);shadow.scale.setScalar(1);shadow.material.opacity=.2;
+  spawn();spawn();
+}
+let returningToMenu=false;
+function returnToMenu(){
+  if(gameState!=='paused'||returningToMenu)return;
+  returningToMenu=true;
+  host.classList.add('is-transitioning');
+  setGameState('transitioning');
+  window.setTimeout(()=>{
+    resetGameRun();
+    setGameState('ready');
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      host.classList.remove('is-transitioning');
+      returningToMenu=false;
+    }));
+  },480);
+}
 function animate(){
   const rawDt=clock.getDelta();
-  // The environment changes even in the title screen and while the game is paused.
-  const dayNightChanged=updateDayNight(performance.now()/1000);
+  // Sky details keep moving on the menu and during pause as well as in active play.
+  updateDayNight(performance.now()/1000);
+  updateCloudMotion(Math.min(rawDt,.05));
   if(gameState!=='running'){
-    if(!staticFrameRendered||dayNightChanged){
-      composer.render();
-      host.dataset.renderReady = '1';
-      host.dataset.bootState = 'first-frame-rendered';
-      staticFrameRendered=true;
-    }
+    composer.render();
+    host.dataset.renderReady = '1';
+    host.dataset.bootState = 'first-frame-rendered';
+    staticFrameRendered=true;
     return;
   }
   staticFrameRendered=false;
