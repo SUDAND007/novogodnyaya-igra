@@ -119,6 +119,8 @@ function updateCloudMotion(dt){
 }
 
 const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.matchMedia('(pointer: coarse)').matches;
+const proceduralTextureSize = isMobileDevice ? 256 : 512;
+const proceduralTextureScale = proceduralTextureSize / 512;
 let lastMobileFrameTime = 0;
 let renderer;
 try {
@@ -233,8 +235,9 @@ const curtainRoseMat=mat(0xeac8d0,.96);
 const curtainRodMat=mat(0x68828d,.72,.08);
 // A subtle procedural snow grain keeps large white planes from looking like blank plastic.
 const snowCanvas = document.createElement('canvas');
-snowCanvas.width = snowCanvas.height = 512;
+snowCanvas.width = snowCanvas.height = proceduralTextureSize;
 const snowCtx = snowCanvas.getContext('2d');
+snowCtx.scale(proceduralTextureScale,proceduralTextureScale);
 snowCtx.fillStyle = '#f3f7fa'; snowCtx.fillRect(0,0,512,512);
 for(let i=0;i<9800;i++){
   const v=190+Math.floor(Math.random()*60);
@@ -253,7 +256,7 @@ snowTexture.colorSpace=THREE.SRGBColorSpace;
 snowTexture.minFilter=THREE.LinearMipmapLinearFilter;
 snowTexture.magFilter=THREE.LinearFilter;
 snowTexture.generateMipmaps=true;
-snowTexture.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());
+snowTexture.anisotropy=Math.min(isMobileDevice?2:12,renderer.capabilities.getMaxAnisotropy());
 const groundSnowMat=snowMat.clone();
 
 groundSnowMat.map=snowTexture;groundSnowMat.bumpMap=snowTexture;groundSnowMat.bumpScale=.012;groundSnowMat.needsUpdate=true;
@@ -262,8 +265,9 @@ groundSnowMat.map=snowTexture;groundSnowMat.bumpMap=snowTexture;groundSnowMat.bu
 // not extra scene geometry: timber grain, painted metal, concrete and coated facade.
 function makeSurfaceMaps(kind){
   const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=512;
+  canvas.width=canvas.height=proceduralTextureSize;
   const ctx=canvas.getContext('2d');
+  ctx.scale(proceduralTextureScale,proceduralTextureScale);
   ctx.fillStyle='#dedede';ctx.fillRect(0,0,512,512);
   if(kind==='wood'){
     for(let i=0;i<150;i++){
@@ -306,7 +310,7 @@ function makeSurfaceMaps(kind){
   map.minFilter=THREE.LinearMipmapLinearFilter;
   map.magFilter=THREE.LinearFilter;
   map.generateMipmaps=true;
-  map.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());
+  map.anisotropy=Math.min(isMobileDevice?2:12,renderer.capabilities.getMaxAnisotropy());
   const bump=map.clone();bump.colorSpace=THREE.NoColorSpace;bump.needsUpdate=true;
   return {map,bump};
 }
@@ -324,8 +328,9 @@ addSurfaceDetail(wallMat,'concrete',.022);
 addSurfaceDetail(facadeTrimMat,'paint',.009);
 addSurfaceDetail(darkSnowMat,'concrete',.008);
 // Fine asphalt grain for the broad courtyard road.
-const asphaltCanvas=document.createElement('canvas');asphaltCanvas.width=asphaltCanvas.height=512;
-const asphaltCtx=asphaltCanvas.getContext('2d');asphaltCtx.fillStyle='#718da3';asphaltCtx.fillRect(0,0,512,512);
+const asphaltCanvas=document.createElement('canvas');asphaltCanvas.width=asphaltCanvas.height=proceduralTextureSize;
+const asphaltCtx=asphaltCanvas.getContext('2d');
+asphaltCtx.scale(proceduralTextureScale,proceduralTextureScale);asphaltCtx.fillStyle='#718da3';asphaltCtx.fillRect(0,0,512,512);
 for(let i=0;i<14500;i++){
   const shade=104+Math.floor(Math.random()*34);
   asphaltCtx.fillStyle=`rgba(${shade},${shade+9},${shade+15},${.035+Math.random()*.075})`;
@@ -337,7 +342,7 @@ asphaltTexture.repeat.set(7,2);asphaltTexture.colorSpace=THREE.SRGBColorSpace;
 asphaltTexture.minFilter=THREE.LinearMipmapLinearFilter;
 asphaltTexture.magFilter=THREE.LinearFilter;
 asphaltTexture.generateMipmaps=true;
-asphaltTexture.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());
+asphaltTexture.anisotropy=Math.min(isMobileDevice?2:12,renderer.capabilities.getMaxAnisotropy());
 const roadSurfaceMat=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltTexture,roughness:.92});
 const roundedBoxGeometryCache = new Map();
 const sharedGeometrySet = new Set();
