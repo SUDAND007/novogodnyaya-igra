@@ -2238,7 +2238,7 @@ function disposeTransientObject(root){
   materialsToDispose.forEach(material=>material.dispose());
 }
 function makeItem(type,x,y,z){
- const g=new THREE.Group();g.position.set(x,y,z);g.userData={type,phase:Math.random()*6,trailClock:0,windVelocity:0,fallTime:0};
+ const g=new THREE.Group();g.position.set(x,y,z);g.userData={type,phase:Math.random()*6,trailClock:0,windVelocity:0,windDuration:0,fallTime:0};
  if(type==='gift'){
   const gold=mat(0xffe2a1,.42,.18);
   const body=new THREE.Mesh(new THREE.BoxGeometry(.68,.62,.6),itemMaterials.gift);body.castShadow=true;body.receiveShadow=true;g.add(body);
@@ -3182,7 +3182,7 @@ function createPoleAthlete(direction,roadLimit){
     oval(shoe,dark,0,.015,.025,.105,.09,.19);
     tube(shoe,[[-.06,.035,.16],[0,.08,.19],[.06,.035,.16]],.014,accent);
     const shoeLogo=new THREE.Mesh(new THREE.PlaneGeometry(.12,.045),logoMaterial);
-    shoeLogo.position.set(0,.075,.165);shoe.add(shoeLogo);
+    shoeLogo.position.set(0,.075,.225);shoe.add(shoeLogo);
     legPivots.push(leg);
   }
   group.userData.ownedTextures=[logoTexture];
