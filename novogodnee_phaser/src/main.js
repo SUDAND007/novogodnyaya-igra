@@ -65,9 +65,8 @@ scene.add(skyDome);
 // Puffy low-poly clouds are instanced into two layers, so the sky gains depth
 // without adding a separate draw call for every cloud lobe.
 const cloudGeometry=new THREE.SphereGeometry(1,18,12);
-sharedGeometrySet.add(cloudGeometry);
-const cloudWhite=mat(0xf6fbff,.98);
-const cloudShade=mat(0xd8eaf3,.98);
+const cloudWhite=new THREE.MeshStandardMaterial({color:0xf6fbff,roughness:.98});
+const cloudShade=new THREE.MeshStandardMaterial({color:0xd8eaf3,roughness:.98});
 const cloudMainInstances=[],cloudShadeInstances=[];
 function addSoftCloud(cx,cy,cz,scale){
   const main=[
