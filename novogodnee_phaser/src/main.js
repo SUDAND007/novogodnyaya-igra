@@ -1359,6 +1359,128 @@ function collapseStaticModel(group,name){
     return group;
   }
 }
+
+// Merge only direct, non-animated mesh parts of a moving rig. Pivot groups remain
+// separate, so heads, arms, legs and tails keep all their existing animations.
+function prepareMergeGeometry(object,inverseRoot){
+  let source=object.geometry.clone();
+  source.applyMatrix4(inverseRoot.clone().multiply(object.matrixWorld));
+  if(source.index){
+    const expanded=source.toNonIndexed();
+    source.dispose();source=expanded;
+  }
+  const position=source.getAttribute('position');
+  if(!position){source.dispose();return null;}
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',position.clone());
+  if(source.attributes.normal)geometry.setAttribute('normal',source.attributes.normal.clone());
+  else geometry.computeVertexNormals();
+  const uv=source.getAttribute('uv');
+  if(uv)geometry.setAttribute('uv',uv.clone());
+  else geometry.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(position.count*2),2));
+  source.dispose();
+  return geometry;
+}
+function canMergeStaticMesh(object){
+  if(!object?.isMesh || object.isInstancedMesh || object.isSkinnedMesh ||
+     object.morphTargetInfluences || object.children.length || !object.geometry ||
+     !object.material || Array.isArray(object.material) || !object.visible ||
+     object.renderOrder!==0 || object.userData?.dynamic) return false;
+  const material=object.material;
+  return !material.transparent && (material.opacity??1)>=.999 &&
+    material.depthWrite!==false && !material.vertexColors &&
+    !(material.alphaTest>0) && !(material.transmission>0) &&
+    !material.normalMap && !object.geometry.morphAttributes?.position;
+}
+function collapseDirectStaticMeshes(group,name,excluded=[]){
+  if(!group?.children?.length)return 0;
+  group.updateMatrixWorld(true);
+  const inverseRoot=group.matrixWorld.clone().invert();
+  const buckets=new Map();
+  for(const object of [...group.children]){
+    if(excluded.includes(object)||!canMergeStaticMesh(object))continue;
+    const geometry=prepareMergeGeometry(object,inverseRoot);
+    if(!geometry)continue;
+    const key=staticMaterialKey(object.material);
+    let bucket=buckets.get(key);
+    if(!bucket){bucket={material:object.material,geometries:[],sources:[]};buckets.set(key,bucket);}
+    bucket.geometries.push(geometry);
+    bucket.sources.push(object);
+  }
+  let mergedObjects=0;
+  for(const bucket of buckets.values()){
+    if(bucket.sources.length<2){
+      bucket.geometries.forEach(geometry=>geometry.dispose());
+      continue;
+    }
+    let merged=null;
+    try{merged=mergeGeometries(bucket.geometries,false);}
+    catch(error){console.warn(name+' merge skipped for one material group.',error);}
+    bucket.geometries.forEach(geometry=>geometry.dispose());
+    if(!merged)continue;
+    merged.computeBoundingSphere();
+    const mesh=new THREE.Mesh(merged,bucket.material);
+    mesh.name=name+'_MaterialBatch';
+    mesh.castShadow=false;mesh.receiveShadow=false;
+    bucket.sources.forEach(source=>{
+      source.parent?.remove(source);
+      if(!sharedGeometrySet.has(source.geometry))source.geometry.dispose();
+    });
+    group.add(mesh);
+    mergedObjects+=bucket.sources.length;
+  }
+  if(mergedObjects)console.info('[Mobile mesh batching]',name,{mergedSources:mergedObjects});
+  return mergedObjects;
+}
+
+// Static direct scene meshes are merged in small spatial cells. This reduces
+// per-object draw overhead without turning the entire world into one uncullable mesh.
+function batchMobileStaticSceneMeshes(){
+  scene.updateMatrixWorld(true);
+  const inverseScene=scene.matrixWorld.clone().invert();
+  const cellSize=28,maxRadius=12;
+  const buckets=new Map();
+  for(const object of [...scene.children]){
+    if(!canMergeStaticMesh(object))continue;
+    const sourceBounds=object.geometry;
+    if(!sourceBounds.boundingSphere)sourceBounds.computeBoundingSphere();
+    if(!sourceBounds.boundingSphere)continue;
+    const worldBounds=sourceBounds.boundingSphere.clone().applyMatrix4(object.matrixWorld);
+    if(worldBounds.radius>maxRadius)continue;
+    const cellX=Math.floor(worldBounds.center.x/cellSize);
+    const cellZ=Math.floor(worldBounds.center.z/cellSize);
+    const key=cellX+','+cellZ+'|'+staticMaterialKey(object.material);
+    const geometry=prepareMergeGeometry(object,inverseScene);
+    if(!geometry)continue;
+    let bucket=buckets.get(key);
+    if(!bucket){bucket={material:object.material,geometries:[],sources:[],cellX,cellZ};buckets.set(key,bucket);}
+    bucket.geometries.push(geometry);bucket.sources.push(object);
+  }
+  let mergedSources=0,createdBatches=0;
+  for(const bucket of buckets.values()){
+    if(bucket.sources.length<2){
+      bucket.geometries.forEach(geometry=>geometry.dispose());
+      continue;
+    }
+    let merged=null;
+    try{merged=mergeGeometries(bucket.geometries,false);}
+    catch(error){console.warn('Static scene cell merge skipped.',error);}
+    bucket.geometries.forEach(geometry=>geometry.dispose());
+    if(!merged)continue;
+    merged.computeBoundingSphere();
+    const mesh=new THREE.Mesh(merged,bucket.material);
+    mesh.name='MobileStaticCell_'+bucket.cellX+'_'+bucket.cellZ;
+    mesh.castShadow=false;mesh.receiveShadow=false;
+    bucket.sources.forEach(source=>{
+      source.parent?.remove(source);
+      if(!sharedGeometrySet.has(source.geometry))source.geometry.dispose();
+    });
+    scene.add(mesh);
+    mergedSources+=bucket.sources.length;createdBatches++;
+  }
+  console.info('[Mobile static scene batching]',{mergedSources,createdBatches,cellSize});
+  return {mergedSources,createdBatches};
+}
 // Cars are parked on the snowy strip to the left of the central path.
 function parkedCar(x,z,color){
   const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
@@ -1787,9 +1909,9 @@ function addRoadsideLamp(x,z){
   additionalLampSources.push({point,spot,glassMat,bulbMat,glowMat});
   return group;
 }
-addRoadsideLamp(15.8,6.05);
+const roadsideLampNear=addRoadsideLamp(15.8,6.05);
 // Second far-side lantern, beyond the road on the right, illuminating the tree-side pavement.
-addRoadsideLamp(15.8,-.55);
+const roadsideLampFar=addRoadsideLamp(15.8,-.55);
 
 // Brawl-style character art direction: oversized expressive heads, compact bodies,
  // clean layered clothing, rounded silhouettes and deliberately separated parts.
@@ -2293,6 +2415,10 @@ function createCharacter(kind){
     skirt.push(pivot);
   }
   const tie=girl?null:torso.getObjectByName('BlackTie');
+  if(isMobileDevice){
+    collapseDirectStaticMeshes(torso,girl?'MilankaTorsoStatic':'NikitkaTorsoStatic',tie?[tie]:[]);
+    collapseDirectStaticMeshes(head,girl?'MilankaHeadStatic':'NikitkaHeadStatic');
+  }
   return {root,torso,head,arms,legs,face,skirt,tie};
 }
 const characters={nikitka:createCharacter('nikitka'),milanka:createCharacter('milanka')};
@@ -3356,8 +3482,10 @@ function createParachuteFor(character){
   character.root.add(rig);
   return rig;
 }
+const animalBallGeometry=new THREE.SphereGeometry(1,28,20);
+sharedGeometrySet.add(animalBallGeometry);
 function addAnimalBall(parent,material,x,y,z,sx,sy,sz){
-  const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),material);
+  const mesh=new THREE.Mesh(animalBallGeometry,material);
   mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);
   mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
 }
@@ -3418,6 +3546,12 @@ function createCooperModel(){
   const tail=new THREE.Group();tail.position.set(0,.76,-.67);root.add(tail);
   addAnimalBall(tail,coat,0,.015,-.07,.105,.11,.13);
   addAnimalBall(tail,brindle,0,.025,-.13,.055,.065,.065);
+  if(isMobileDevice){
+    collapseDirectStaticMeshes(root,'CooperBody');
+    collapseDirectStaticMeshes(head,'CooperHead');
+    legs.forEach((leg,index)=>collapseDirectStaticMeshes(leg,'CooperLeg'+index));
+    collapseDirectStaticMeshes(tail,'CooperTail');
+  }
   return {root,legs,head,tail,kind:'cooper',time:0};
 }
 function createKuzyaModel(){
@@ -3473,6 +3607,12 @@ function createKuzyaModel(){
   addAnimalTube(tail,[[0,0,0],[.08,.12,-.18],[.19,.34,-.31],[.22,.56,-.39],[.12,.72,-.43]],.075,coat,28);
   addAnimalTube(tail,[[.15,.34,-.31],[.22,.38,-.33],[.25,.44,-.36]],.018,stripe,12);
   addAnimalTube(tail,[[.20,.55,-.39],[.19,.60,-.41],[.17,.65,-.43]],.018,stripe,12);
+  if(isMobileDevice){
+    collapseDirectStaticMeshes(root,'KuzyaBody');
+    collapseDirectStaticMeshes(head,'KuzyaHead');
+    legs.forEach((leg,index)=>collapseDirectStaticMeshes(leg,'KuzyaLeg'+index));
+    collapseDirectStaticMeshes(tail,'KuzyaTail');
+  }
   return {root,legs,head,tail,kind:'kuzya',time:0};
 }
 function playAnimalVoice(kind){
@@ -3604,6 +3744,12 @@ function createPetrykRabbit(direction){
   const cabbage=createPetrykCabbage(.92);
   cabbage.position.set(0,1.02,.58);root.add(cabbage);
   root.rotation.y=direction>0?Math.PI/2:-Math.PI/2;
+  if(isMobileDevice){
+    collapseDirectStaticMeshes(root,'PetrykRabbitBody');
+    collapseDirectStaticMeshes(head,'PetrykRabbitHead');
+    legs.forEach((leg,index)=>collapseDirectStaticMeshes(leg,'PetrykRabbitLeg'+index));
+    collapseDirectStaticMeshes(cabbage,'PetrykCabbage');
+  }
   return {root,cabbage,legs,head};
 }
 function getPetrykAudio(){
@@ -4612,6 +4758,8 @@ function updateGameIntro(dt){
   shadow.material.opacity=.16;
 }
 let returningToMenu=false;
+const boarOvalGeometry=new THREE.SphereGeometry(1,32,24);
+sharedGeometrySet.add(boarOvalGeometry);
 function createBoar(direction,roadLimit){
   const group=new THREE.Group();group.name='DetailedWinterBoar';
   // Natural warm-brown coat and a low, elongated silhouette built from smooth ellipsoids.
@@ -4621,7 +4769,7 @@ function createBoar(direction,roadLimit){
   const nostrilMat=mat(0x3f2928,.86),earInner=mat(0x9d6459,.94);
   const hoofMat=mat(0x49372f,.92),ivory=mat(0xf0dfc1,.42),eyeMat=mat(0x211c19,.2),eyeShine=mat(0xffffff,.16);
   const oval=(parent,material,x,y,z,sx,sy,sz)=>{
-    const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),material);
+    const mesh=new THREE.Mesh(boarOvalGeometry,material);
     mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);
     mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
   };
@@ -4686,6 +4834,11 @@ function createBoar(direction,roadLimit){
   // Thin, slightly curled tail with a small tuft.
   const tail=tube(group,[[-1.13,1.00,0],[-1.28,1.08,0],[-1.31,1.23,0],[-1.22,1.29,0]],.035,coatDark,20);
   oval(group,coatLight,-1.22,1.29,0,.065,.065,.065);
+  if(isMobileDevice){
+    collapseDirectStaticMeshes(group,'BoarBody',[tail]);
+    collapseDirectStaticMeshes(head,'BoarHead');
+    legs.forEach((leg,index)=>collapseDirectStaticMeshes(leg,'BoarLeg'+index));
+  }
   group.rotation.y=direction>0?0:Math.PI;
   group.position.set(direction>0?-roadLimit-2.7:roadLimit+2.7,0,hero.position.z);
   scene.add(group);
@@ -5535,6 +5688,18 @@ if(isMobileDevice){
     ['LeftBenchMobileBatch',leftBench]
   ];
   for(const [name,root] of mobileStaticBatches)collapseStaticModel(root,name);
+  // Preserve InstancedMesh window panes and point lights, but merge ordinary
+  // static facade details and lantern housings by material.
+  collapseDirectStaticMeshes(apartment,'ApartmentFacadeStatic');
+  collapseDirectStaticMeshes(lampGroup,'MainLanternStatic');
+  collapseDirectStaticMeshes(roadsideLampNear,'NearRoadsideLanternStatic');
+  collapseDirectStaticMeshes(roadsideLampFar,'FarRoadsideLanternStatic');
+  // These tree groups were flattened into static meshes above; stop updating their detached pivots.
+  for(let i=swayingTrees.length-1;i>=0;i--){
+    if(!swayingTrees[i].parent)swayingTrees.splice(i,1);
+  }
+  // Batch small static top-level details in spatial cells; large terrain and moving objects stay separate.
+  batchMobileStaticSceneMeshes();
   // The courtyard contains decorative point/spot lights that are expensive on
   // entry-level mobile GPUs even when their intensity is zero. Keep the main
   // hemisphere and directional lighting, and remove only those extra lights.
@@ -5546,6 +5711,9 @@ if(isMobileDevice){
     if(object.isMesh){object.castShadow=false;object.receiveShadow=false;}
   });
   for(const light of mobileLightsToRemove)light.parent?.remove(light);
+  // The lights are gone on mobile, so do not keep updating detached window-light objects.
+  windowLightSources.length=0;
+  backgroundHouseLights.length=0;
   console.info('Mobile performance mode enabled',{
     pixelRatio:renderer.getPixelRatio(),
     removedDecorativeLights:mobileLightsToRemove.length
