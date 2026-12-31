@@ -1315,7 +1315,7 @@ function mergeGeometriesWithIndexFallback(geometries,useGroups=false){
 function collapseStaticModel(group,name){
   group.updateMatrixWorld(true);
   const inverseRoot=group.matrixWorld.clone().invert();
-  const buckets=new Map(),sourceGeometries=new Set(),temporaryGeometries=new Set(),chunks=[];
+  const buckets=new Map(),sourceGeometries=new Set(),temporaryGeometries=new Set(),chunks=[],finalBatches=[];
   try{
     group.traverse(object=>{
       if(!object.isMesh || !object.geometry || !object.material)return;
@@ -1327,12 +1327,12 @@ function collapseStaticModel(group,name){
       source.applyMatrix4(relativeMatrix);
       const geometry=new THREE.BufferGeometry();
       geometry.setAttribute('position',source.attributes.position.clone());
+      if(source.index)geometry.setIndex(source.index.clone());
       if(source.attributes.normal)geometry.setAttribute('normal',source.attributes.normal.clone());
       else geometry.computeVertexNormals();
       const uv=source.getAttribute('uv');
       if(uv)geometry.setAttribute('uv',uv.clone());
       else geometry.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(source.attributes.position.count*2),2));
-      if(source.index)geometry.setIndex(source.index.clone());
       source.dispose();
       temporaryGeometries.add(geometry);
       let bucket=buckets.get(key);
@@ -1355,7 +1355,6 @@ function collapseStaticModel(group,name){
       if(chunks[i].index){indexedChunks.push(chunks[i]);indexedMaterials.push(materials[i]);}
       else{plainChunks.push(chunks[i]);plainMaterials.push(materials[i]);}
     }
-    const finalBatches=[];
     if(indexedChunks.length){
       const combined=mergeGeometries(indexedChunks,true);
       if(!combined)throw new Error('Не удалось собрать индексированный меш автомобиля.');
@@ -1381,6 +1380,7 @@ function collapseStaticModel(group,name){
   }catch(error){
     temporaryGeometries.forEach(geometry=>geometry.dispose());
     chunks.forEach(geometry=>geometry.dispose());
+    finalBatches.forEach(batch=>batch.geometry.dispose());
     // If a browser/GPU reports an incompatible source attribute, retain the original
     // detailed hierarchy rather than letting a static-car optimization break game startup.
     console.warn('Car mesh consolidation skipped; keeping the original model.',error);
@@ -1397,12 +1397,12 @@ function prepareMergeGeometry(object,inverseRoot){
   if(!position){source.dispose();return null;}
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',position.clone());
+  if(source.index)geometry.setIndex(source.index.clone());
   if(source.attributes.normal)geometry.setAttribute('normal',source.attributes.normal.clone());
   else geometry.computeVertexNormals();
   const uv=source.getAttribute('uv');
   if(uv)geometry.setAttribute('uv',uv.clone());
   else geometry.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(position.count*2),2));
-  if(source.index)geometry.setIndex(source.index.clone());
   source.dispose();
   return geometry;
 }
@@ -1503,7 +1503,7 @@ function batchMobileStaticSceneMeshes(){
       continue;
     }
     let merged=null;
-    try{merged=mergeGeometries(bucket.geometries,false);}
+    try{merged=mergeGeometriesWithIndexFallback(bucket.geometries,false);}
     catch(error){console.warn('Static scene cell merge skipped.',error);}
     bucket.geometries.forEach(geometry=>geometry.dispose());
     if(!merged)continue;
