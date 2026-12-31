@@ -2891,7 +2891,7 @@ function createParachuteFor(character){
     panel.scale.set(1.55,.76,1.02);panel.position.y=3.48;panel.castShadow=true;rig.add(panel);
   }
   const rim=new THREE.Mesh(new THREE.TorusGeometry(1.48,.035,8,48),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.4}));
-  rim.scale.set(1,.72,.68);rim.position.y=3.50;rig.add(rim);
+  rim.rotation.x=Math.PI/2;rim.scale.set(1,.72,.68);rim.position.y=3.50;rig.add(rim);
   const ropeMaterial=new THREE.MeshStandardMaterial({color:0xf8f5e8,roughness:.82});
   for(const side of [-1,1])for(const front of [-1,1]){
     const points=[
@@ -2929,6 +2929,12 @@ function beginScoreCelebration(){
   removeBoar();removePoleActor();disposePoleWarning();poleWarningTimer=0;
   for(const item of items){scene.remove(item);disposeTransientObject(item);}
   items.length=0;
+  for(const fx of activeEffects){
+    scene.remove(fx.group);
+    if(fx.simple){fx.group.material.map?.dispose();fx.group.material.dispose();}
+    else disposeTransientObject(fx.group);
+  }
+  activeEffects.length=0;
   const partnerKey=selectedCharacter==='nikitka'?'milanka':'nikitka';
   const partner=characters[partnerKey];
   partner.root.visible=true;
@@ -3932,10 +3938,10 @@ function animate(){
         score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);
         if(type==='gift'||type==='mandarin')playMagicPickupSound(type);
         burstEffect(type,item.position.x,item.position.y,item.position.z);
-        if(score>=670&&!scoreCelebrationTriggered)beginScoreCelebration();
         showScorePopup(points,item.position.x,item.position.y+1.05,item.position.z,type);
         reactToPickup(type);
         if(type==='alarm')playAlarmClockSound();
+        if(score>=670&&!scoreCelebrationTriggered)beginScoreCelebration();
       }
       scene.remove(item);disposeTransientObject(item);items.splice(i,1);continue;
     }
