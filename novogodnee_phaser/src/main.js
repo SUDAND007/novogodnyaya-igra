@@ -3453,8 +3453,8 @@ function animate(){
     head.rotation.x=THREE.MathUtils.lerp(head.rotation.x,Math.sin(elapsed*4.8)*.075,sitBlend);
     head.rotation.y=THREE.MathUtils.lerp(head.rotation.y,Math.sin(elapsed*3.1)*.28,sitBlend);
     head.rotation.z=THREE.MathUtils.lerp(head.rotation.z,dizzySway*.22,sitBlend);
-    legs[0].rotation.x=THREE.MathUtils.lerp(legs[0].rotation.x,-1.34,sitBlend);
-    legs[1].rotation.x=THREE.MathUtils.lerp(legs[1].rotation.x,-1.27,sitBlend);
+    legs[0].rotation.x=THREE.MathUtils.lerp(legs[0].rotation.x,-.94,sitBlend);
+    legs[1].rotation.x=THREE.MathUtils.lerp(legs[1].rotation.x,-1.00,sitBlend);
     legs[0].rotation.z=THREE.MathUtils.lerp(legs[0].rotation.z,-.24,sitBlend);
     legs[1].rotation.z=THREE.MathUtils.lerp(legs[1].rotation.z,.24,sitBlend);
     arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,-1.16,sitBlend);
