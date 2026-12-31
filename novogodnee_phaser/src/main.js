@@ -751,6 +751,8 @@ stairRail(10.55,.55,-6.92,7.85,1.55,-6.92);
 const pathMat=new THREE.MeshStandardMaterial({color:0xe4eff5,roughness:.98});
 const pathEdgeMat=mat(0xdce6eb,.98);
 const footprintMat=new THREE.MeshBasicMaterial({color:0x6c93aa,transparent:true,opacity:.17,depthWrite:false});
+const pathEdgeInstances=[];
+const pathFootprintInstances=[];
 function makePathRibbon(cx,cz,width,length,axis='z'){
   const group=new THREE.Group();group.position.set(cx,.018,cz);scene.add(group);
   const half=length/2, steps=22, left=[],right=[];
@@ -769,35 +771,66 @@ function makePathRibbon(cx,cz,width,length,axis='z'){
   shape.closePath();
   const surface=new THREE.Mesh(new THREE.ShapeGeometry(shape),pathMat);
   surface.rotation.x=-Math.PI/2;surface.position.y=.018;surface.receiveShadow=true;group.add(surface);
-  // Powdered-snow shoulders soften the edge and make the path blend into the yard.
+  // Repeated snow shoulders and boot impressions are collected and drawn in two instanced batches.
   for(const side of [-1,1]){
     for(let i=0;i<9;i++){
       const t=(i+.35)/9,along=-half+t*length;
       const wobble=Math.sin(t*Math.PI*5+cx)*.07;
       const px=axis==='z'?side*(width*.49+wobble):along;
       const pz=axis==='z'?along:side*(width*.49+wobble);
-      const drift=new THREE.Mesh(new THREE.SphereGeometry(.15,8,6),pathEdgeMat);
-      drift.position.set(px,.022,pz);drift.scale.set(axis==='z'?.62:1.5,.12,axis==='z'?1.5:.62);
-      group.add(drift);
+      pathEdgeInstances.push({
+        position:[cx+px,.018+.022,cz+pz],
+        scale:[axis==='z'?.62:1.5,.12,axis==='z'?1.5:.62]
+      });
     }
   }
-  // Alternating shallow boot impressions in the compacted snow.
   for(let i=0;i<Math.floor(length/.62);i++){
     const along=-half+.34+i*.62;
     for(const side of [-1,1]){
-      const mark=new THREE.Mesh(new THREE.CircleGeometry(.085,10),footprintMat);
-      mark.rotation.x=-Math.PI/2;
-      if(axis==='z')mark.position.set(side*.22,.027,along+(side===1?.12:0));
-      else mark.position.set(along+(side===1?.12:0),.027,side*.22);
-      mark.scale.set(.72,1.28,1);group.add(mark);
+      const x=axis==='z'?side*.22:along+(side===1?.12:0);
+      const z=axis==='z'?along+(side===1?.12:0):side*.22;
+      pathFootprintInstances.push({
+        position:[cx+x,.018+.027,cz+z],
+        scale:[.72,1.28,1],
+        rotation:[-Math.PI/2,0,0]
+      });
     }
   }
   return group;
 }
-// Footpaths are irregularly compacted snow, with soft shoulders and visible bootprints.
+function buildPathDetailInstances(){
+  const helper=new THREE.Object3D();
+  const edgeGeometry=new THREE.SphereGeometry(.15,8,6);
+  sharedGeometrySet.add(edgeGeometry);
+  const edges=new THREE.InstancedMesh(edgeGeometry,pathEdgeMat,pathEdgeInstances.length);
+  edges.name='InstancedPathSnowShoulders';
+  edges.castShadow=false;edges.receiveShadow=false;
+  pathEdgeInstances.forEach((item,index)=>{
+    helper.position.set(...item.position);
+    helper.rotation.set(0,0,0);
+    helper.scale.set(...item.scale);
+    helper.updateMatrix();edges.setMatrixAt(index,helper.matrix);
+  });
+  edges.instanceMatrix.needsUpdate=true;
+  if(pathEdgeInstances.length)scene.add(edges);
+  const printGeometry=new THREE.CircleGeometry(.085,10);
+  sharedGeometrySet.add(printGeometry);
+  const prints=new THREE.InstancedMesh(printGeometry,footprintMat,pathFootprintInstances.length);
+  prints.name='InstancedPathBootprints';
+  prints.castShadow=false;prints.receiveShadow=false;
+  pathFootprintInstances.forEach((item,index)=>{
+    helper.position.set(...item.position);
+    helper.rotation.set(...item.rotation);
+    helper.scale.set(...item.scale);
+    helper.updateMatrix();prints.setMatrixAt(index,helper.matrix);
+  });
+  prints.instanceMatrix.needsUpdate=true;
+  if(pathFootprintInstances.length)scene.add(prints);
+}
 for(const x of [-12.64,-5.29,2.06])makePathRibbon(x,-8.45,1.85,4.9,'z');
 makePathRibbon(0,-8.65,15.7,1.8,'x');
 const rightApproach=makePathRibbon(10.05,-3.6,1.75,7.9,'z');
+buildPathDetailInstances();
 
 // Cars are parked on the snowy strip to the left of the central path, clear of road and walkway.
 function parkedCar(x,z,color){
