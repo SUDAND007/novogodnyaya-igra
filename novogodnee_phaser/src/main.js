@@ -1197,7 +1197,7 @@ function chevroletNexia(x,z){
   const dark=mat(0x172129,.55,.18), glass=new THREE.MeshStandardMaterial({color:0x20343e,metalness:.12,roughness:.2,transparent:true,opacity:.9});
   const chrome=new THREE.MeshStandardMaterial({color:0xe1e6e8,metalness:.78,roughness:.2});
   const tire=mat(0x11161b,.94), alloy=new THREE.MeshStandardMaterial({color:0xc9d0d4,metalness:.7,roughness:.28});
-  const lamp=new THREE.MeshStandardMaterial({color:0xfff3d9,emissive:0x5b523e,roughness:.2});
+  const lamp=new THREE.MeshStandardMaterial({color:0xfff3d9,emissive:0xffd18a,emissiveIntensity:.025,roughness:.2});
   const red=new THREE.MeshStandardMaterial({color:0xb51e2b,emissive:0x35080b,roughness:.3});
   const rubber=mat(0x313a40,.88);
   // Slightly rounded lower body but a recognisably squared 1990s three-box silhouette.
@@ -1317,6 +1317,7 @@ function chevroletNexia(x,z){
   box(.025,.28,.025,dark,1.96,.72,0,g);
   // Front license plate sits flat on the bumper, not as a large floating block.
   frontBox(.42,.105,.025,mat(0xe6e9e9,.6,.1),-2.225,.51,0);
+  g.userData.headlampMaterial=lamp;
   collapseStaticModel(g,'NexiaMesh');
   return g;
 }
@@ -1361,6 +1362,36 @@ binLid.position.x-=5.29;
 // The Nexia is placed after the courtyard alignment transforms, so it cannot inherit
 // the staircase/entrance offsets. This leaves a clear gap behind the right-hand bench.
 nexia.position.set(10.4,0,-6.4);
+// Two real spotlights and soft cone volumes follow the car's forward (-X) axis.
+const carHeadlightSources=[];
+function addNexiaHeadlights(car){
+  for(const side of [-1,1]){
+    const target=new THREE.Object3D();
+    target.position.set(-11,.08,side*1.35);
+    car.add(target);
+    const spot=new THREE.SpotLight(0xffe6bb,0,17,.19,.78,2);
+    spot.position.set(-2.20,.91,side*.62);
+    spot.target=target;
+    car.add(spot);
+    const fill=new THREE.PointLight(0xffe4bd,0,5.2,2);
+    fill.position.set(-2.22,.92,side*.62);
+    car.add(fill);
+    const beamMaterial=new THREE.ShaderMaterial({
+      uniforms:{color:{value:new THREE.Color(0xffe6bd)},opacity:{value:0}},
+      vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+      fragmentShader:`uniform vec3 color;uniform float opacity;varying vec2 vUv;void main(){float edge=smoothstep(0.0,.22,vUv.x)*smoothstep(0.0,.22,1.0-vUv.x);float fade=pow(max(0.0,1.0-vUv.y),1.25);gl_FragColor=vec4(color,opacity*edge*fade);}`,
+      transparent:true,depthWrite:false,side:THREE.DoubleSide,
+      blending:THREE.AdditiveBlending,toneMapped:false
+    });
+    const beam=new THREE.Mesh(new THREE.ConeGeometry(1.05,7.0,24,1,true),beamMaterial);
+    beam.rotation.z=-Math.PI/2;
+    beam.position.set(-5.72,.92,side*.62);
+    beam.renderOrder=2;
+    car.add(beam);
+    carHeadlightSources.push({spot,fill,beamMaterial});
+  }
+}
+addNexiaHeadlights(nexia);
 // stairFoundation was already shifted with the staircase in the alignment loop above.
 // Keep the shaped approach ribbon aligned with the shifted staircase foot.
 rightApproach.position.x-=5.29;
@@ -2164,6 +2195,12 @@ function updateDayNight(nowSeconds){
   });
   windowLightSources.forEach(light=>{light.intensity=light.userData.nightIntensity*lampFactor;});
   backgroundHouseLights.forEach(light=>{light.intensity=light.userData.nightIntensity*lampFactor;});
+  if(nexia.userData.headlampMaterial)nexia.userData.headlampMaterial.emissiveIntensity=.025+2.4*lampFactor;
+  carHeadlightSources.forEach(source=>{
+    source.spot.intensity=42*lampFactor;
+    source.fill.intensity=7*lampFactor;
+    source.beamMaterial.uniforms.opacity.value=.068*lampFactor;
+  });
   bloomPass.strength=.022+.045*lampFactor;
 
   winterGradePass.uniforms.saturation.value=THREE.MathUtils.lerp(.88,.82,nightFactor)+duskFactor*.025;
