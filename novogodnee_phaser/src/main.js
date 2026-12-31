@@ -3064,14 +3064,19 @@ function drawPoleWarning(seconds){
   const {canvas,ctx,direction,texture}=poleWarning;
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.save();ctx.textBaseline='middle';ctx.textAlign='center';ctx.lineJoin='round';
-  ctx.shadowColor='rgba(15,18,30,.8)';ctx.shadowBlur=22;
-  ctx.font='1000 67px Inter, Arial, sans-serif';ctx.lineWidth=15;ctx.strokeStyle='rgba(20,25,36,.94)';
+  // PUMA-inspired black/white/red warning strip with a crisp athletic look.
+  ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=18;
+  const panel=ctx.createLinearGradient(0,18,0,172);panel.addColorStop(0,'#242832');panel.addColorStop(1,'#080a0f');
+  ctx.fillStyle=panel;ctx.beginPath();ctx.roundRect(24,12,952,166,30);ctx.fill();
+  ctx.shadowBlur=0;ctx.strokeStyle='#e31b23';ctx.lineWidth=9;ctx.beginPath();ctx.roundRect(28,16,944,158,26);ctx.stroke();
+  ctx.fillStyle='#e31b23';ctx.fillRect(54,34,13,122);
   const label=direction>0?'СЛЕВА':'СПРАВА';
-  ctx.strokeText(label,300,92);ctx.fillStyle='#ffdb76';ctx.fillText(label,300,86);
-  ctx.font='1000 78px Inter, Arial, sans-serif';ctx.strokeText(String(Math.max(1,Math.ceil(seconds))),820,92);
-  ctx.fillStyle='#ffffff';ctx.fillText(String(Math.max(1,Math.ceil(seconds))),820,86);
-  ctx.shadowBlur=0;ctx.strokeStyle='#ffffff';ctx.lineWidth=13;ctx.lineCap='round';ctx.lineJoin='round';
-  const ax=direction>0?500:640,ay=86,tip=direction>0?720:420,sign=direction>0?1:-1;
+  ctx.font='1000 70px Inter, Arial, sans-serif';ctx.lineWidth=8;ctx.strokeStyle='#050609';
+  ctx.strokeText(label,302,100);ctx.fillStyle='#ffffff';ctx.fillText(label,302,94);
+  ctx.font='1000 82px Inter, Arial, sans-serif';ctx.strokeText(String(Math.max(1,Math.ceil(seconds))),842,100);
+  ctx.fillStyle='#e31b23';ctx.fillText(String(Math.max(1,Math.ceil(seconds))),842,94);
+  ctx.strokeStyle='#ffffff';ctx.lineWidth=13;ctx.lineCap='round';ctx.lineJoin='round';
+  const ax=direction>0?500:640,ay=94,tip=direction>0?720:420,sign=direction>0?1:-1;
   ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(tip,ay);ctx.stroke();
   ctx.beginPath();ctx.moveTo(tip-sign*34,ay-29);ctx.lineTo(tip,ay);ctx.lineTo(tip-sign*34,ay+29);ctx.stroke();
   ctx.restore();texture.needsUpdate=true;
@@ -3125,12 +3130,18 @@ function createPoleAthlete(direction,roadLimit){
   const poleTop=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),accent);
   poleTop.position.y=5.02;group.add(poleTop);
   const spinPivot=new THREE.Group();spinPivot.position.y=2.5;group.add(spinPivot);
-  const performer=new THREE.Group();performer.position.set(.82,-1.98,0);spinPivot.add(performer);
+  const performer=new THREE.Group();performer.position.set(.88,-1.98,0);performer.scale.setScalar(1.24);spinPivot.add(performer);
   // Fully clothed athlete in a logo-marked sports jacket and tapered skinny track pants.
   oval(performer,dark,0,.79,0,.34,.43,.23);
   oval(performer,blue,0,.83,.005,.325,.425,.225);
   const jacketHem=new THREE.Mesh(new THREE.CylinderGeometry(.255,.285,.10,20),dark);
   jacketHem.position.y=.47;performer.add(jacketHem);
+  // Tailored jacket panels, zipper and piping add definition to the blue PUMA top.
+  tube(performer,[[0,1.22,.225],[0,1.02,.246],[0,.76,.245],[0,.55,.225]],.012,white);
+  for(const side of [-1,1]){
+    tube(performer,[[side*.19,1.20,.19],[side*.22,.98,.225],[side*.20,.72,.22]],.012,blueLight);
+    oval(performer,accent,side*.285,.98,.04,.025,.035,.025);
+  }
   tube(performer,[[0,1.18,.215],[0,.92,.235],[0,.54,.24]],.012,white);
   for(const side of [-1,1]){
     tube(performer,[[side*.27,1.13,.02],[side*.31,.91,.06],[side*.27,.59,.08]],.035,blueLight);
@@ -3145,6 +3156,13 @@ function createPoleAthlete(direction,roadLimit){
   oval(head,skin,0,0,0,.205,.26,.19);
   oval(head,skin,0,-.10,.14,.15,.13,.09);
   oval(head,hair,0,.17,-.015,.225,.16,.205);
+  // Defined face details remain readable while the athlete spins.
+  oval(head,skin,-.205,-.015,.005,.045,.075,.055);
+  oval(head,skin,.205,-.015,.005,.045,.075,.055);
+  oval(head,hair,-.075,.075,.176,.052,.025,.018);
+  oval(head,hair,.075,.075,.176,.052,.025,.018);
+  oval(head,skin,0,-.015,.194,.026,.034,.028);
+  tube(head,[[-.055,-.125,.17],[0,-.145,.185],[.055,-.125,.17]],.009,dark);
   // Tight curls around the crown and temples.
   for(let i=0;i<22;i++){
     const angle=i/22*Math.PI*2;
@@ -3189,7 +3207,7 @@ function createPoleAthlete(direction,roadLimit){
   group.position.set(direction>0?-roadLimit-2.4:roadLimit+2.4,0,hero.position.z);
   const targetX=direction>0?roadLimit*.40:-roadLimit*.40;
   scene.add(group);
-  return {group,direction,speed:THREE.MathUtils.randFloat(10.2,11.3),targetX,spinPivot,performer,head,legs:legPivots,time:0,dustClock:0,hit:false,phase:Math.random()*Math.PI*2};
+  return {group,direction,speed:THREE.MathUtils.randFloat(10.2,11.3),targetX,spinPivot,performer,head,legs:legPivots,time:0,dustClock:0,hit:false,phase:Math.random()*Math.PI*2,holdTimer:0,arrived:false};
 }
 function animatePoleAthlete(actor,dt){
   actor.time+=dt;
@@ -3442,18 +3460,23 @@ function animate(){
   }
   if(poleActor){
     const runner=poleActor;
-    runner.group.position.x+=runner.direction*runner.speed*dt;
+    if(!runner.arrived){
+      runner.group.position.x+=runner.direction*runner.speed*dt;
+      const reached=runner.direction>0?runner.group.position.x>=runner.targetX:runner.group.position.x<=runner.targetX;
+      if(reached){runner.group.position.x=runner.targetX;runner.arrived=true;runner.holdTimer=3;}
+    }else{
+      runner.holdTimer=Math.max(0,runner.holdTimer-dt);
+    }
     animatePoleAthlete(runner,dt);
     const dx=Math.abs(runner.group.position.x-hero.position.x);
     const dz=Math.abs(runner.group.position.z-hero.position.z);
-    if(!runner.hit&&dx<1.58&&dz<1.65&&poleSitTimer<=0){
+    if(!runner.hit&&dx<1.72&&dz<1.65&&poleSitTimer<=0){
       runner.hit=true;poleSitTimer=5;heroY=0;jumpVelocity=0;jumpPoseTimer=0;
       reactionTimer=.65;reactionKind='pole';setFaceExpression('surprised');
       poleKnockbackVelocity=runner.direction*16.5;
       boarImpactEffect(hero.position.x,.95,hero.position.z,runner.direction);
     }
-    const reached=runner.direction>0?runner.group.position.x>=runner.targetX:runner.group.position.x<=runner.targetX;
-    if(reached)removePoleActor();
+    if(runner.arrived&&runner.holdTimer<=0)removePoleActor();
   }
   spawnClock+=dt;if(spawnClock>1.45){spawnClock=0;spawn();}
   for(let i=items.length-1;i>=0;i--){
