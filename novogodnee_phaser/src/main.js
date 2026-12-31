@@ -1817,7 +1817,7 @@ function createSnowman(x,z){
   return group;
 }
 function MATERIALS_SNOW(){return mat(0xf7fbff,.92);}
-createSnowman(16.6,-12.1);
+createSnowman(15.3,-12.1);
 
 function makeHairCap(material){
   const rings=30,segments=72,vertices=[],indices=[];
@@ -2222,7 +2222,7 @@ shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.015,4);scene.add(shadow);
 
 const items=[];
 let windClock=5.5;
-const itemMaterials={gift:mat(0xc83e50,.42,.06),mandarin:mat(0xff8a20,.62),icicle:new THREE.MeshPhysicalMaterial({color:0x9fe5f5,roughness:.12,metalness:.08,transparent:true,opacity:.9,transmission:.22,clearcoat:1})};
+const itemMaterials={gift:mat(0xc83e50,.42,.06),mandarin:mat(0xff8a20,.62),icicle:new THREE.MeshPhysicalMaterial({color:0x9fe5f5,roughness:.12,metalness:.08,transparent:true,opacity:.9,transmission:.22,clearcoat:1}),cactus:mat(0x278b58,.78)};
 const activeEffects=[];let reactionTimer=0,reactionKind='';
 const sharedItemMaterials = new Set(Object.values(itemMaterials));
 function disposeTransientObject(root){
@@ -2252,19 +2252,28 @@ function makeItem(type,x,y,z){
   const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.09,8),mat(0x5b482b));stem.position.y=.36;g.add(stem);
   const leaf=new THREE.Mesh(new THREE.SphereGeometry(.15,12,8),mat(0x39744c));leaf.position.set(.15,.39,0);leaf.scale.set(1.35,.28,.62);leaf.rotation.z=-.3;g.add(leaf);
   for(let i=0;i<8;i++){const a=i*Math.PI/4;const pore=new THREE.Mesh(new THREE.SphereGeometry(.012,6,5),mat(0xffbd68));pore.position.set(Math.cos(a)*.29,Math.sin(a)*.25,.25);g.add(pore);}
+ }else if(type==='cactus'){
+  const green=itemMaterials.cactus,light=mat(0x58b879,.72),pot=mat(0xb85d3e,.72),rimMat=mat(0xe4a36a,.68);
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(.19,.23,.92,20,5),green);body.position.y=.48;body.castShadow=true;g.add(body);
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(.19,18,12),green);crown.position.y=.94;g.add(crown);
+  for(const side of [-1,1]){const arm=new THREE.Mesh(new THREE.CylinderGeometry(.075,.105,.42,14,3),green);arm.position.set(side*.24,.57,0);arm.rotation.z=side*.95;g.add(arm);const tip=new THREE.Mesh(new THREE.SphereGeometry(.085,12,8),green);tip.position.set(side*.39,.73,0);g.add(tip);}
+  for(let row=0;row<5;row++)for(let col=0;col<8;col++){const a=col/8*Math.PI*2+(row%2)*.2,y=.18+row*.16;const spine=new THREE.Mesh(new THREE.ConeGeometry(.012,.085,5),light);spine.position.set(Math.cos(a)*.205,y,Math.sin(a)*.205);spine.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(Math.cos(a),.25,Math.sin(a)).normalize());g.add(spine);}
+  const flower=new THREE.Mesh(new THREE.SphereGeometry(.07,12,8),mat(0xd83e50,.4));flower.position.y=1.12;g.add(flower);
+  for(let j=0;j<5;j++){const a=j*Math.PI*2/5,p=new THREE.Mesh(new THREE.SphereGeometry(.045,10,7),mat(0xffd66b,.55));p.position.set(Math.cos(a)*.09,1.12+Math.sin(a)*.06,Math.sin(a)*.09);g.add(p);}
+  const potBody=new THREE.Mesh(new THREE.CylinderGeometry(.25,.19,.3,18),pot);potBody.position.y=-.12;g.add(potBody);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.07,18),rimMat);rim.position.y=.055;g.add(rim);
  }else{
   const ice=new THREE.Mesh(new THREE.ConeGeometry(.25,1,9,3),itemMaterials.icicle);ice.rotation.x=Math.PI;ice.position.y=-.08;ice.castShadow=true;g.add(ice);
   const core=new THREE.Mesh(new THREE.ConeGeometry(.075,.78,7),new THREE.MeshBasicMaterial({color:0xe9fbff,transparent:true,opacity:.72}));core.rotation.x=Math.PI;core.position.set(-.075,-.08,.12);g.add(core);
   const cap=new THREE.Mesh(new THREE.SphereGeometry(.16,12,8),itemMaterials.icicle);cap.position.y=.39;cap.scale.set(1,.5,1);g.add(cap);
   for(let i=0;i<3;i++){const shard=new THREE.Mesh(new THREE.ConeGeometry(.055,.34,5),itemMaterials.icicle);shard.rotation.x=Math.PI;shard.position.set((i-1)*.14,.12,.12);g.add(shard);}
  }
- const trailMat=new THREE.MeshBasicMaterial({color:type==='gift'?0xffd98a:type==='mandarin'?0xffb05c:0xbceeff,transparent:true,opacity:.3,depthWrite:false});
+ const trailMat=new THREE.MeshBasicMaterial({color:type==='gift'?0xffd98a:type==='mandarin'?0xffb05c:type==='cactus'?0x71e49a:0xbceeff,transparent:true,opacity:.3,depthWrite:false});
  for(let i=0;i<3;i++){const streak=new THREE.Mesh(new THREE.ConeGeometry(.045,.48+i*.13,6),trailMat);streak.position.set((i-1)*.12,.62+i*.12,-.04);streak.rotation.x=Math.PI;g.add(streak);}
  g.traverse(object=>{if(object.isMesh)object.castShadow=false;});
  scene.add(g);items.push(g);return g;
 }
 function burstEffect(type,x,y,z){
- const colors=type==='gift'?[0xffe2a0,0xff6d7d,0xffffff]:type==='mandarin'?[0xffa13d,0xffd16c,0x6da85b]:[0xa9eaff,0xffffff,0x78bddd];
+ const colors=type==='gift'?[0xffe2a0,0xff6d7d,0xffffff]:type==='mandarin'?[0xffa13d,0xffd16c,0x6da85b]:type==='cactus'?[0x70e69a,0xffd66b,0xff6b78]:[0xa9eaff,0xffffff,0x78bddd];
  const group=new THREE.Group();group.position.set(x,y,z);scene.add(group);
  for(let i=0;i<(type==='icicle'?14:18);i++){const p=new THREE.Mesh(new THREE.SphereGeometry(.05,7,6),new THREE.MeshBasicMaterial({color:colors[i%colors.length],transparent:true}));const a=Math.random()*Math.PI*2;p.userData.velocity=new THREE.Vector3(Math.cos(a)*(1+Math.random()),.8+Math.random()*2,Math.sin(a)*(1+Math.random()));group.add(p);}
  const ring=new THREE.Mesh(new THREE.TorusGeometry(.35,.035,7,24),new THREE.MeshBasicMaterial({color:colors[0],transparent:true,opacity:.85}));ring.rotation.x=Math.PI/2;group.add(ring);
@@ -2705,7 +2714,7 @@ pauseButton.addEventListener('click',()=>{
 exitMenuButton.addEventListener('click',()=>{
   if(gameState==='paused')returnToMenu();
 });
-let score=0, spawnClock=0, elapsed=0, jumpVelocity=0, heroY=0, move=0, stepClock=0;
+let score=0, spawnClock=0, elapsed=0, jumpVelocity=0, heroY=0, move=0, stepClock=0, slowTimer=0;
 const footprints=[];
 const movingFootprintGeometry=new THREE.CircleGeometry(.105,12);
 sharedGeometrySet.add(movingFootprintGeometry);
@@ -2748,7 +2757,7 @@ function pointOnSpawnPlane(ndcX,ndcY,spawnZ){
   return camera.position.clone().addScaledVector(rayDirection,distance);
 }
 function spawn(){
-  const types=['gift','mandarin','icicle'];const type=types[Math.floor(Math.random()*types.length)];
+  const types=['gift','mandarin','icicle','cactus'];const type=types[Math.floor(Math.random()*types.length)];
   const spawnZ=4.0;
   camera.updateMatrixWorld(true);
   const left=pointOnSpawnPlane(-.96,0,spawnZ);
@@ -2791,7 +2800,7 @@ function resetGameRun(){
   }
   footprints.length=0;
   score=0;scoreNode.textContent='0';scoreNode.classList.remove('score-negative');
-  spawnClock=0;elapsed=0;jumpVelocity=0;heroY=0;move=0;stepClock=0;
+  spawnClock=0;elapsed=0;jumpVelocity=0;heroY=0;move=0;stepClock=0;slowTimer=0;
   landingTimer=0;jumpPoseTimer=0;jumpWasDown=false;
   reactionTimer=0;reactionKind='';
   clearInputState();
@@ -2839,11 +2848,12 @@ function animate(){
   const right=keys.ArrowRight||keys.KeyD||held.right;
   const jumpDown=keys.Space||keys.ArrowUp||keys.KeyW;
   move=(right?1:0)-(left?1:0);
+   slowTimer=Math.max(0,slowTimer-dt);
   camera.updateMatrixWorld();
   const heroViewPosition=new THREE.Vector3(hero.position.x,1.0,hero.position.z).applyMatrix4(camera.matrixWorldInverse);
   const visibleHalfWidth=(-heroViewPosition.z)*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*camera.aspect;
   const roadScreenLimit=Math.min(16.15,Math.max(9.2,visibleHalfWidth*.985));
-  hero.position.x=THREE.MathUtils.clamp(hero.position.x+move*5.2*dt,-roadScreenLimit,roadScreenLimit);
+  hero.position.x=THREE.MathUtils.clamp(hero.position.x+move*(slowTimer>0?2.65:5.2)*dt,-roadScreenLimit,roadScreenLimit);
   if(jumpDown&&!jumpWasDown&&heroY<=.01&&jumpVelocity===0){jumpVelocity=7.4;jumpPoseTimer=.22;}
   jumpWasDown=!!jumpDown;
   const wasAirborne=heroY>.02;
@@ -2964,19 +2974,18 @@ function animate(){
     const item=items[i];
     if(item.userData.windDuration>0){item.userData.windDuration-=dt;item.position.x+=item.userData.windVelocity*dt;item.rotation.z+=item.userData.windVelocity*dt*.035;item.userData.windVelocity*=Math.pow(.985,dt*60);}
     else item.userData.windVelocity*=Math.pow(.90,dt*60);
-    item.position.y-=(item.userData.type==='icicle'?2.15:2.45)*dt;
+    item.position.y-=(item.userData.type==='icicle'?2.15:item.userData.type==='cactus'?2.25:2.45)*dt;
     item.rotation.y+=dt*(item.userData.type==='icicle'?.95:1.35);
     item.rotation.z=Math.sin(elapsed*2+item.userData.phase)*.12+(item.userData.windVelocity||0)*.035;
     const dx=Math.abs(item.position.x-hero.position.x);
     const dy=item.position.y-(heroY+1.45);
     const dz=Math.abs(item.position.z-hero.position.z);
-    const itemRadius=item.userData.type==='icicle'?.48:.43;
+    const itemRadius=item.userData.type==='icicle'?.48:item.userData.type==='cactus'?.52:.43;
     if(dx<.9+itemRadius&&dz<.72+itemRadius&&dy>-1.45-itemRadius&&dy<1.95+itemRadius){
-      const points=item.userData.type==='gift'?15:item.userData.type==='mandarin'?10:-20;
-      score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);
-      burstEffect(item.userData.type,item.position.x,item.position.y,item.position.z);
-      showScorePopup(points,item.position.x,item.position.y+1.05,item.position.z);
-      reactToPickup(item.userData.type);scene.remove(item);disposeTransientObject(item);items.splice(i,1);continue;
+      const type=item.userData.type;
+      if(type==='cactus'){slowTimer=5;burstEffect(type,item.position.x,item.position.y,item.position.z);showScorePopup('ЗАМЕДЛЕНИЕ',item.position.x,item.position.y+1.05,item.position.z);reactToPickup(type);}
+      else{const points=type==='gift'?15:type==='mandarin'?10:-20;score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);burstEffect(type,item.position.x,item.position.y,item.position.z);showScorePopup(points,item.position.x,item.position.y+1.05,item.position.z);reactToPickup(type);}
+      scene.remove(item);disposeTransientObject(item);items.splice(i,1);continue;
     }
     if(item.position.y<-.3){
       breakEffect(item.userData.type,item.position.x,0,item.position.z);
