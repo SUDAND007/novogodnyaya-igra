@@ -1070,13 +1070,13 @@ function mergeApartmentStaticMeshes(){
   const helperMatrix=new THREE.Matrix4();
   const instanceMatrix=new THREE.Matrix4();
   function addGeometry(sourceGeometry,transform,material){
-    let source=sourceGeometry.clone();
-    if(source.index){const nonIndexed=source.toNonIndexed();source.dispose();source=nonIndexed;}
+    const source=sourceGeometry.clone();
     source.applyMatrix4(transform);
     const position=source.getAttribute('position');
     if(!position){source.dispose();return;}
     const clean=new THREE.BufferGeometry();
     clean.setAttribute('position',position.clone());
+    if(source.index)clean.setIndex(source.index.clone());
     if(source.getAttribute('normal'))clean.setAttribute('normal',source.getAttribute('normal').clone());
     else clean.computeVertexNormals();
     if(source.getAttribute('uv'))clean.setAttribute('uv',source.getAttribute('uv').clone());
@@ -1101,25 +1101,40 @@ function mergeApartmentStaticMeshes(){
   }
   const materialList=[],materialGeometries=[];
   for(const [material,parts] of geometriesByMaterial){
-    const merged=parts.length===1?parts[0]:mergeGeometries(parts,false);
+    const merged=parts.length===1?parts[0]:mergeGeometriesWithIndexFallback(parts,false);
     if(parts.length>1)parts.forEach(part=>part.dispose());
     if(!merged)continue;
     materialList.push(material);
     materialGeometries.push(merged);
   }
   if(!materialGeometries.length)return;
-  const unifiedGeometry=materialGeometries.length===1?materialGeometries[0]:mergeGeometries(materialGeometries,true);
-  if(materialGeometries.length>1)materialGeometries.forEach(geometry=>geometry.dispose());
-  if(!unifiedGeometry)throw new Error('Не удалось объединить геометрию фасада дома.');
-  unifiedGeometry.computeBoundingBox();
-  unifiedGeometry.computeBoundingSphere();
-  const unifiedMesh=new THREE.Mesh(unifiedGeometry,materialList);
-  unifiedMesh.name='ApartmentUnifiedSingleMesh';
-  unifiedMesh.castShadow=true;
-  unifiedMesh.receiveShadow=true;
-  apartment.add(unifiedMesh);
-  apartment.userData.unifiedStaticMesh=unifiedMesh;
-  apartment.userData.staticMeshCount=1;
+  // Indexed and non-indexed material groups cannot share one BufferGeometry.
+  // Build at most one mesh for each mode, preserving indices in the common case.
+  const indexedGeometries=[],indexedMaterials=[],plainGeometries=[],plainMaterials=[];
+  for(let i=0;i<materialGeometries.length;i++){
+    if(materialGeometries[i].index){
+      indexedGeometries.push(materialGeometries[i]);indexedMaterials.push(materialList[i]);
+    }else{
+      plainGeometries.push(materialGeometries[i]);plainMaterials.push(materialList[i]);
+    }
+  }
+  const unifiedMeshes=[];
+  const addUnifiedBatch=(geometries,materials,name)=>{
+    if(!geometries.length)return;
+    const unifiedGeometry=geometries.length===1?geometries[0]:mergeGeometries(geometries,true);
+    if(geometries.length>1)geometries.forEach(geometry=>geometry.dispose());
+    if(!unifiedGeometry)throw new Error('Не удалось объединить геометрию фасада дома.');
+    unifiedGeometry.computeBoundingBox();
+    unifiedGeometry.computeBoundingSphere();
+    const mesh=new THREE.Mesh(unifiedGeometry,materials);
+    mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;
+    apartment.add(mesh);unifiedMeshes.push(mesh);
+  };
+  addUnifiedBatch(indexedGeometries,indexedMaterials,'ApartmentUnifiedIndexedMesh');
+  addUnifiedBatch(plainGeometries,plainMaterials,'ApartmentUnifiedPlainMesh');
+  apartment.userData.unifiedStaticMesh=unifiedMeshes[0]??null;
+  apartment.userData.unifiedStaticMeshes=unifiedMeshes;
+  apartment.userData.staticMeshCount=unifiedMeshes.length;
 }
 mergeApartmentStaticMeshes();
 // A separate hinged leaf on the right stairwell door stays independent from the
