@@ -2660,3 +2660,5 @@ setGameState('ready');
 spawn();spawn();renderer.setAnimationLoop(animate);
 
 console.info('Winter 3D prototype ready: Three.js scene, player controls, falling collectibles and score.');
+
+// Sync marker: republished to ensure the latest main-branch build is picked up.
