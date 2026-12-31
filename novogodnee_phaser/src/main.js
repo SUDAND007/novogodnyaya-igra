@@ -118,19 +118,22 @@ function updateCloudMotion(dt){
   }
 }
 
+const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.matchMedia('(pointer: coarse)').matches;
+let lastMobileFrameTime = 0;
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+  renderer = new THREE.WebGLRenderer({ antialias:!isMobileDevice, powerPreference:isMobileDevice?'low-power':'high-performance', failIfMajorPerformanceCaveat:false });
 } catch (primaryError) {
   console.warn('Не удалось создать WebGL-контекст с высокопроизводительными настройками; пробую безопасный режим.', primaryError);
   renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'default', failIfMajorPerformanceCaveat:false });
 }
 const deviceCores = navigator.hardwareConcurrency || 4;
 const deviceMemory = navigator.deviceMemory || 4;
-const lowPowerDevice = deviceCores <= 4 || deviceMemory <= 4;
-const renderPixelRatioCap = lowPowerDevice ? 2.0 : 2.4;
+const lowPowerDevice = isMobileDevice || deviceCores <= 4 || deviceMemory <= 4;
+// Mobile WebViews often report a high devicePixelRatio; cap it to avoid GPU memory spikes.
+const renderPixelRatioCap = isMobileDevice ? 1.25 : lowPowerDevice ? 1.5 : 2.0;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderPixelRatioCap));
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !isMobileDevice;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -138,10 +141,10 @@ renderer.toneMappingExposure = .94;
 host.appendChild(renderer.domElement);
 host.dataset.bootState = 'renderer-created';
 // Restrained cinematic finish: a small bloom halo around actual light sources, without a screen vignette.
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
+const composer = isMobileDevice ? null : new EffectComposer(renderer);
+if (composer) composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .006, .10, 1.22);
-composer.addPass(bloomPass);
+if (composer) composer.addPass(bloomPass);
 // Gentle winter grade: muted saturation, controlled midtone contrast and cool shadows.
 // Kept before OutputPass so the final ACES/sRGB conversion remains physically consistent.
 const winterGradePass=new ShaderPass({
@@ -180,11 +183,11 @@ const winterGradePass=new ShaderPass({
     }
   `
 });
-composer.addPass(winterGradePass);
+if (composer) composer.addPass(winterGradePass);
 // Final output stage applies the renderer's ACES tone mapping and sRGB conversion.
-composer.addPass(new OutputPass());
+if (composer) composer.addPass(new OutputPass());
 // Two-sample MSAA gives clean edges while keeping full-screen render targets affordable.
-if(renderer.capabilities.isWebGL2){
+if(composer && renderer.capabilities.isWebGL2){
   const samples = 2;
   composer.renderTarget1.samples=samples;
   composer.renderTarget2.samples=samples;
@@ -196,7 +199,7 @@ const ambientLight=new THREE.AmbientLight(0xc9d9e8,.48);
 scene.add(ambientLight);
 const sun = new THREE.DirectionalLight(0xe0edff, 3.2);
 sun.position.set(-5, 12, 7);
-sun.castShadow = true;
+sun.castShadow = !isMobileDevice;
 sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left = -26; sun.shadow.camera.right = 26;
 sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
@@ -4288,7 +4291,7 @@ function spawn(){
 function resize(){
   const w=host.clientWidth,h=host.clientHeight;
   if(!w||!h)return;
-  camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);composer.setSize(w,h);
+  camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);if(composer)composer.setSize(w,h);
 }
 window.addEventListener('resize',resize);new ResizeObserver(resize).observe(host);resize();
 
@@ -4852,20 +4855,40 @@ function returnToMenu(){
     }));
   },480);
 }
+let firstFrameReady = false;
+function completeBootScreen(){
+  if(firstFrameReady)return;
+  firstFrameReady=true;
+  const bootScreen=document.getElementById('boot-screen');
+  if(bootScreen){
+    bootScreen.classList.add('is-hidden');
+    window.setTimeout(()=>bootScreen.remove(),420);
+  }
+}
+function renderFrame(){
+  // On Android, render directly: extra full-screen post-processing targets can
+  // exceed the memory budget of mobile WebViews and make the scene disappear.
+  if(composer)composer.render();
+  else renderer.render(scene,camera);
+  if(!firstFrameReady)completeBootScreen();
+}
 function animate(){
+  const frameTime=performance.now();
+  if(isMobileDevice && frameTime-lastMobileFrameTime<32)return;
+  lastMobileFrameTime=frameTime;
   const rawDt=clock.getDelta();
   // Sky details keep moving on the menu and during pause as well as in active play.
   updateDayNight(performance.now()/1000);
   updateCloudMotion(Math.min(rawDt,.05));
   if(gameState==='intro'){
     updateGameIntro(Math.min(rawDt,.04));
-    composer.render();
+    renderFrame();
     host.dataset.renderReady='1';
     host.dataset.bootState='first-frame-rendered';
     return;
   }
   if(gameState!=='running'){
-    composer.render();
+    renderFrame();
     host.dataset.renderReady = '1';
     host.dataset.bootState = 'first-frame-rendered';
     staticFrameRendered=true;
@@ -4876,7 +4899,7 @@ function animate(){
   if(scoreCelebration){
     updateAnimalCharacters(dt);
     updateScoreCelebration(dt);
-    composer.render();host.dataset.renderReady='1';host.dataset.bootState='first-frame-rendered';
+    renderFrame();host.dataset.renderReady='1';host.dataset.bootState='first-frame-rendered';
     return;
   }
   const physicalLeft=keys.ArrowLeft||keys.KeyA||held.left;
@@ -5264,7 +5287,7 @@ function animate(){
     pos.array[i*3+1]=y;pos.array[i*3]+=Math.sin(elapsed+i)*dt*.12;
   }
   pos.needsUpdate=true;
-  composer.render();
+  renderFrame();
   host.dataset.renderReady = '1';
   host.dataset.bootState = 'first-frame-rendered';
 }
