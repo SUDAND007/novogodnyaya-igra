@@ -595,34 +595,35 @@ for(let floor=0;floor<5;floor++){
   }
 }
 flushApartmentWindowBatches();
-// Keep the main facade clean. Side wings sit farther back at both ends, with
-// a few receding windows and compact balconies to suggest the apartment block continues.
-const sideWingMat=mat(0x9aabb1,.86,.08);
-const sideWingTrim=mat(0x718994,.72,.12);
-const sideWingGlass=new THREE.MeshStandardMaterial({color:0x9bbdca,roughness:.22,metalness:.15,transparent:true,opacity:.72});
-for(const side of [-1,1]){
-  const wing=new THREE.Group();
-  wing.position.set(side*16.62,0,-1.05);
-  wing.rotation.y=side*.16;
-  apartment.add(wing);
-  box(4.2,9.25,4.0,sideWingMat,side*1.65,4.75,-1.0,wing);
-  box(4.35,.14,4.12,sideWingTrim,side*1.65,9.43,-1.0,wing);
-  for(let floor=0;floor<5;floor++){
-    const wy=1.25+floor*1.68;
-    for(const z of [-2.05,-.65]){
-      box(.055,1.08,.88,sideWingTrim,side*3.79,wy,z,wing);
-      box(.045,.94,.72,sideWingGlass,side*3.83,wy,z,wing);
-      box(.08,.07,.94,sideWingTrim,side*3.88,wy-.52,z,wing);
+// Snow-dusted balconies add depth to the upper facade without crowding the entrances.
+const balconyMetal=mat(0x526d7d,.42,.42);
+const balconySnow=mat(0xeaf2f5,.96);
+const balconyGlass=new THREE.MeshStandardMaterial({color:0xb8dce8,roughness:.26,metalness:.12,transparent:true,opacity:.38,depthWrite:false});
+for(const floor of [2,3,4]){
+  const y=1.15+floor*1.72;
+  for(const col of [1,4,7,10]){
+    const x=-9.15+col*2.03;
+    const platformY=y-.62;
+    box(1.38,.13,.76,balconyMetal,x,platformY,1.08,apartment);
+    box(1.34,.045,.73,balconySnow,x,platformY+.085,1.08,apartment);
+    // Front glass balustrade with a dark metal cap and slim uprights.
+    box(1.20,.32,.045,balconyGlass,x,platformY+.34,1.43,apartment);
+    box(1.32,.065,.075,balconyMetal,x,platformY+.53,1.43,apartment);
+    box(1.32,.055,.075,balconyMetal,x,platformY+.15,1.43,apartment);
+    for(const dx of [-.60,0,.60])box(.045,.43,.055,balconyMetal,x+dx,platformY+.34,1.43,apartment);
+    // Short side returns visually connect the rail to the building wall.
+    for(const side of [-1,1]){
+      box(.045,.38,.48,balconyMetal,x+side*.65,platformY+.34,1.18,apartment);
+      box(.07,.055,.55,balconyMetal,x+side*.65,platformY+.53,1.18,apartment);
+      box(.07,.055,.55,balconyMetal,x+side*.65,platformY+.15,1.18,apartment);
     }
-    if(floor>0 && floor<4){
-      const bz=-1.28;
-      box(.66,.10,1.16,sideWingTrim,side*3.98,wy-.55,bz,wing);
-      box(.055,.46,1.04,sideWingGlass,side*4.29,wy-.29,bz,wing);
-      box(.08,.07,1.13,sideWingTrim,side*4.30,wy-.02,bz,wing);
-      for(const z of [bz-.48,bz,bz+.48])box(.045,.43,.045,sideWingTrim,side*4.30,wy-.29,z,wing);
+    // A compact planter gives a few balconies a lived-in winter detail.
+    if(col===1||col===10){
+      box(.32,.17,.24,mat(0x8a654d,.88),x+.39,platformY+.18,1.12,apartment);
+      const shrub=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),mat(0x376b50,.92));
+      shrub.scale.set(1.15,.72,.8);shrub.position.set(x+.39,platformY+.34,1.12);apartment.add(shrub);
     }
   }
-  for(const floor of [1,3,5,7])box(.06,.08,3.8,sideWingTrim,side*3.80,floor,-1.0,wing);
 }
 // Real warm/cool point lights behind selected illuminated windows. Emissive panes alone
 // cannot light nearby snow or the facade, so these restrained local sources do that work.
@@ -654,7 +655,58 @@ for(const x of [-10.25,16.35]){
   for(const y of [.65,4.6,8.6])box(.13,.08,.15,mat(0x879da4),x,y,.78,apartment);
 }
 // The far-left wall bay and its added window columns are intentionally removed.
-// The upper road sits on a snowy rise; the background itself stays level and forested.
+// Distant mountain backdrop: straight outer edges and a broad, level ridge for the road.
+const mountainShape = new THREE.Shape();
+mountainShape.moveTo(-42, 0);
+mountainShape.lineTo(-42, 5.35);
+mountainShape.lineTo(-15, 5.35);
+mountainShape.lineTo(-10, 7.15);
+mountainShape.lineTo(-5, 8.35);
+mountainShape.lineTo(5, 8.35);
+mountainShape.lineTo(10, 7.15);
+mountainShape.lineTo(15, 5.35);
+mountainShape.lineTo(42, 5.35);
+mountainShape.lineTo(42, 0);
+mountainShape.closePath();
+const mountain = new THREE.Mesh(
+  new THREE.ExtrudeGeometry(mountainShape, { depth: 2.2, bevelEnabled: false }),
+  mat(0x8ba7b2)
+);
+mountain.position.set(0, 0, -31.5);
+mountain.receiveShadow = true;
+scene.add(mountain);
+const farMountainShape=new THREE.Shape();
+farMountainShape.moveTo(-64,5.36);
+farMountainShape.lineTo(-64,11.0);
+farMountainShape.lineTo(-53,9.2);
+farMountainShape.lineTo(-43,13.2);
+farMountainShape.lineTo(-33,15.8);
+farMountainShape.lineTo(-23,10.1);
+farMountainShape.lineTo(-12,12.2);
+farMountainShape.lineTo(-1,8.7);
+farMountainShape.lineTo(10,12.6);
+farMountainShape.lineTo(21,16.1);
+farMountainShape.lineTo(31,10.4);
+farMountainShape.lineTo(42,14.0);
+farMountainShape.lineTo(53,9.4);
+farMountainShape.lineTo(64,11.3);
+farMountainShape.lineTo(64,5.36);
+farMountainShape.closePath();
+const farMountain=new THREE.Mesh(new THREE.ExtrudeGeometry(farMountainShape,{depth:.55,bevelEnabled:false}),mat(0x748fa5,.98));
+farMountain.position.set(0,0,-51.8);farMountain.receiveShadow=true;scene.add(farMountain);
+const farSnowMat=mat(0xdce9ef,.96);
+for(const [peakX,peakY,spread] of [[-43,13.2,3.8],[-33,15.8,4.2],[21,16.1,4.5],[42,14.0,3.8]]){
+  const capShape=new THREE.Shape();
+  capShape.moveTo(peakX-spread,peakY-1.35);
+  capShape.lineTo(peakX-.8,peakY-.12);
+  capShape.lineTo(peakX+.35,peakY-.75);
+  capShape.lineTo(peakX+spread,peakY-1.55);
+  capShape.lineTo(peakX+spread*.55,peakY-1.05);
+  capShape.lineTo(peakX,peakY-1.62);
+  capShape.closePath();
+  const cap=new THREE.Mesh(new THREE.ShapeGeometry(capShape),farSnowMat);
+  cap.position.z=-51.20;scene.add(cap);
+}
 // The road is a continuous horizontal strip across the raised mountain ridge.
 box(84, .2, 2.0, mat(0x91a6ae), 0, 5.38, -22.7);
 box(84, .12, .16, mat(0xd7e2e4), 0, 5.51, -21.68);
@@ -662,35 +714,312 @@ box(84, .12, .16, mat(0xd7e2e4), 0, 5.51, -23.72);
 for (let x = -40; x < 41; x += 4.5) {
   box(2.2, .025, .09, mat(0xf4efdf), x, 5.49, -22.7);
 }
-// Reusable distant fir model. This helper was missing after the skyline cleanup,
-// which stopped the scene during startup before the game could render.
-function addDistantPine(x,z,scale=1){
-  const group=new THREE.Group();
-  group.position.set(x,0,z);
-  group.scale.setScalar(scale);
-  group.userData.swayPhase=Math.random()*Math.PI*2;
-  swayingTrees.push(group);
-  scene.add(group);
-  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.11,.16,1.05,7),woodMat);
-  trunk.position.y=.52;group.add(trunk);
-  for(let tier=0;tier<4;tier++){
-    const radius=1.02-tier*.17;
-    const crown=new THREE.Mesh(new THREE.ConeGeometry(radius,1.72,7),mat(tier===1?0x28594d:0x1d493d));
-    crown.position.y=1.05+tier*.67;
-    crown.castShadow=true;crown.receiveShadow=true;group.add(crown);
-    const snowCap=new THREE.Mesh(new THREE.ConeGeometry(radius*.86,.17,7),snowMat);
-    snowCap.position.y=1.61+tier*.67;group.add(snowCap);
+// A unified far-town collection keeps the entire skyline and village readable and light to render.
+const distantTown=new THREE.Group();
+distantTown.name='DistantTownAndSkyline';
+scene.add(distantTown);
+// Detached houses stand beyond the road, with the forest farther behind them.
+function distantHouse(x, z, width, height, wallColor, roofColor) {
+  const g = new THREE.Group();
+  g.position.set(x, 5.55, z);
+  distantTown.add(g);
+  const wall=mat(wallColor,.88), roofMat=mat(roofColor,.78), trim=mat(0xe4e9e9,.72);
+  box(width,height,1.55,wall,0,height/2,0,g);
+  // A true pitched gable roof with visible eaves, ridge and snow on both slopes.
+  const roofShape=new THREE.Shape();
+  roofShape.moveTo(-width*.62,height-.03);roofShape.lineTo(0,height+.92);
+  roofShape.lineTo(width*.62,height-.03);roofShape.closePath();
+  const roof=new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape,{depth:1.82,bevelEnabled:true,bevelSegments:2,bevelSize:.035,bevelThickness:.025}),roofMat);
+  roof.position.z=-.91;roof.castShadow=true;roof.receiveShadow=true;g.add(roof);
+  box(width*1.28,.09,1.95,trim,0,height-.02,0,g);
+  // Two snow-loaded roof planes, fascia edges and a small attic roundel.
+  const roofSnow=mat(0xe8f1f5,.98);
+  const leftSnow=new THREE.Mesh(new RoundedBoxGeometry(width*.77,.075,1.91,3,.025),roofSnow);
+  leftSnow.position.set(-width*.275,height+.43,0);leftSnow.rotation.z=.50;g.add(leftSnow);
+  const rightSnow=new THREE.Mesh(new RoundedBoxGeometry(width*.77,.075,1.91,3,.025),roofSnow);
+  rightSnow.position.set(width*.275,height+.43,0);rightSnow.rotation.z=-.50;g.add(rightSnow);
+  box(width*.70,.06,.10,trim,-width*.30,height+.04,.96,g);
+  box(width*.70,.06,.10,trim,width*.30,height+.04,.96,g);
+  const atticFrame=new THREE.Mesh(new THREE.TorusGeometry(.20,.035,8,20),trim);
+  atticFrame.position.set(0,height+.55,.96);g.add(atticFrame);
+  const atticPane=new THREE.Mesh(new THREE.CircleGeometry(.15,20),windowMat);
+  atticPane.position.set(0,height+.55,.965);g.add(atticPane);
+  // Front door, timber surround and recessed panels.
+  box(.62,1.08,.075,mat(0x4c3b35),0,.55,.83,g);
+  box(.72,.09,.11,trim,0,1.12,.87,g);
+  box(.39,.55,.035,mat(0x705344),0,.66,.89,g);
+  box(.76,.11,.48,mat(0x667985,.62,.12),0,1.22,1.04,g);
+  box(.82,.055,.55,roofSnow,0,1.29,1.04,g);
+  for(const px of [-.34,.34])box(.055,.54,.055,trim,px,.91,1.12,g);
+  box(.84,.12,.33,mat(0x9aaab0,.8),0,.12,.84,g);
+  const knob=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),mat(0xd5b46d,.32,.7));knob.position.set(.2,.52,.94);g.add(knob);
+  for(const wx of [-width*.28,width*.28]){
+    box(.54,.67,.075,mat(0x394b59,.56,.12),wx,height*.56,.80,g);
+    box(.46,.59,.07,windowMat,wx,height*.56,.84,g);
+    box(.56,.07,.10,trim,wx,height*.56-.34,.89,g);
+    box(.56,.07,.10,trim,wx,height*.56+.34,.89,g);
+    box(.055,.68,.09,trim,wx-.27,height*.56,.85,g);
+    box(.055,.68,.09,trim,wx+.27,height*.56,.85,g);
+    box(.045,.59,.045,mat(0x586b75),wx,height*.56,.895,g);
+    box(.48,.045,.045,mat(0x586b75),wx,height*.56,.895,g);
+    // Small timber shutters and snow caps make each house distinct.
+    for(const side of [-1,1]){
+      box(.13,.62,.055,mat(0x6a5141),wx+side*.36,height*.56,.84,g);
+      box(.17,.045,.075,snowMat,wx+side*.36,height*.56+.34,.87,g);
+    }
   }
-  return group;
+  // Chimney with a snow-covered cap.
+  const chimney=new THREE.Mesh(new THREE.BoxGeometry(.27,.8,.3),mat(0x76584b));chimney.position.set(width*.32,height+.9,-.35);chimney.castShadow=true;g.add(chimney);
+  box(.38,.09,.38,snowMat,width*.32,height+1.32,-.35,g);
+  // Horizontal siding, corner boards, foundation and snowy shrubs make each home distinct.
+  for(let y=.30;y<height-.18;y+=.34)box(width*.91,.018,.025,trim,0,y,.792,g);
+  for(const side of [-1,1]){
+    box(.075,height-.12,.075,trim,side*width*.48,height/2,.83,g);
+    box(.10,.18,.11,mat(0x657d84,.84),side*width*.38,.23,.90,g);
+    const shrub=new THREE.Mesh(new THREE.SphereGeometry(.31,10,7),mat(0x315b4a,.96));
+    shrub.position.set(side*width*.38,.31,.98);shrub.scale.set(1.25,.78,.9);g.add(shrub);
+    const snowCap=new THREE.Mesh(new THREE.SphereGeometry(.25,10,7),roofSnow);
+    snowCap.position.set(side*width*.38,.47,.98);snowCap.scale.set(1.24,.23,.9);g.add(snowCap);
+    const drift=new THREE.Mesh(new THREE.SphereGeometry(1,10,7),snowMat);
+    drift.position.set(side*width*.38,.12,.48);drift.scale.set(.55,.16,.52);g.add(drift);
+  }
+  const porchLight=new THREE.Mesh(new THREE.BoxGeometry(.09,.18,.045),new THREE.MeshStandardMaterial({color:0xffd48c,emissive:0xffad48,emissiveIntensity:1.0}));
+  porchLight.position.set(-.48,1.18,.92);g.add(porchLight);
+  box(.94,.10,.55,mat(0xb7c7cd,.95),0,.055,1.20,g);
 }
-function buildDistantPineForest(){
-  // A final rear row fills the horizon behind the nearer staggered tree rows.
-  for(let i=0,x=-48;x<=48;i++,x+=4.2){
-    addDistantPine(x,-44.5-(i%3)*.65,.78+(i%4)*.08);
+// Extend the residential street well beyond both visible map edges.
+const housePalette = [
+  [0xb9a58f, 0x536b7d], [0x9caeaa, 0x465c70],
+  [0xc3b29c, 0x536b7d], [0xaeb9a8, 0x5b6878]
+];
+for (let i = 0, x = -40; x <= 40; i++, x += 3.2) {
+  const [wallColor, roofColor] = housePalette[i % housePalette.length];
+  const depth = -26.0 - (i % 3) * .32;
+  const width = 2.9 + (i % 2) * .12;
+  const height = 1.85 + (i % 4) * .07;
+  distantHouse(x, depth, width, height, wallColor, roofColor);
+}
+// A second skyline layer: varied apartment blocks with floor bands, balconies,
+// roof structures and individually lit windows, visible above the far tree line.
+function distantApartmentBlock(x,z,width,height,depth,wallColor,seed){
+  const g=new THREE.Group();g.position.set(x,5.50,z);distantTown.add(g);
+  const wall=mat(wallColor,.91),trim=mat(0x839ba5,.74,.08),roof=mat(0x4d6574,.78,.1);
+  box(width,height,depth,wall,0,height/2,0,g);
+  box(width+.22,.18,depth+.20,trim,0,height+.06,0,g);
+  box(width*.78,.10,depth*.76,roof,0,height+.19,-.02,g);
+  const cols=Math.max(3,Math.floor(width/1.12));
+  const rows=Math.max(4,Math.floor(height/1.48));
+  for(let row=0;row<rows;row++){
+    const wy=.92+row*1.42;
+    for(let col=0;col<cols;col++){
+      const wx=-width/2+.63+col*((width-1.26)/Math.max(1,cols-1));
+      const pattern=(row*7+col*5+seed)%15;
+      const pane=pattern<7?windowOffMat:pattern<10?windowMat:pattern===10?windowCoolMat:pattern===11?windowPinkMat:windowAmberMat;
+      box(.58,.78,.055,trim,wx,wy,.5*depth+.025,g);
+      box(.49,.68,.04,pane,wx,wy,.5*depth+.06,g);
+      box(.51,.045,.045,trim,wx,wy-.36,.5*depth+.085,g);
+      box(.045,.72,.045,trim,wx-.255,wy,.5*depth+.085,g);
+      box(.045,.72,.045,trim,wx+.255,wy,.5*depth+.085,g);
+      if((row+col+seed)%5===0){
+        box(.74,.08,.42,roof,wx,wy-.48,.5*depth+.24,g);
+        box(.66,.27,.045,trim,wx,wy-.30,.5*depth+.44,g);
+        for(const side of [-1,1])box(.035,.31,.05,trim,wx+side*.34,wy-.30,.5*depth+.44,g);
+      }
+    }
+  }
+  for(let col=0;col<=cols;col++){
+    const px=-width/2+col*(width/cols);
+    box(.035,height-.25,.045,trim,px,height/2,.5*depth+.04,g);
+  }
+  for(let row=1;row<rows;row++)box(width+.04,.035,.045,trim,0,.70+row*1.42,.5*depth+.045,g);
+  box(width*.28,.28,depth*.25,trim,-width*.28,height+.34,0,g);
+  for(const ventX of [-width*.35,width*.35]){
+    const vent=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.52,8),roof);
+    vent.position.set(ventX,height+.46,-.20);g.add(vent);
+    box(.38,.07,.38,snowMat,ventX,height+.74,-.20,g);
   }
 }
-// No distant apartment blocks or village houses: the far view opens into a deep winter forest.
+const skylineSpecs=[
+  [-39,-44.0,6.2,8.4,1.8,0x899eaa,1],
+  [-27,-45.0,7.0,10.8,1.9,0x9aa8ad,3],
+  [-14,-43.5,5.8,8.0,1.7,0x788f9d,5],
+  [0,-46.0,7.8,12.2,2.0,0x9caaa9,7],
+  [15,-44.5,6.4,9.6,1.8,0x8298a5,2],
+  [29,-45.5,7.2,11.0,1.9,0xa0aaa7,4],
+  [42,-43.8,5.8,8.6,1.7,0x8094a0,6]
+];
+for(const spec of skylineSpecs)distantApartmentBlock(...spec);
+// Consolidate every static house and city block into one multi-material background mesh.
+collapseStaticModel(distantTown,'DistantTownUnifiedMesh');
+// A few restrained local lights let the distant houses glow softly at night too.
 const backgroundHouseLights=[];
+for(const [x,y,z] of [
+  [-32,6.62,-24.35],[-16,6.62,-24.35],[0,6.62,-24.35],
+  [16,6.62,-24.35],[32,6.62,-24.35]
+]){
+  const light=new THREE.PointLight(0xffc98d,0,4.8,2);
+  light.position.set(x,y,z);
+  light.userData.nightIntensity=2.2;
+  light.castShadow=false;
+  scene.add(light);
+  backgroundHouseLights.push(light);
+}
+for (const [x, z, scale] of [
+  [-23, -29.5, 1.5], [-17, -31.0, 1.25], [-10, -30.5, 1.2],
+  [-3, -31.8, 1.45], [5, -31.2, 1.35], [12, -31.6, 1.2],
+  [18, -30.8, 1.45], [23, -29.2, 1.5]
+]) {
+  const pine = new THREE.Group();
+  pine.position.set(x, 5.48, z);
+  scene.add(pine);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.11, .16, .9, 7), woodMat);
+  trunk.position.y = .45;
+  pine.add(trunk);
+  for (let tier = 0; tier < 3; tier++) {
+    const crown = new THREE.Mesh(
+      new THREE.ConeGeometry((.9 - tier * .16) * scale, 1.55 * scale, 7),
+      mat(0x244d43)
+    );
+    crown.position.y = .95 * scale + tier * .75 * scale;
+    crown.castShadow = true;
+    pine.add(crown);
+    const snowCap = new THREE.Mesh(
+      new THREE.ConeGeometry((.78 - tier * .14) * scale, .17 * scale, 7),
+      snowMat
+    );
+    snowCap.position.y = 1.45 * scale + tier * .75 * scale;
+    pine.add(snowCap);
+  }
+}
+// Raised snowy terrain supports the distant houses and fills the gaps between them.
+// Continuous raised snow shelf beneath the mountain ridge and every distant house.
+const distantSnow = new THREE.Mesh(
+  new THREE.BoxGeometry(240, .24, 15.0),
+  snowMat
+);
+distantSnow.position.set(0, 5.43, -28.0);
+distantSnow.receiveShadow = true;
+scene.add(distantSnow);
+// Broad snowy hill connects the lower courtyard floor to the raised mountain plateau.
+// Its top surface rises smoothly in one straight slope from the courtyard toward the houses.
+const hillShape = new THREE.Shape();
+hillShape.moveTo(12, -.12);
+hillShape.lineTo(20.5, -.12);
+hillShape.lineTo(20.5, 5.43);
+hillShape.closePath();
+const snowyHill = new THREE.Mesh(
+  new THREE.ExtrudeGeometry(hillShape, {
+    depth: 240,
+    bevelEnabled: false
+  }),
+  snowMat
+);
+snowyHill.rotation.y = Math.PI / 2;
+snowyHill.position.x = -120;
+snowyHill.receiveShadow = true;
+snowyHill.castShadow = true;
+scene.add(snowyHill);
+// Two continuous compacted-snow paths run all the way from the lower road
+// across the rising hill and onto the upper road beside the houses.
+const hillPathMat = mat(0xa7b8bd);
+function hillSurfaceY(z) {
+  if (z > -12.0) return -.025;
+  if (z < -20.5) return 5.49;
+  return -.12 + ((-z - 12.0) / 8.5) * 5.55 + .045;
+}
+function addHillPath(xLower, xUpper) {
+  const zLower = 3.0;
+  const zUpper = -22.7;
+  const segments = 32;
+  for (let i = 0; i < segments; i++) {
+    const t0 = i / segments;
+    const t1 = (i + 1) / segments;
+    const x0 = THREE.MathUtils.lerp(xLower, xUpper, t0);
+    const x1 = THREE.MathUtils.lerp(xLower, xUpper, t1);
+    const z0 = THREE.MathUtils.lerp(zLower, zUpper, t0);
+    const z1 = THREE.MathUtils.lerp(zLower, zUpper, t1);
+    const start = new THREE.Vector3(x0, hillSurfaceY(z0), z0);
+    const end = new THREE.Vector3(x1, hillSurfaceY(z1), z1);
+    const delta = new THREE.Vector3().subVectors(end, start);
+    const pathSegment = new THREE.Mesh(
+      new THREE.BoxGeometry(1.75, .045, delta.length() + .025),
+      hillPathMat
+    );
+    pathSegment.position.copy(start).add(end).multiplyScalar(.5);
+    pathSegment.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), delta.normalize());
+    pathSegment.receiveShadow = true;
+    pathSegment.castShadow = true;
+    scene.add(pathSegment);
+  }
+}
+addHillPath(-17.0, -8.0);
+addHillPath(13.0, 5.0);
+// Wide snow-covered wings continue the terrain well beyond both ends of the mountain.
+for (const side of [-1, 1]) {
+  const sideSnow = new THREE.Mesh(
+    new THREE.BoxGeometry(34, .24, 19),
+    snowMat
+  );
+  sideSnow.position.set(side * 58, 5.43, -28.0);
+  sideSnow.receiveShadow = true;
+  scene.add(sideSnow);
+}
+// A continuous band of snow-dusted fir trees rises behind the houses across the full width.
+// Collect repeated distant fir transforms first, then render the forest with a small
+// set of InstancedMeshes instead of hundreds of separate trunk/crown/cap draw calls.
+const distantPineSpecs = [];
+function addDistantPine(x, z, scale = 1) {
+  distantPineSpecs.push({ x, z, scale });
+}
+function buildDistantPineForest() {
+  if (!distantPineSpecs.length) return;
+  const count = distantPineSpecs.length;
+  const identity = new THREE.Quaternion();
+  const matrix = new THREE.Matrix4();
+  const position = new THREE.Vector3();
+  const scaleVector = new THREE.Vector3();
+  const trunkGeometry = new THREE.CylinderGeometry(.09, .14, .82, 7);
+  const trunkMesh = new THREE.InstancedMesh(trunkGeometry, woodMat, count);
+  trunkMesh.name = 'DistantFirTrunks';
+  trunkMesh.castShadow = false;
+  trunkMesh.receiveShadow = false;
+  const crownMaterials = [
+    mat(0x1e493f,.92), mat(0x28594d,.92), mat(0x1e493f,.92)
+  ];
+  for (let i=0;i<count;i++) {
+    const spec=distantPineSpecs[i];
+    position.set(spec.x,5.55+.41*spec.scale,spec.z);
+    scaleVector.setScalar(spec.scale);
+    matrix.compose(position,identity,scaleVector);
+    trunkMesh.setMatrixAt(i,matrix);
+  }
+  trunkMesh.instanceMatrix.needsUpdate=true;
+  scene.add(trunkMesh);
+  for (let tier=0;tier<3;tier++) {
+    const radius=.78-tier*.16;
+    const crownGeometry=new THREE.ConeGeometry(radius,1.35,7);
+    const capGeometry=new THREE.ConeGeometry(radius*.84,.16,7);
+    const crownMesh=new THREE.InstancedMesh(crownGeometry,crownMaterials[tier],count);
+    const capMesh=new THREE.InstancedMesh(capGeometry,snowMat,count);
+    crownMesh.name='DistantFirCrown'+tier;
+    capMesh.name='DistantFirSnowCap'+tier;
+    crownMesh.castShadow=false;crownMesh.receiveShadow=false;
+    capMesh.castShadow=false;capMesh.receiveShadow=false;
+    for(let i=0;i<count;i++){
+      const spec=distantPineSpecs[i];
+      position.set(spec.x,5.55+(.78+tier*.62)*spec.scale,spec.z);
+      scaleVector.setScalar(spec.scale);
+      matrix.compose(position,identity,scaleVector);
+      crownMesh.setMatrixAt(i,matrix);
+      position.set(spec.x,5.55+(1.28+tier*.62)*spec.scale,spec.z);
+      matrix.compose(position,identity,scaleVector);
+      capMesh.setMatrixAt(i,matrix);
+    }
+    crownMesh.instanceMatrix.needsUpdate=true;
+    capMesh.instanceMatrix.needsUpdate=true;
+    scene.add(crownMesh,capMesh);
+  }
+}
 for (let i = 0, x = -43; x <= 43; i++, x += 2.35) {
   addDistantPine(x, -29.15 - (i % 3) * .12, 0.9 + (i % 4) * 0.13);
 }
@@ -1099,126 +1428,224 @@ const bench=new THREE.Group();bench.position.set(12.25,0,-4.7);bench.rotation.y=
 // Front faces -X; the whole static vehicle is collapsed into one multi-material mesh.
 function chevroletAveoSedan(x,z,bodyColor=0xb6bdc3,scale=1){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=.12;g.scale.setScalar(scale);scene.add(g);
-  const paint=new THREE.MeshStandardMaterial({color:bodyColor,metalness:.48,roughness:.30});
-  const paintLight=new THREE.MeshStandardMaterial({color:0xd9dfe2,metalness:.58,roughness:.24});
-  const paintDark=new THREE.MeshStandardMaterial({color:0x77858d,metalness:.48,roughness:.32});
-  const black=mat(0x11191f,.72,.16),rubber=mat(0x252c31,.96),chrome=new THREE.MeshStandardMaterial({color:0xdce2e5,metalness:.86,roughness:.2});
-  const glass=new THREE.MeshStandardMaterial({color:0x1b303a,metalness:.24,roughness:.15,transparent:true,opacity:.94,side:THREE.DoubleSide});
-  const lamp=new THREE.MeshStandardMaterial({color:0xfff8e9,emissive:0xffdca5,emissiveIntensity:.05,roughness:.13,side:THREE.DoubleSide});
-  const red=new THREE.MeshStandardMaterial({color:0xc52d36,emissive:0x31070a,roughness:.28,side:THREE.DoubleSide});
-  const amber=new THREE.MeshStandardMaterial({color:0xffa83f,emissive:0x512005,roughness:.25,side:THREE.DoubleSide});
-  const alloy=new THREE.MeshStandardMaterial({color:0xcbd2d6,metalness:.78,roughness:.25});
-  const rubberTrim=mat(0x303a40,.88);
-  function addBox(w,h,d,material,px,py,pz,r=.04){
-    const m=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,4,Math.min(r,w*.22,h*.22,d*.22)),material);
-    m.position.set(px,py,pz);m.castShadow=true;m.receiveShadow=true;g.add(m);return m;
-  }
-  function line(points,r,material){
+  const silver=new THREE.MeshStandardMaterial({color:bodyColor,metalness:.52,roughness:.27});
+  const highlight=new THREE.MeshStandardMaterial({color:0xe0e4e6,metalness:.58,roughness:.24});
+  const midSilver=new THREE.MeshStandardMaterial({color:0x87939b,metalness:.42,roughness:.34});
+  const dark=mat(0x111a20,.66,.12),rubber=mat(0x283139,.92);
+  const glass=new THREE.MeshStandardMaterial({color:0x1b303a,metalness:.22,roughness:.16,transparent:true,opacity:.93,side:THREE.DoubleSide});
+  const chrome=new THREE.MeshStandardMaterial({color:0xe1e6e8,metalness:.82,roughness:.18,side:THREE.DoubleSide});
+  const tire=mat(0x111519,.96),alloy=new THREE.MeshStandardMaterial({color:0xd3d9dc,metalness:.72,roughness:.25});
+  const lamp=new THREE.MeshStandardMaterial({color:0xfff8e9,emissive:0xffdba0,emissiveIntensity:.025,roughness:.12,metalness:.08,side:THREE.DoubleSide});
+  const amber=new THREE.MeshStandardMaterial({color:0xffb34d,emissive:0x7a3e0a,emissiveIntensity:.08,roughness:.25,side:THREE.DoubleSide});
+  const red=new THREE.MeshStandardMaterial({color:0xc52d36,emissive:0x37080c,roughness:.25,side:THREE.DoubleSide});
+  const tailWhite=new THREE.MeshStandardMaterial({color:0xe5e8e8,roughness:.3,metalness:.16,side:THREE.DoubleSide});
+  const interior=mat(0x202a31,.92),seatMat=mat(0x3b454d,.92);
+  // One continuous, rounded side silhouette: short nose, sculpted hood, arched roof,
+  // sloping rear screen and a distinct raised sedan boot.
+  const bodyShape=new THREE.Shape();
+  bodyShape.moveTo(-2.18,.42);
+  bodyShape.lineTo(-2.22,.65);
+  bodyShape.quadraticCurveTo(-2.20,.84,-2.02,.91);
+  bodyShape.quadraticCurveTo(-1.66,1.04,-1.30,1.08);
+  bodyShape.quadraticCurveTo(-1.16,1.15,-1.05,1.34);
+  bodyShape.lineTo(-.87,1.65);
+  bodyShape.quadraticCurveTo(-.73,1.84,-.47,1.88);
+  bodyShape.lineTo(.48,1.86);
+  bodyShape.quadraticCurveTo(.75,1.82,.88,1.62);
+  bodyShape.lineTo(1.16,1.25);
+  bodyShape.quadraticCurveTo(1.37,1.08,1.68,1.02);
+  bodyShape.lineTo(2.03,.91);
+  bodyShape.quadraticCurveTo(2.16,.82,2.14,.62);
+  bodyShape.lineTo(2.08,.43);
+  bodyShape.lineTo(-1.96,.40);
+  bodyShape.closePath();
+  const shell=new THREE.Mesh(new THREE.ExtrudeGeometry(bodyShape,{
+    depth:1.82,bevelEnabled:true,bevelSegments:4,steps:1,bevelSize:.045,bevelThickness:.035
+  }),silver);
+  shell.position.z=-.91;shell.castShadow=true;shell.receiveShadow=true;g.add(shell);
+
+  function tube(points,radius,material,segments=32){
     const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
-    const m=new THREE.Mesh(new THREE.TubeGeometry(curve,28,r,7,false),material);g.add(m);return m;
+    const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,segments,radius,7,false),material);
+    mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);return mesh;
   }
-  function front(w,h,material,y,z=0,px=-2.22,r=.025){
-    return addBox(.045,h,w,material,px,y,z,r);
+  function sideGlass(points,zSide){
+    const shape=new THREE.Shape();shape.moveTo(points[0][0],points[0][1]);
+    for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);
+    shape.closePath();
+    const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),glass);
+    mesh.position.z=zSide;g.add(mesh);return mesh;
   }
-  // Rounded lower shell, subtly narrower at the waist, with integrated bumper volumes.
-  addBox(4.30,.72,1.91,paint,0,.78,0,.20);
-  addBox(4.12,.24,1.96,paint,-.03,.47,0,.10);
-  addBox(1.42,.20,1.94,paintLight,-1.40,1.10,0,.10);
-  addBox(1.05,.16,1.92,paint,1.48,1.08,0,.08);
-  // Raised cabin: swept windscreen, rounded roof and sloping rear screen.
-  const cabinShape=new THREE.Shape();
-  cabinShape.moveTo(-1.16,1.08);cabinShape.lineTo(-.91,1.61);
-  cabinShape.quadraticCurveTo(-.80,1.78,-.56,1.80);
-  cabinShape.lineTo(.48,1.80);cabinShape.quadraticCurveTo(.72,1.78,.84,1.58);
-  cabinShape.lineTo(1.20,1.08);cabinShape.closePath();
-  const cabin=new THREE.Mesh(new THREE.ExtrudeGeometry(cabinShape,{depth:1.55,bevelEnabled:true,bevelSegments:5,steps:1,bevelSize:.045,bevelThickness:.045}),paint);
-  cabin.position.z=-.775;cabin.castShadow=true;g.add(cabin);
-  // Large front and rear windscreens, set into dark rubber seals.
-  const windshieldGeo=new THREE.BufferGeometry();
-  windshieldGeo.setAttribute('position',new THREE.Float32BufferAttribute([
-    -1.13,1.16,-.70,-.83,1.69,-.70,-.83,1.69,.70,-1.13,1.16,.70
-  ],3));windshieldGeo.setIndex([0,1,2,0,2,3]);windshieldGeo.computeVertexNormals();
-  g.add(new THREE.Mesh(windshieldGeo,glass));
-  const rearGeo=new THREE.BufferGeometry();
-  rearGeo.setAttribute('position',new THREE.Float32BufferAttribute([
-    .82,1.67,-.69,1.15,1.17,-.69,1.15,1.17,.69,.82,1.67,.69
-  ],3));rearGeo.setIndex([0,1,2,0,2,3]);rearGeo.computeVertexNormals();g.add(new THREE.Mesh(rearGeo,glass));
+  function quadGlass(points){
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(points.flat(),3));
+    geo.setIndex([0,1,2,0,2,3]);geo.computeVertexNormals();
+    const mesh=new THREE.Mesh(geo,glass);g.add(mesh);return mesh;
+  }
+  function frontPanel(points,material,x=-2.24){
+    const shape=new THREE.Shape();shape.moveTo(points[0][0],points[0][1]);
+    for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);
+    shape.closePath();
+    const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),material);
+    mesh.rotation.y=-Math.PI/2;mesh.position.x=x;g.add(mesh);return mesh;
+  }
+  function rearPanel(points,material,x=2.14){
+    const shape=new THREE.Shape();shape.moveTo(points[0][0],points[0][1]);
+    for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);
+    shape.closePath();
+    const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),material);
+    mesh.rotation.y=Math.PI/2;mesh.position.x=x;g.add(mesh);return mesh;
+  }
+  function smallBox(w,h,d,material,px,py,pz,round=.025){
+    const mesh=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,3,Math.min(round,w*.22,h*.22,d*.22)),material);
+    mesh.position.set(px,py,pz);mesh.castShadow=true;mesh.receiveShadow=true;g.add(mesh);return mesh;
+  }
+
+  // Large swept side windows, black B-pillar and a separate rear quarter glass.
   for(const side of [-1,1]){
-    const zz=side*.785;
-    // Four-window profile with a clear B-pillar and gently tapered quarter glass.
-    const panels=[
-      [[-.91,1.54],[-.72,1.70],[-.48,1.72],[-.28,1.70],[-.28,1.19],[-.98,1.19]],
-      [[-.17,1.70],[.45,1.70],[.72,1.54],[.98,1.19],[-.17,1.19]]
-    ];
-    for(const pts of panels){
-      const sh=new THREE.Shape();sh.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)sh.lineTo(pts[i][0],pts[i][1]);sh.closePath();
-      const pane=new THREE.Mesh(new THREE.ShapeGeometry(sh),glass);pane.position.z=zz;g.add(pane);
+    const z=side*.916;
+    sideGlass([[-.96,1.46],[-.77,1.72],[-.56,1.78],[.06,1.77],[.04,1.18],[-.82,1.18]],z);
+    sideGlass([[.18,1.76],[.55,1.72],[.99,1.34],[.99,1.18],[.18,1.18]],z);
+    // Silver A/C pillars and a dark, narrow B-pillar divide the glass cleanly.
+    tube([[-.99,1.43,z],[-.78,1.72,z]],.035,silver,12);
+    tube([[.12,1.18,z],[.12,1.75,z]],.035,dark,12);
+    tube([[1.02,1.18,z],[.86,1.57,z]],.036,silver,12);
+    // Window surrounds and the chrome waist line.
+    tube([[-.99,1.45,z],[ -.77,1.73,z],[-.55,1.80,z],[.55,1.79,z],[1.02,1.36,z]],.018,chrome,36);
+    tube([[-1.98,.86,side*.91],[-1.05,.88,side*.92],[.12,.86,side*.92],[1.95,.83,side*.91]],.014,midSilver,44);
+    // Pressed door seams, lower sill, handles and the two subtle side moldings.
+    tube([[-.20,.67,side*.924],[-.18,.94,side*.927],[-.16,1.13,side*.922]],.009,dark,16);
+    tube([[1.08,.66,side*.922],[1.08,.92,side*.92],[1.07,1.13,side*.915]],.009,dark,16);
+    tube([[-1.00,.60,side*.91],[0,.57,side*.92],[1.3,.58,side*.91]],.025,rubber,30);
+    tube([[-1.03,.77,side*.925],[0,.75,side*.93],[1.22,.75,side*.925]],.012,midSilver,28);
+    for(const hx of [-.52,.62]){
+      smallBox(.22,.055,.04,chrome,hx,1.045,side*.928,.018);
+      smallBox(.105,.022,.018,dark,hx,1.047,side*.953,.008);
     }
-    line([[-1.02,1.18,zz],[-.78,1.69,zz],[-.52,1.76,zz],[.48,1.76,zz],[1.02,1.20,zz]],.025,chrome);
-    addBox(.055,.54,.055,black,-.20,1.44,side*.80,.012);
-    line([[-1.95,.94,side*.965],[-1.1,.96,side*.97],[0,.94,side*.97],[1.9,.91,side*.94]],.012,paintDark);
-    line([[-1.72,.59,side*.97],[0,.57,side*.97],[1.62,.59,side*.96]],.018,black);
-    // Door gaps, chrome handles, rocker trim and shaped side mirror.
-    line([[-.14,.55,side*.973],[-.12,.91,side*.975],[-.10,1.13,side*.96]],.008,black);
-    line([[1.03,.55,side*.96],[1.04,.91,side*.96],[1.02,1.13,side*.94]],.008,black);
-    addBox(.20,.05,.035,chrome,-.53,1.05,side*.976,.014);
-    addBox(.20,.05,.035,chrome,.60,1.05,side*.968,.014);
-    addBox(.24,.13,.16,paint,-1.02,1.47,side*.91,.05);
-    addBox(.29,.16,.20,paintLight,-1.08,1.53,side*1.00,.05);
-    addBox(.22,.09,.015,glass,-1.09,1.53,side*1.105,.015);
-    addBox(.15,.06,.025,amber,-1.55,.91,side*.96,.012);
-    // Subtle shoulder crease and lower sill highlight.
-    line([[-1.92,.84,side*.965],[-.8,.87,side*.98],[.7,.85,side*.97],[1.92,.81,side*.94]],.014,paintLight);
+    // Side mirrors have a dark mounting neck and a metallic aerodynamic shell.
+    const mirrorStem=new THREE.Mesh(new RoundedBoxGeometry(.16,.10,.10,3,.025),rubber);
+    mirrorStem.position.set(-1.00,1.44,side*.98);g.add(mirrorStem);
+    const mirror=new THREE.Mesh(new RoundedBoxGeometry(.30,.16,.22,5,.045),silver);
+    mirror.position.set(-1.08,1.51,side*1.045);mirror.castShadow=true;g.add(mirror);
+    smallBox(.21,.105,.018,glass,-1.09,1.51,side*1.16,.03);
+    // Front fender side repeaters.
+    smallBox(.13,.065,.035,amber,-1.55,.91,side*.934,.018);
   }
-  // Seats and dashboard are faintly visible through the glass.
-  addBox(1.12,.11,1.34,black,-.38,1.18,0,.04);
+
+  // Front and rear windscreens are separate sloped panes with dark rubber edges.
+  quadGlass([[-1.25,1.17,-.76],[-.91,1.66,-.76],[-.91,1.66,.76],[-1.25,1.17,.76]]);
+  quadGlass([[.84,1.65,-.70],[1.20,1.27,-.70],[1.20,1.27,.70],[.84,1.65,.70]]);
+  tube([[-1.27,1.16,-.77],[-.93,1.66,-.77],[-.93,1.66,.77],[-1.27,1.16,.77]],.026,rubber,32);
+  tube([[.82,1.66,-.71],[1.22,1.26,-.71],[1.22,1.26,.71],[.82,1.66,.71]],.024,rubber,32);
+  // Wipers, rear-view mirror, dashboard edge and front seats are visible through the glazing.
+  tube([[-1.27,1.19,-.52],[-1.25,1.22,-.12],[-1.26,1.19,.18]],.018,dark,18);
+  tube([[-1.28,1.18,.08],[-1.25,1.21,.48],[-1.27,1.18,.63]],.016,dark,18);
+  smallBox(1.05,.12,1.42,interior,-.36,1.18,0,.045);
   for(const side of [-1,1]){
-    addBox(.43,.48,.31,mat(0x424c54,.9),.43,1.34,side*.34,.06);
-    addBox(.42,.20,.30,mat(0x424c54,.9),.48,1.62,side*.34,.06);
+    smallBox(.48,.50,.34,seatMat,.43,1.28,side*.37,.07);
+    smallBox(.46,.22,.28,seatMat,.48,1.60,side*.37,.07);
   }
-  // Four wheels with tire sidewalls, alloy faces, five broad spokes and center caps.
-  for(const side of [-1,1])for(const wx of [-1.34,1.30]){
-    const wz=side*.91;
-    const tire=new THREE.Mesh(new THREE.CylinderGeometry(.405,.405,.24,48),rubber);
-    tire.rotation.x=Math.PI/2;tire.position.set(wx,.47,wz);tire.castShadow=true;g.add(tire);
-    const rim=new THREE.Mesh(new THREE.CylinderGeometry(.305,.305,.035,40),alloy);
-    rim.rotation.x=Math.PI/2;rim.position.set(wx,.47,side*1.045);g.add(rim);
-    const ring=new THREE.Mesh(new THREE.TorusGeometry(.285,.018,8,40),chrome);ring.position.set(wx,.47,side*1.068);g.add(ring);
-    for(let k=0;k<5;k++){
-      const a=k*Math.PI*2/5;
-      const spoke=addBox(.085,.265,.045,paintLight,wx+Math.sin(a)*.14,.47+Math.cos(a)*.14,side*1.075,.02);
-      spoke.rotation.z=-a;
+  smallBox(.07,.22,.12,dark,-.88,1.52,0,.02);
+
+  // Sculpted bonnet highlights and clearly separated front/rear door panels.
+  for(const side of [-1,1]){
+    tube([[-2.00,1.00,side*.58],[-1.70,1.055,side*.62],[-1.30,1.10,side*.60],[-1.12,1.18,side*.54]],.018,highlight,24);
+    tube([[-1.86,.72,side*.91],[-1.72,.88,side*.918],[-1.45,.94,side*.918]],.012,midSilver,16);
+    tube([[1.45,.96,side*.90],[1.78,.91,side*.89],[2.04,.81,side*.86]],.012,highlight,16);
+  }
+  smallBox(1.12,.055,1.60,highlight,-1.62,1.035,0,.025);
+  smallBox(.72,.045,1.58,highlight,1.67,1.015,0,.02);
+
+  // Five-spoke alloy wheels reproduce the broad Chevrolet wheel covers in the photo.
+  for(const side of [-1,1]){
+    for(const wx of [-1.33,1.30]){
+      const wz=side*.89;
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.425,.425,.25,48),tire);
+      wheel.rotation.x=Math.PI/2;wheel.position.set(wx,.445,wz);wheel.castShadow=true;g.add(wheel);
+      const sidewall=new THREE.Mesh(new THREE.CylinderGeometry(.355,.355,.258,48),rubber);
+      sidewall.rotation.x=Math.PI/2;sidewall.position.copy(wheel.position);g.add(sidewall);
+      const rim=new THREE.Mesh(new THREE.CylinderGeometry(.30,.30,.045,40),alloy);
+      rim.rotation.x=Math.PI/2;rim.position.set(wx,.445,side*1.045);g.add(rim);
+      const rimEdge=new THREE.Mesh(new THREE.TorusGeometry(.278,.018,8,40),chrome);
+      rimEdge.position.set(wx,.445,side*1.071);g.add(rimEdge);
+      for(let k=0;k<5;k++){
+        const a=k*Math.PI*2/5;
+        const spoke=smallBox(.105,.30,.045,highlight,wx+Math.sin(a)*.155,.445+Math.cos(a)*.155,side*1.074,.025);
+        spoke.rotation.z=-a;
+        const lug=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.025,8),dark);
+        lug.rotation.x=Math.PI/2;lug.position.set(wx+Math.sin(a)*.105,.445+Math.cos(a)*.105,side*1.105);g.add(lug);
+      }
+      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,.035,24),chrome);
+      hub.rotation.x=Math.PI/2;hub.position.set(wx,.445,side*1.092);g.add(hub);
+      // Raised arch lip and a dark inner wheel-well shadow.
+      const archShadow=new THREE.Mesh(new THREE.TorusGeometry(.475,.055,8,40,Math.PI),rubber);
+      archShadow.position.set(wx,.445,side*.916);g.add(archShadow);
+      const archTrim=new THREE.Mesh(new THREE.TorusGeometry(.49,.021,8,40,Math.PI),midSilver);
+      archTrim.position.set(wx,.445,side*.935);g.add(archTrim);
     }
-    const hub=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.035,20),chrome);
-    hub.rotation.x=Math.PI/2;hub.position.set(wx,.47,side*1.09);g.add(hub);
-    const arch=new THREE.Mesh(new THREE.TorusGeometry(.46,.045,8,40,Math.PI),rubberTrim);
-    arch.position.set(wx,.47,side*.96);g.add(arch);
   }
-  // Front fascia: broad upper grille, central gold bow-tie and a lower intake.
-  front(1.05,.31,black,.91,0,-2.20,.06);
-  front(.98,.055,chrome,1.075,0,-2.23,.025);
-  front(.98,.055,chrome,.745,0,-2.23,.025);
-  front(.075,.29,chrome,.91,-.50,-2.235,.018);
-  front(.075,.29,chrome,.91,.50,-2.235,.018);
-  front(.33,.13,new THREE.MeshStandardMaterial({color:0xd8ad48,metalness:.8,roughness:.22}),.91,0,-2.25,.025);
-  front(.29,.055,chrome,.91,0,-2.265,.012);
-  // Large swept headlamps, orange indicators and fog lamps at bumper corners.
+
+  // Front bumper and the Aveo's two-level grille: chrome upper frame, black mesh,
+  // gold bow-tie emblem and a broad lower air intake.
+  const bumperMat=new THREE.MeshStandardMaterial({color:bodyColor,metalness:.48,roughness:.31,side:THREE.DoubleSide});
+  frontPanel([[-.98,.47],[-1.00,.69],[-.90,.91],[-.70,1.00],[.70,1.00],[.90,.91],[1.00,.69],[.98,.47],[.70,.40],[-.70,.40]],bumperMat,-2.225);
+  const grilleSilver=new THREE.MeshStandardMaterial({color:0xcdd4d8,metalness:.82,roughness:.20,side:THREE.DoubleSide});
+  const grilleDark=new THREE.MeshStandardMaterial({color:0x10171c,metalness:.28,roughness:.55,side:THREE.DoubleSide});
+  const grilleMeshMat=mat(0x66727a,.44,.28);
+  frontPanel([[-.52,.88],[-.48,1.17],[.48,1.17],[.52,.88]],grilleSilver,-2.245);
+  frontPanel([[-.465,.91],[-.425,1.135],[.425,1.135],[.465,.91]],grilleDark,-2.256);
+  // Small hexagonal apertures give the upper grille visible depth instead of a flat black slab.
+  for(let row=0;row<2;row++)for(let col=0;col<7;col++){
+    const cz=-.36+col*.12+(row%2)*.045,cy=1.00+row*.085,rx=.043,ry=.031,pts=[];
+    for(let k=0;k<6;k++){const a=Math.PI/3*k;pts.push([cz+Math.cos(a)*rx,cy+Math.sin(a)*ry]);}
+    frontPanel(pts,grilleMeshMat,-2.263);
+  }
+  frontPanel([[-.19,.925],[-.16,1.115],[.16,1.115],[.19,.925]],chrome,-2.274);
+  frontPanel([[-.16,.947],[-.135,1.092],[.135,1.092],[.16,.947]],new THREE.MeshStandardMaterial({color:0xd8ad48,metalness:.72,roughness:.23,side:THREE.DoubleSide}),-2.282);
+  // Recognisable Chevrolet bow-tie, picked out in gold on the centre badge.
+  const bowtie=[
+    [-.15,1.026],[-.095,.985],[-.035,1.002],[.035,1.002],[.095,.985],[.15,1.026],
+    [.095,1.067],[.035,1.050],[-.035,1.050],[-.095,1.067]
+  ];
+  frontPanel(bowtie,new THREE.MeshStandardMaterial({color:0xf0c45a,metalness:.78,roughness:.19,side:THREE.DoubleSide}),-2.291);
+
+  // Large swept-back headlamps with separate clear lenses, reflector bowls and amber tips.
   for(const side of [-1,1]){
-    front(.57,.20,chrome,1.13,side*.66,-2.20,.05);
-    front(.50,.14,lamp,1.13,side*.66,-2.23,.045);
-    front(.14,.11,amber,1.13,side*.87,-2.245,.025);
-    front(.28,.11,black,.59,side*.69,-2.20,.035);
-    front(.20,.075,lamp,.59,side*.69,-2.235,.025);
-    front(.22,.12,red,.82,side*.82,2.18,.03);
+    const headOutline=[[side*.95,.91],[side*.91,1.15],[side*.76,1.285],[side*.49,1.255],[side*.34,1.17],[side*.36,.99],[side*.57,.90]];
+    frontPanel(headOutline,chrome,-2.246);
+    const lensShape=[[side*.90,.93],[side*.865,1.145],[side*.755,1.245],[side*.505,1.215],[side*.405,1.15],[side*.42,1.005],[side*.58,.925]];
+    frontPanel(lensShape,lamp,-2.264);
+    frontPanel([[side*.81,.98],[side*.78,1.17],[side*.68,1.20],[side*.57,1.15],[side*.59,1.01]],highlight,-2.273);
+    frontPanel([[side*.48,.965],[side*.47,1.075],[side*.55,1.11],[side*.58,1.00]],amber,-2.278);
+    // Deep lower fog-light pockets on both bumper corners.
+    frontPanel([[side*.88,.46],[side*.84,.70],[side*.64,.73],[side*.54,.66],[side*.56,.49]],dark,-2.252);
+    frontPanel([[side*.82,.49],[side*.79,.66],[side*.66,.68],[side*.60,.63],[side*.62,.51]],chrome,-2.265);
+    frontPanel([[side*.78,.52],[side*.75,.64],[side*.67,.65],[side*.63,.61],[side*.65,.53]],lamp,-2.277);
   }
-  // Rear bumper, tailgate and subtle chrome exhaust/number-plate details.
-  addBox(.06,.22,1.45,paintDark,2.15,.68,0,.05);
-  addBox(.045,.14,.48,chrome,2.19,.82,0,.025);
-  addBox(.05,.12,.32,chrome,2.20,.48,0,.025);
-  line([[2.05,.96,-.73],[2.12,.94,0],[2.05,.96,.73]],.012,paintDark);
-  addBox(.035,.035,.16,chrome,.35,1.84,0,.012);
+  // Lower grille with fine horizontal ribs, lower lip and a discreet number plate.
+  frontPanel([[-.60,.53],[-.56,.80],[.56,.80],[.60,.53],[.45,.48],[-.45,.48]],grilleDark,-2.25);
+  for(let i=0;i<5;i++){
+    const y=.535+i*.046;
+    frontPanel([[-.49,y],[-.44,y+.012],[.44,y+.012],[.49,y]],grilleMeshMat,-2.263);
+  }
+  frontPanel([[-.30,.43],[-.27,.50],[.27,.50],[.30,.43]],chrome,-2.271);
+  frontPanel([[-.245,.442],[-.225,.485],[.225,.485],[.245,.442]],mat(0xe6e8e8,.6,.1),-2.279);
+
+  // Rear lamps, trunk seams, bumper insert and a small roof antenna.
+  for(const side of [-1,1]){
+    const rearZ=-side;
+    rearPanel([[rearZ*.93,.66],[rearZ*.88,.98],[rearZ*.70,1.08],[rearZ*.58,1.00],[rearZ*.62,.65]],red,2.15);
+    rearPanel([[rearZ*.86,.74],[rearZ*.78,.94],[rearZ*.70,.98],[rearZ*.67,.77]],tailWhite,2.16);
+    rearPanel([[rearZ*.80,.68],[rearZ*.75,.82],[rearZ*.67,.85],[rearZ*.66,.69]],amber,2.17);
+  }
+  tube([[2.04,.91,-.76],[2.10,.91,0],[2.04,.91,.76]],.014,midSilver,24);
+  smallBox(1.48,.14,.08,midSilver,2.11,.48,0,.025);
+  smallBox(.48,.105,.035,tailWhite,2.17,.69,0,.018);
+  smallBox(.24,.065,.035,chrome,2.19,1.01,0,.018);
+  smallBox(.045,.22,.05,dark,.36,1.89,0,.015);
+
   g.userData.headlampMaterial=lamp;
-  collapseStaticModel(g,'ChevroletSedanUnifiedMesh');
+  collapseStaticModel(g,'ChevroletAveoT300Mesh');
   return g;
 }
 const nexia=chevroletAveoSedan(10.4,-6.4,0xb6bdc3,1);
@@ -2687,5 +3114,3 @@ setGameState('ready');
 spawn();spawn();renderer.setAnimationLoop(animate);
 
 console.info('Winter 3D prototype ready: Three.js scene, player controls, falling collectibles and score.');
-
-// Sync marker: republished to ensure the latest main-branch build is picked up.
