@@ -1074,7 +1074,7 @@ mergeApartmentStaticMeshes();
 // merged apartment shell, so it can swing open during the player's entrance.
 const introDoorPivot=new THREE.Group();
 introDoorPivot.name='AnimatedRightEntranceDoor';
-introDoorPivot.position.set(8.26,1.10,-8.16);
+introDoorPivot.position.set(8.26,1.10,-8.38);
 scene.add(introDoorPivot);
 const introDoorPanel=new THREE.Mesh(
   new RoundedBoxGeometry(.88,2.12,.105,5,.035),
@@ -3023,7 +3023,10 @@ function setGameState(next){
   const wasRunning=gameState==='running';
   gameState=next;staticFrameRendered=false;
   pauseButton.hidden=next==='dead'||next==='won'||next==='intro';
-  if(next!=='running'){
+  if(next==='intro'){
+    // Start the soundtrack on the Play click and keep it running through the entrance animation.
+    startBackgroundMusic();
+  }else if(next!=='running'){
     if(backgroundMusic&&!backgroundMusic.paused)backgroundMusic.pause();
     if(boar?.runSound){stopQuietMovementLoop(boar.runSound);boar.runSound=null;}
     if(poleActor?.rollSound){stopQuietMovementLoop(poleActor.rollSound);poleActor.rollSound=null;}
@@ -4339,7 +4342,7 @@ function beginGameIntro(){
   resetGameRun();
   clearInputState();
   hero.visible=true;
-  hero.position.set(7.82,1.19,-8.72);
+  hero.position.set(7.35,1.19,-8.95);
   hero.rotation.set(0,0,0);
   heroY=0;move=0;isCrouching=false;
   introDoorPivot.rotation.set(0,0,0);
@@ -4388,9 +4391,9 @@ function updateGameIntro(dt){
   }else if(intro.phase==='doorExit'){
     const p=smooth(intro.time/.62);
     hero.position.set(
-      THREE.MathUtils.lerp(7.82,7.60,p),
+      THREE.MathUtils.lerp(7.35,7.60,p),
       1.19,
-      THREE.MathUtils.lerp(-8.72,-7.55,p)
+      THREE.MathUtils.lerp(-8.95,-7.55,p)
     );
     hero.rotation.y=THREE.MathUtils.lerp(hero.rotation.y,0,Math.min(1,dt*10));
     updateIntroRunPose(dt,intro.time);
