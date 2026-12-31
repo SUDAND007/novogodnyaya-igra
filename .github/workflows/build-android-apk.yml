@@ -40,6 +40,90 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Configure immersive landscape Android activity
+        working-directory: novogodnee_phaser
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          java_files = list(Path("android/app/src/main/java").rglob("MainActivity.java"))
+          if len(java_files) != 1:
+              raise SystemExit(f"Expected one MainActivity.java, found {len(java_files)}")
+          activity_file = java_files[0]
+          original = activity_file.read_text(encoding="utf-8")
+          package_match = re.search(r"^\\s*package\\s+([\\w.]+)\\s*;", original, re.M)
+          if not package_match:
+              raise SystemExit("Could not detect the MainActivity Java package")
+          package_name = package_match.group(1)
+
+          activity_file.write_text(f"""package {package_name};
+
+          import android.os.Bundle;
+          import android.os.Build;
+          import android.view.View;
+          import android.view.WindowInsets;
+          import android.view.WindowInsetsController;
+          import android.view.WindowManager;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {{
+              @Override
+              public void onCreate(Bundle savedInstanceState) {{
+                  super.onCreate(savedInstanceState);
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {{
+                      WindowManager.LayoutParams params = getWindow().getAttributes();
+                      params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                      getWindow().setAttributes(params);
+                  }}
+                  applyImmersiveMode();
+              }}
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {{
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) applyImmersiveMode();
+              }}
+
+              @SuppressWarnings("deprecation")
+              private void applyImmersiveMode() {{
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {{
+                      WindowInsetsController controller = getWindow().getInsetsController();
+                      if (controller != null) {{
+                          controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                          controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                      }}
+                  }} else {{
+                      getWindow().getDecorView().setSystemUiVisibility(
+                          View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                          | View.SYSTEM_UI_FLAG_FULLSCREEN
+                          | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                          | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                          | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                          | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                      );
+                  }}
+              }}
+          }}
+          """, encoding="utf-8")
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          xml = manifest.read_text(encoding="utf-8")
+          activity_tags = list(re.finditer(r"<activity\\b[^>]*>", xml, re.S))
+          target = next((m for m in activity_tags if "MainActivity" in m.group(0)), None)
+          if target is None:
+              raise SystemExit("Could not find the MainActivity entry in AndroidManifest.xml")
+          tag = target.group(0)
+          if "android:screenOrientation=" in tag:
+              tag = re.sub(r'android:screenOrientation="[^"]+"', 'android:screenOrientation="landscape"', tag)
+          else:
+              tag = tag[:-1] + ' android:screenOrientation="landscape">'
+          xml = xml[:target.start()] + tag + xml[target.end():]
+          manifest.write_text(xml, encoding="utf-8")
+          print("Configured landscape orientation, immersive system bars and keep-screen-on.")
+          PY
+
       - name: Build debug APK
         working-directory: novogodnee_phaser/android
         run: chmod +x gradlew && ./gradlew assembleDebug
