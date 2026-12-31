@@ -1362,33 +1362,22 @@ binLid.position.x-=5.29;
 // The Nexia is placed after the courtyard alignment transforms, so it cannot inherit
 // the staircase/entrance offsets. This leaves a clear gap behind the right-hand bench.
 nexia.position.set(10.4,0,-6.4);
-// Two real spotlights and soft cone volumes follow the car's forward (-X) axis.
+// Two real spotlights follow the car's forward (-X) axis. The visible cone meshes
+// are intentionally removed: the light pool is rendered by Three.js illumination only.
 const carHeadlightSources=[];
 function addNexiaHeadlights(car){
   for(const side of [-1,1]){
     const target=new THREE.Object3D();
     target.position.set(-11,.08,side*1.35);
     car.add(target);
-    const spot=new THREE.SpotLight(0xffe6bb,0,17,.19,.78,2);
+    const spot=new THREE.SpotLight(0xffe6bb,0,17,.19,.82,2);
     spot.position.set(-2.20,.91,side*.62);
     spot.target=target;
     car.add(spot);
     const fill=new THREE.PointLight(0xffe4bd,0,5.2,2);
     fill.position.set(-2.22,.92,side*.62);
     car.add(fill);
-    const beamMaterial=new THREE.ShaderMaterial({
-      uniforms:{color:{value:new THREE.Color(0xffe6bd)},opacity:{value:0}},
-      vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-      fragmentShader:`uniform vec3 color;uniform float opacity;varying vec2 vUv;void main(){float edge=smoothstep(0.0,.22,vUv.x)*smoothstep(0.0,.22,1.0-vUv.x);float fade=pow(max(0.0,1.0-vUv.y),1.25);gl_FragColor=vec4(color,opacity*edge*fade);}`,
-      transparent:true,depthWrite:false,side:THREE.DoubleSide,
-      blending:THREE.AdditiveBlending,toneMapped:false
-    });
-    const beam=new THREE.Mesh(new THREE.ConeGeometry(1.05,7.0,24,1,true),beamMaterial);
-    beam.rotation.z=-Math.PI/2;
-    beam.position.set(-5.72,.92,side*.62);
-    beam.renderOrder=2;
-    car.add(beam);
-    carHeadlightSources.push({spot,fill,beamMaterial});
+    carHeadlightSources.push({spot,fill});
   }
 }
 addNexiaHeadlights(nexia);
@@ -1473,6 +1462,8 @@ function addRoadsideLamp(x,z){
   return group;
 }
 addRoadsideLamp(15.8,6.05);
+// Second far-side lantern, beyond the road on the right, illuminating the tree-side pavement.
+addRoadsideLamp(15.8,-.55);
 
 // Brawl-style character art direction: oversized expressive heads, compact bodies,
  // clean layered clothing, rounded silhouettes and deliberately separated parts.
@@ -1606,7 +1597,8 @@ function makeHairShell(isGirl,baseHex,highlightHex){
   for(let row=1;row<=rings;row++){
     const t=row/rings;
     const eased=Math.pow(t,.94);
-    const radial=.008+.455*Math.sin(Math.min(1,t*1.52)*Math.PI*.5);
+    // Slightly oversize the continuous scalp shell so no skin-colored gaps show through.
+    const radial=.012+.505*Math.sin(Math.min(1,t*1.52)*Math.PI*.5);
     for(let col=0;col<segments;col++){
       const phi=col/segments*Math.PI*2;
       const sideWeight=Math.pow(Math.abs(Math.cos(phi)),isGirl?1.65:2.1);
@@ -1614,11 +1606,11 @@ function makeHairShell(isGirl,baseHex,highlightHex){
       const lengthWeight=isGirl
         ?THREE.MathUtils.clamp(sideWeight*.92+backWeight*.86,0,1)
         :THREE.MathUtils.clamp(sideWeight*.30+backWeight*.20,0,.38);
-      const edgeY=isGirl?.22-1.12*lengthWeight:.24-.48*lengthWeight;
+      const edgeY=isGirl?.25-1.12*lengthWeight:.24-.48*lengthWeight;
       const ripple=(Math.sin(phi*10.0+1.1)+Math.sin(phi*17.0+.6))*.009*lengthWeight;
-      const y=THREE.MathUtils.lerp(.605,edgeY+ripple,eased);
-      const wave=Math.sin(phi*8+t*4)*.009;
-      const rx=radial+wave,rz=radial*.69+wave*.6;
+      const y=THREE.MathUtils.lerp(.655,edgeY+ripple,eased);
+      const wave=Math.sin(phi*8+t*4)*.006;
+      const rx=radial+wave,rz=radial*.76+wave*.6;
       const x=Math.cos(phi)*rx;
       const z=-.012+Math.sin(phi)*rz;
       vertices.push(x,y,z);
@@ -2195,11 +2187,12 @@ function updateDayNight(nowSeconds){
   });
   windowLightSources.forEach(light=>{light.intensity=light.userData.nightIntensity*lampFactor;});
   backgroundHouseLights.forEach(light=>{light.intensity=light.userData.nightIntensity*lampFactor;});
-  if(nexia.userData.headlampMaterial)nexia.userData.headlampMaterial.emissiveIntensity=.025+2.4*lampFactor;
+  // By day the headlamp glass only catches a faint sun reflection. At night the
+  // real spotlights illuminate the road; no artificial cone texture is drawn.
+  if(nexia.userData.headlampMaterial)nexia.userData.headlampMaterial.emissiveIntensity=.035+2.35*lampFactor;
   carHeadlightSources.forEach(source=>{
     source.spot.intensity=42*lampFactor;
     source.fill.intensity=7*lampFactor;
-    source.beamMaterial.uniforms.opacity.value=.068*lampFactor;
   });
   bloomPass.strength=.022+.045*lampFactor;
 
