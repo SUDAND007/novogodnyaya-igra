@@ -1023,6 +1023,18 @@ const rightApproach=makePathRibbon(10.05,-3.6,1.75,7.9,'z');
 
 // Collapse a static model hierarchy into one BufferGeometry-backed Mesh.
 // Parts sharing a material are merged together, preserving paint, glass, rubber and chrome.
+function staticMaterialKey(material){
+  const color=material.color?.getHexString?.()??'';
+  const emissive=material.emissive?.getHexString?.()??'';
+  return [
+    material.type,color,emissive,material.emissiveIntensity??0,
+    material.roughness??0,material.metalness??0,material.transparent?1:0,
+    material.opacity??1,material.depthWrite?1:0,material.side??0,
+    material.clearcoat??0,material.clearcoatRoughness??0,
+    material.transmission??0,material.ior??0,
+    material.vertexColors?1:0,material.map?.uuid??''
+  ].join('|');
+}
 function collapseStaticModel(group,name){
   group.updateMatrixWorld(true);
   const inverseRoot=group.matrixWorld.clone().invert();
@@ -1032,19 +1044,22 @@ function collapseStaticModel(group,name){
     if(!object.isMesh || !object.geometry || !object.material)return;
     if(!sharedGeometrySet.has(object.geometry))sourceGeometries.add(object.geometry);
     const material=Array.isArray(object.material)?object.material[0]:object.material;
+    const key=staticMaterialKey(material);
     const geometry=object.geometry.clone();
     const relativeMatrix=inverseRoot.clone().multiply(object.matrixWorld);
     geometry.applyMatrix4(relativeMatrix);
-    if(!buckets.has(material))buckets.set(material,[]);
-    buckets.get(material).push(geometry);
+    if(geometry.groups?.length)geometry.clearGroups();
+    let bucket=buckets.get(key);
+    if(!bucket){bucket={material,geometries:[]};buckets.set(key,bucket);}
+    bucket.geometries.push(geometry);
   });
   const chunks=[],materials=[];
-  for(const [material,geometries] of buckets){
-    const merged=mergeGeometries(geometries,false);
-    geometries.forEach(geometry=>geometry.dispose());
+  for(const bucket of buckets.values()){
+    const merged=mergeGeometries(bucket.geometries,false);
+    bucket.geometries.forEach(geometry=>geometry.dispose());
     if(!merged)continue;
     merged.computeBoundingSphere();
-    chunks.push(merged);materials.push(material);
+    chunks.push(merged);materials.push(bucket.material);
   }
   if(!chunks.length)return group;
   const combined=mergeGeometries(chunks,true);
@@ -1054,11 +1069,8 @@ function collapseStaticModel(group,name){
   group.clear();
   sourceGeometries.forEach(geometry=>geometry.dispose());
   const mesh=new THREE.Mesh(combined,materials);
-  mesh.name=name;
-  mesh.castShadow=true;
-  mesh.receiveShadow=true;
-  group.add(mesh);
-  group.name=name;
+  mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;
+  group.add(mesh);group.name=name;
   return group;
 }
 // Cars are parked on the snowy strip to the left of the central path.
