@@ -1244,6 +1244,67 @@ function makeTaperedHairStrand(points,radius,material,radial=9){
   geo.setIndex(indices);geo.computeVertexNormals();
   const mesh=new THREE.Mesh(geo,material);mesh.castShadow=true;mesh.receiveShadow=true;return mesh;
 }
+// A small hand-built snowman adds a friendly landmark to the right snowbank.
+function createSnowman(x,z){
+  const group=new THREE.Group();group.name='SnowmanDecoration';group.position.set(x,0,z);scene.add(group);
+  const snow=MATERIALS_SNOW();
+  const coal=mat(0x243b4c,.78),carrot=mat(0xf28a35,.62),scarf=mat(0xe85a70,.72);
+  const scarfLight=mat(0xffc7a2,.78),twig=mat(0x75513b,.92),hat=mat(0x24415c,.58);
+  const bottom=sphere(group,.52,snow,0,.53,0,1,.95,.9);
+  const middle=sphere(group,.37,snow,0,1.24,0,1,.92,.9);
+  const head=sphere(group,.255,snow,0,1.82,.015,1,.98,.92);
+  // A soft hat with a bright red band and pom-pom.
+  const brim=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.075,24),hat);
+  brim.position.set(0,2.045,.01);group.add(brim);
+  const crown=new THREE.Mesh(new THREE.CylinderGeometry(.205,.235,.32,20),hat);
+  crown.position.set(0,2.23,.01);group.add(crown);
+  sphere(group,.07,scarf,0,2.42,.01,1,1,1);
+  const hatBand=new THREE.Mesh(new THREE.CylinderGeometry(.218,.218,.065,20),scarf);
+  hatBand.position.set(0,2.12,.01);group.add(hatBand);
+  // Scarf ring and one loose end.
+  const neckWrap=new THREE.Mesh(new THREE.TorusGeometry(.34,.075,10,32),scarf);
+  neckWrap.rotation.x=Math.PI/2;neckWrap.position.set(0,1.50,.01);group.add(neckWrap);
+  const scarfTail=new THREE.Mesh(new RoundedBoxGeometry(.16,.42,.09,5,.045),scarf);
+  scarfTail.position.set(.22,1.30,.29);scarfTail.rotation.z=-.16;group.add(scarfTail);
+  for(let i=0;i<3;i++){
+    const stitch=makeSweptTube([[.145,1.39-i*.09,.34],[.24,1.39-i*.09,.34]],.009,scarfLight,6);
+    group.add(stitch);
+  }
+  // Eyes with tiny catchlights, a tapered carrot nose and a dotted smile.
+  for(const side of [-1,1]){
+    sphere(group,.035,coal,side*.09,1.86,.236,1,1,.5);
+    sphere(group,.010,mat(0xffffff,.2),side*.09-.009,1.875,.25,.8,.8,.5);
+    sphere(group,.045,mat(0xf2a4a4,.85),side*.17,1.72,.205,1.25,.42,.28);
+  }
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(.055,.28,8),carrot);
+  nose.rotation.x=Math.PI/2;nose.position.set(0,1.79,.31);group.add(nose);
+  for(let i=0;i<5;i++){
+    const a=Math.PI+(i/4)*Math.PI;
+    sphere(group,.012,coal,Math.cos(a)*.10,1.70+Math.sin(a)*.035,.23,1,.85,.7);
+  }
+  for(const y of [1.32,1.12,.91]){
+    sphere(group,.042,coal,0,y,.345,1,1,.55);
+  }
+  // Twig arms angle upward as if the snowman is waving.
+  for(const side of [-1,1]){
+    group.add(makeSweptTube([
+      [side*.30,1.30,.02],[side*.48,1.40,.01],[side*.64,1.52,.04]
+    ],.035,twig,9));
+    group.add(makeSweptTube([
+      [side*.55,1.47,.035],[side*.58,1.62,.03]
+    ],.018,twig,7));
+    group.add(makeSweptTube([
+      [side*.54,1.48,.035],[side*.70,1.50,.02]
+    ],.018,twig,7));
+  }
+  // A little snow pile blends the decoration into the courtyard.
+  const base=new THREE.Mesh(new THREE.SphereGeometry(.72,18,12),snow);
+  base.position.set(0,.12,-.01);base.scale.set(1,.22,.78);group.add(base);
+  return group;
+}
+function MATERIALS_SNOW(){return mat(0xf7fbff,.92);}
+createSnowman(16.6,-12.1);
+
 function makeHairCap(material){
   const rings=30,segments=72,vertices=[],indices=[];
   for(let row=0;row<=rings;row++){
