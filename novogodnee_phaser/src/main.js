@@ -1026,8 +1026,10 @@ function collapseStaticModel(group,name){
   group.updateMatrixWorld(true);
   const inverseRoot=group.matrixWorld.clone().invert();
   const buckets=new Map();
+  const sourceGeometries=new Set();
   group.traverse(object=>{
     if(!object.isMesh || !object.geometry || !object.material)return;
+    if(!sharedGeometrySet.has(object.geometry))sourceGeometries.add(object.geometry);
     const material=Array.isArray(object.material)?object.material[0]:object.material;
     const geometry=object.geometry.clone();
     const relativeMatrix=inverseRoot.clone().multiply(object.matrixWorld);
@@ -1049,6 +1051,7 @@ function collapseStaticModel(group,name){
   if(!combined)return group;
   combined.computeBoundingSphere();
   group.clear();
+  sourceGeometries.forEach(geometry=>geometry.dispose());
   const mesh=new THREE.Mesh(combined,materials);
   mesh.name=name;
   mesh.castShadow=true;
