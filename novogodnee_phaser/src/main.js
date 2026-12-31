@@ -3064,18 +3064,20 @@ function drawPoleWarning(seconds){
   const {canvas,ctx,direction,texture}=poleWarning;
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.save();ctx.textBaseline='middle';ctx.textAlign='center';ctx.lineJoin='round';
-  // PUMA-inspired black/white/red warning strip with a crisp athletic look.
+  // PUMA-inspired black, white and electric-blue warning strip.
   ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=18;
-  const panel=ctx.createLinearGradient(0,18,0,172);panel.addColorStop(0,'#242832');panel.addColorStop(1,'#080a0f');
+  const panel=ctx.createLinearGradient(0,18,0,172);panel.addColorStop(0,'#252b35');panel.addColorStop(1,'#080a0f');
   ctx.fillStyle=panel;ctx.beginPath();ctx.roundRect(24,12,952,166,30);ctx.fill();
-  ctx.shadowBlur=0;ctx.strokeStyle='#e31b23';ctx.lineWidth=9;ctx.beginPath();ctx.roundRect(28,16,944,158,26);ctx.stroke();
-  ctx.fillStyle='#e31b23';ctx.fillRect(54,34,13,122);
+  ctx.shadowBlur=0;ctx.strokeStyle='#1687f8';ctx.lineWidth=9;ctx.beginPath();ctx.roundRect(28,16,944,158,26);ctx.stroke();
+  ctx.fillStyle='#1687f8';ctx.fillRect(54,34,13,122);
+  // PUMA-like athletic identity: bold italic lettering, black/white/blue palette.
+  ctx.save();ctx.translate(0,0);ctx.fillStyle='#ffffff';ctx.font='italic 900 34px Arial Black, Arial';ctx.textAlign='left';ctx.fillText('PUMA',88,55);ctx.restore();
   const label=direction>0?'СЛЕВА':'СПРАВА';
-  ctx.font='1000 70px Inter, Arial, sans-serif';ctx.lineWidth=8;ctx.strokeStyle='#050609';
-  ctx.strokeText(label,302,100);ctx.fillStyle='#ffffff';ctx.fillText(label,302,94);
-  ctx.font='1000 82px Inter, Arial, sans-serif';ctx.strokeText(String(Math.max(1,Math.ceil(seconds))),842,100);
-  ctx.fillStyle='#e31b23';ctx.fillText(String(Math.max(1,Math.ceil(seconds))),842,94);
-  ctx.strokeStyle='#ffffff';ctx.lineWidth=13;ctx.lineCap='round';ctx.lineJoin='round';
+  ctx.font='italic 900 76px Arial Black, Arial';ctx.lineWidth=9;ctx.strokeStyle='#050609';
+  ctx.strokeText(label,302,104);ctx.fillStyle='#ffffff';ctx.fillText(label,302,96);
+  ctx.font='italic 900 86px Arial Black, Arial';ctx.strokeText(String(Math.max(1,Math.ceil(seconds))),842,104);
+  ctx.fillStyle='#1687f8';ctx.fillText(String(Math.max(1,Math.ceil(seconds))),842,96);
+  ctx.strokeStyle='#1687f8';ctx.lineWidth=15;ctx.lineCap='round';ctx.lineJoin='round';
   const ax=direction>0?500:640,ay=94,tip=direction>0?720:420,sign=direction>0?1:-1;
   ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(tip,ay);ctx.stroke();
   ctx.beginPath();ctx.moveTo(tip-sign*34,ay-29);ctx.lineTo(tip,ay);ctx.lineTo(tip-sign*34,ay+29);ctx.stroke();
@@ -3130,14 +3132,18 @@ function createPoleAthlete(direction,roadLimit){
   const poleTop=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),accent);
   poleTop.position.y=5.02;group.add(poleTop);
   const spinPivot=new THREE.Group();spinPivot.position.y=2.5;group.add(spinPivot);
-  const performer=new THREE.Group();performer.position.set(.88,-1.98,0);performer.scale.setScalar(1.24);spinPivot.add(performer);
+  const performer=new THREE.Group();performer.position.set(.98,-2.02,0);performer.scale.setScalar(1.48);spinPivot.add(performer);
   // Fully clothed athlete in a logo-marked sports jacket and tapered skinny track pants.
   oval(performer,dark,0,.79,0,.34,.43,.23);
   oval(performer,blue,0,.83,.005,.325,.425,.225);
   const jacketHem=new THREE.Mesh(new THREE.CylinderGeometry(.255,.285,.10,20),dark);
   jacketHem.position.y=.47;performer.add(jacketHem);
   // Tailored jacket panels, zipper and piping add definition to the blue PUMA top.
-  tube(performer,[[0,1.22,.225],[0,1.02,.246],[0,.76,.245],[0,.55,.225]],.012,white);
+  tube(performer,[[0,1.22,.225],[0,1.02,.246],[0,.76,.245],[0,.55,.225]],.018,white);
+  tube(performer,[[-.12,1.20,.215],[-.15,1.05,.235],[-.14,.78,.235]],.012,white);
+  tube(performer,[[.12,1.20,.215],[.15,1.05,.235],[.14,.78,.235]],.012,white);
+  oval(performer,white,0,1.20,.235,.055,.035,.018);
+  for(let i=0;i<5;i++)oval(performer,dark,0,.68+i*.105,.252,.018,.018,.012);
   for(const side of [-1,1]){
     tube(performer,[[side*.19,1.20,.19],[side*.22,.98,.225],[side*.20,.72,.22]],.012,blueLight);
     oval(performer,accent,side*.285,.98,.04,.025,.035,.025);
@@ -3149,8 +3155,10 @@ function createPoleAthlete(direction,roadLimit){
   }
   const logoTexture=createPumaDecalTexture();
   const logoMaterial=new THREE.MeshBasicMaterial({map:logoTexture,transparent:true,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
-  const chestLogo=new THREE.Mesh(new THREE.PlaneGeometry(.46,.145),logoMaterial);
-  chestLogo.position.set(.015,.96,.232);performer.add(chestLogo);
+  const chestLogo=new THREE.Mesh(new THREE.PlaneGeometry(.58,.18),logoMaterial);
+  chestLogo.position.set(.015,.98,.245);performer.add(chestLogo);
+  const backLogo=new THREE.Mesh(new THREE.PlaneGeometry(.58,.18),logoMaterial);
+  backLogo.position.set(.015,.98,-.245);backLogo.rotation.y=Math.PI;performer.add(backLogo);
   const neck=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.17,16),skin);neck.position.y=1.28;performer.add(neck);
   const head=new THREE.Group();head.position.set(0,1.49,0);performer.add(head);
   oval(head,skin,0,0,0,.205,.26,.19);
@@ -3163,13 +3171,17 @@ function createPoleAthlete(direction,roadLimit){
   oval(head,hair,.075,.075,.176,.052,.025,.018);
   oval(head,skin,0,-.015,.194,.026,.034,.028);
   tube(head,[[-.055,-.125,.17],[0,-.145,.185],[.055,-.125,.17]],.009,dark);
-  // Tight curls around the crown and temples.
-  for(let i=0;i<22;i++){
-    const angle=i/22*Math.PI*2;
-    const ring=i<14?.185:.145;
-    const y=i<14?.22:.29+Math.sin(angle*3)*.035;
-    const curl=oval(head,i%4===0?hairLight:hair,Math.cos(angle)*ring,y,Math.sin(angle)*ring*.88,.065,.067,.064);
-    curl.rotation.z=Math.sin(angle)*.4;
+  // Dense, clearly readable curly hairstyle: layered curls cover the crown and temples.
+  for(let i=0;i<38;i++){
+    const angle=i/38*Math.PI*2;
+    const ring=i<24?.185:.145;
+    const y=i<24?.22:.29+Math.sin(angle*3)*.045;
+    const curl=oval(head,i%5===0?hairLight:hair,Math.cos(angle)*ring,y,Math.sin(angle)*ring*.88,.071,.073,.068);
+    curl.rotation.z=Math.sin(angle)*.48;
+  }
+  for(let i=0;i<9;i++){
+    const angle=(i/9)*Math.PI*2+.22;
+    oval(head,i%3===0?hairLight:hair,Math.cos(angle)*.105,.365,Math.sin(angle)*.10,.068,.064,.066);
   }
   for(const side of [-1,1]){
     oval(head,dark,side*.075,.04,.163,.025,.038,.018);
