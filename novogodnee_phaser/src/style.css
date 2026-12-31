@@ -419,3 +419,29 @@ body { min-width:320px; background:radial-gradient(ellipse at 50% 18%,#a7dcf7,#3
 #controls .jump-btn.pressed {
   transform:translateY(2px) scale(.97) !important;
 }
+
+
+/* Gentle application reveal and fade-to-menu transition. */
+#app {
+  opacity:0;
+  animation: appReveal 1.15s ease-out .08s forwards;
+}
+#game {
+  opacity:1;
+  transform:scale(1);
+  transform-origin:center;
+  transition:opacity .48s ease,transform .48s ease;
+}
+#game.is-transitioning {
+  opacity:0 !important;
+  transform:scale(.985);
+  pointer-events:none;
+}
+@keyframes appReveal {
+  from { opacity:0; }
+  to { opacity:1; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #app { opacity:1; animation:none; }
+  #game { transition:none; }
+}
