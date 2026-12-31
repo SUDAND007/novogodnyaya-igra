@@ -2238,7 +2238,7 @@ function disposeTransientObject(root){
   materialsToDispose.forEach(material=>material.dispose());
 }
 function makeItem(type,x,y,z){
- const g=new THREE.Group();g.position.set(x,y,z);g.userData={type,phase:Math.random()*6,trailClock:0,windVelocity:0};
+ const g=new THREE.Group();g.position.set(x,y,z);g.userData={type,phase:Math.random()*6,trailClock:0,windVelocity:0,fallTime:0,fallSpeed:type==='cactus'?THREE.MathUtils.randFloat(2.0,2.45):0};
  if(type==='gift'){
   const gold=mat(0xffe2a1,.42,.18);
   const body=new THREE.Mesh(new THREE.BoxGeometry(.68,.62,.6),itemMaterials.gift);body.castShadow=true;body.receiveShadow=true;g.add(body);
@@ -2285,7 +2285,8 @@ function breakEffect(type,x,y,z){
     [new THREE.BoxGeometry(.30,.20,.12),0xc83e50], [new THREE.BoxGeometry(.22,.12,.12),0xffd77e],
     [new THREE.BoxGeometry(.12,.25,.10),0xffe6a8], [new THREE.BoxGeometry(.20,.10,.12),0xd64b5b]
   ]:type==='mandarin'?
-    Array.from({length:6},(_,i)=>[new THREE.SphereGeometry(.16,9,7),i%2?0xffa02e:0xffc15d]):
+    Array.from({length:6},(_,i)=>[new THREE.SphereGeometry(.16,9,7),i%2?0xffa02e:0xffc15d]):type==='cactus'?
+    [[new THREE.CylinderGeometry(.10,.12,.28,8),0x278b58],[new THREE.SphereGeometry(.14,9,7),0x58b879],[new THREE.CylinderGeometry(.13,.10,.18,7),0xb85d3e],[new THREE.ConeGeometry(.045,.18,5),0x278b58],[new THREE.ConeGeometry(.045,.18,5),0x278b58]]:
     Array.from({length:7},(_,i)=>[new THREE.ConeGeometry(.075,.34,5),i%2?0xb8edff:0xf0fbff]);
   pieces.forEach(([geometry,color],i)=>{
     const material=new THREE.MeshStandardMaterial({color,roughness:.48,transparent:true});
@@ -2382,6 +2383,36 @@ function showScorePopup(points,x,y,z){
   sprite.renderOrder=20;
   scene.add(sprite);
   activeEffects.push({group:sprite,age:0,duration:1.05,simple:true,floatText:true});
+}
+function showStatusPopup(title,subtitle,x,y,z){
+  const canvas=document.createElement('canvas');
+  canvas.width=1200;canvas.height=320;
+  const ctx=canvas.getContext('2d');
+  if(!ctx)return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save();
+  ctx.shadowColor='rgba(255,154,64,.78)';ctx.shadowBlur=34;
+  ctx.beginPath();ctx.roundRect(90,26,1020,268,82);
+  ctx.fillStyle='rgba(35,25,34,.88)';ctx.fill();
+  ctx.lineWidth=12;ctx.strokeStyle='rgba(255,190,103,.96)';ctx.stroke();
+  ctx.shadowBlur=0;ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='1000 112px Inter, system-ui, sans-serif';
+  ctx.lineJoin='round';ctx.lineWidth=18;ctx.strokeStyle='rgba(15,21,32,.98)';
+  ctx.strokeText(title,600,116);
+  const titleFill=ctx.createLinearGradient(0,48,0,184);
+  titleFill.addColorStop(0,'#fff9df');titleFill.addColorStop(.5,'#ffdc83');titleFill.addColorStop(1,'#ff9859');
+  ctx.fillStyle=titleFill;ctx.fillText(title,600,116);
+  ctx.font='900 42px Inter, system-ui, sans-serif';
+  ctx.fillStyle='#ffffff';ctx.fillText(subtitle,600,230);
+  ctx.restore();
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+  const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
+  const sprite=new THREE.Sprite(material);
+  sprite.position.set(x,y,z);sprite.scale.set(3.25,.87,1);
+  sprite.userData.baseScale=sprite.scale.clone();sprite.renderOrder=22;scene.add(sprite);
+  activeEffects.push({group:sprite,age:0,duration:1.55,simple:true,floatText:true});
 }
 function setFaceExpression(kind='neutral'){
   const happy=kind==='happy',surprised=kind==='surprised',pleased=kind==='pleased';
@@ -2974,16 +3005,26 @@ function animate(){
     const item=items[i];
     if(item.userData.windDuration>0){item.userData.windDuration-=dt;item.position.x+=item.userData.windVelocity*dt;item.rotation.z+=item.userData.windVelocity*dt*.035;item.userData.windVelocity*=Math.pow(.985,dt*60);}
     else item.userData.windVelocity*=Math.pow(.90,dt*60);
-    item.position.y-=(item.userData.type==='icicle'?2.15:item.userData.type==='cactus'?2.25:2.45)*dt;
-    item.rotation.y+=dt*(item.userData.type==='icicle'?.95:1.35);
-    item.rotation.z=Math.sin(elapsed*2+item.userData.phase)*.12+(item.userData.windVelocity||0)*.035;
+    if(item.userData.type==='cactus'){
+      item.userData.fallTime+=dt;
+      item.userData.fallSpeed=Math.min(4.6,item.userData.fallSpeed+dt*1.05);
+      item.position.y-=item.userData.fallSpeed*dt;
+      item.position.x+=Math.sin(item.userData.fallTime*1.8+item.userData.phase)*.22*dt;
+      item.rotation.y+=dt*(1.45+Math.sin(item.userData.fallTime*2.2)*.38);
+      item.rotation.x=Math.sin(item.userData.fallTime*2.35+item.userData.phase)*.2;
+      item.rotation.z=Math.sin(item.userData.fallTime*3.1+item.userData.phase)*.25+(item.userData.windVelocity||0)*.035;
+    }else{
+      item.position.y-=(item.userData.type==='icicle'?2.15:2.45)*dt;
+      item.rotation.y+=dt*(item.userData.type==='icicle'?.95:1.35);
+      item.rotation.z=Math.sin(elapsed*2+item.userData.phase)*.12+(item.userData.windVelocity||0)*.035;
+    }
     const dx=Math.abs(item.position.x-hero.position.x);
     const dy=item.position.y-(heroY+1.45);
     const dz=Math.abs(item.position.z-hero.position.z);
     const itemRadius=item.userData.type==='icicle'?.48:item.userData.type==='cactus'?.52:.43;
     if(dx<.9+itemRadius&&dz<.72+itemRadius&&dy>-1.45-itemRadius&&dy<1.95+itemRadius){
       const type=item.userData.type;
-      if(type==='cactus'){slowTimer=5;burstEffect(type,item.position.x,item.position.y,item.position.z);showScorePopup('ЗАМЕДЛЕНИЕ',item.position.x,item.position.y+1.05,item.position.z);reactToPickup(type);}
+      if(type==='cactus'){slowTimer=5;burstEffect(type,item.position.x,item.position.y,item.position.z);showStatusPopup('ЗАМЕДЛЕНИЕ','СКОРОСТЬ СНИЖЕНА • 5 СЕКУНД',hero.position.x,heroY+3.15,hero.position.z);reactToPickup(type);}
       else{const points=type==='gift'?15:type==='mandarin'?10:-20;score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);burstEffect(type,item.position.x,item.position.y,item.position.z);showScorePopup(points,item.position.x,item.position.y+1.05,item.position.z);reactToPickup(type);}
       scene.remove(item);disposeTransientObject(item);items.splice(i,1);continue;
     }
