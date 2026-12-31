@@ -2810,7 +2810,7 @@ const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div 
 host.appendChild(hud);
 const overlay=document.createElement('div');overlay.className='game-overlay';overlay.innerHTML='<div class="overlay-panel"><div class="overlay-kicker">ЗИМНИЙ ДВОР</div><h1 id="overlay-title">Новогодняя история</h1><p id="overlay-text">Выбери персонажа и отправляйся собирать подарки!</p><div class="character-picker" id="character-picker" hidden><button class="character-choice selected" data-character="nikitka"><span class="character-preview nikitka-preview">Н</span><strong>Никитка</strong><small>Белая рубашка, галстук и чёрные брюки</small></button><button class="character-choice" data-character="milanka"><span class="character-preview milanka-preview">М</span><strong>Миланка</strong><small>Розовый кардиган, очки и светлая юбка</small></button></div><button class="touch-btn secondary-action" id="choose-character">Выбор персонажа</button><button class="touch-btn primary-action" id="overlay-action">Играть</button><button class="touch-btn menu-action" id="exit-menu" hidden>Выйти в меню</button></div></div>';
 host.appendChild(overlay);
-const controls=document.createElement('div');controls.id='controls';controls.innerHTML='<div class="control-pad"><button class="touch-btn control-btn" data-key="left" aria-label="Влево">‹</button><button class="touch-btn control-btn" data-key="right" aria-label="Вправо">›</button></div><button class="touch-btn control-btn jump-btn" data-key="jump" aria-label="Прыжок">↑</button>';host.appendChild(controls);
+const controls=document.createElement('div');controls.id='controls';controls.innerHTML='<div class="control-pad"><button class="touch-btn control-btn" data-key="left" aria-label="Влево">‹</button><button class="touch-btn control-btn" data-key="right" aria-label="Вправо">›</button></div><div class="action-pad"><button class="touch-btn control-btn crouch-btn" data-key="crouch" aria-label="Присесть">↓</button><button class="touch-btn control-btn jump-btn" data-key="jump" aria-label="Прыжок">↑</button></div>';host.appendChild(controls);
 const scoreNode=hud.querySelector('#score');
 const scoreRemainingNode=hud.querySelector('#score-remaining');
 const livesNode=hud.querySelector('#lives');
@@ -2989,9 +2989,11 @@ function setGameState(next){
   gameState=next;staticFrameRendered=false;
   pauseButton.hidden=next==='dead'||next==='won';
   if(next!=='running'){
+    if(backgroundMusic&&!backgroundMusic.paused)backgroundMusic.pause();
     if(boar?.runSound){stopQuietMovementLoop(boar.runSound);boar.runSound=null;}
     if(poleActor?.rollSound){stopQuietMovementLoop(poleActor.rollSound);poleActor.rollSound=null;}
   }else if(!wasRunning){
+    startBackgroundMusic();
     if(boar&&!boar.runSound)boar.runSound=createQuietMovementLoop('boar');
     if(poleActor&&!poleActor.arrived&&!poleActor.rollSound)poleActor.rollSound=createQuietMovementLoop('pole');
     if(poleActor&&poleActor.returning&&!poleActor.rollSound)poleActor.rollSound=createQuietMovementLoop('pole');
@@ -3029,10 +3031,42 @@ function setGameState(next){
 }
 let gameAudioContext=null;
 function unlockGameAudio(){
+  startBackgroundMusic();
   const AudioContextClass=window.AudioContext||window.webkitAudioContext;
   if(!AudioContextClass)return;
   if(!gameAudioContext)gameAudioContext=new AudioContextClass();
   if(gameAudioContext.state==='suspended')gameAudioContext.resume().catch(()=>{});
+}
+let backgroundMusic=null;
+const backgroundTracks=[
+  '/art/SQWOZ%20BAB%20-%20%D0%9A%D0%A3%D0%9F%D0%95%D0%A0%20(hitmos.fm).mp3',
+  '/art/SQWOZ%20BAB,%20Satyr%20-%20%D0%A1%D0%9A%D0%98%D0%9D%D0%AC%20%D0%9D%D0%9E%D0%96%D0%9A%D0%98%20(hitmos.fm).mp3',
+  '/art/Ivanzolo2004%20-%20%D0%91%D0%B0%D0%BE%D0%B1%D0%B0%D0%B1%20(hitmos.fm).mp3',
+  '/art/Ivanzolo2004%20-%20%D0%9C%D0%B0%D1%80%D0%B0%D0%B1%D1%83%20(hitmos.fm).mp3',
+  '/art/Gazan%20-%2067%20(hitmos.fm).mp3'
+];
+let backgroundTrackOrder=[],backgroundTrackIndex=0;
+function startBackgroundMusic(){
+  if(!backgroundMusic){
+    backgroundMusic=new Audio();
+    backgroundMusic.volume=.27;
+    backgroundMusic.addEventListener('ended',playNextBackgroundTrack);
+  }
+  if(backgroundMusic.paused&&!backgroundMusic.src)playNextBackgroundTrack();
+  else if(backgroundMusic.paused)backgroundMusic.play().catch(()=>{});
+}
+function playNextBackgroundTrack(){
+  if(!backgroundMusic)return;
+  if(backgroundTrackIndex>=backgroundTrackOrder.length){
+    backgroundTrackOrder=backgroundTracks.slice();
+    for(let i=backgroundTrackOrder.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [backgroundTrackOrder[i],backgroundTrackOrder[j]]=[backgroundTrackOrder[j],backgroundTrackOrder[i]];
+    }
+    backgroundTrackIndex=0;
+  }
+  backgroundMusic.src=backgroundTrackOrder[backgroundTrackIndex++];
+  backgroundMusic.play().catch(()=>{});
 }
 function createQuietMovementLoop(kind){
   if(!gameAudioContext||gameAudioContext.state!=='running')return null;
@@ -3433,9 +3467,9 @@ function updatePetrykEvent(dt,roadScreenLimit){
       const flyPast=Math.random()<.34;
       const flightTime=THREE.MathUtils.randFloat(event.isTop?.92:.62,event.isTop?1.48:1.12);
       const target=new THREE.Vector3(
-        hero.position.x+(flyPast?throwDirection*THREE.MathUtils.randFloat(2.0,3.1):THREE.MathUtils.randFloat(-1.05,1.05)),
-        heroY+(flyPast?THREE.MathUtils.randFloat(2.15,2.85):THREE.MathUtils.randFloat(.95,1.45)),
-        hero.position.z+THREE.MathUtils.randFloat(-.42,.42)
+        hero.position.x+THREE.MathUtils.randFloat(-.12,.12),
+        heroY+1.32,
+        hero.position.z+THREE.MathUtils.randFloat(-.10,.10)
       );
       const gravity=9.8;
       const velocity=target.sub(worldPosition).multiplyScalar(1/flightTime);
@@ -3485,9 +3519,9 @@ function updatePetrykProjectiles(dt,roadScreenLimit){
     projectile.mesh.rotation.z+=dt*1.7;
 
     const dx=Math.abs(projectile.mesh.position.x-hero.position.x);
-    const dy=projectile.mesh.position.y-(heroY+1.2);
+    const dy=projectile.mesh.position.y-(heroY+1.32);
     const dz=Math.abs(projectile.mesh.position.z-hero.position.z);
-    if(!projectile.hit&&dx<.72&&dz<.78&&dy>-.78&&dy<1.02){
+    if(!projectile.hit&&!isCrouching&&dx<.92&&dz<.88&&dy>-.82&&dy<.92){
       projectile.hit=true;
       loseLife();
       playCartoonImpactSound();
@@ -4062,16 +4096,17 @@ let controlsReversedTimer=0,fizzyEffectTimer=0,fizzyEffectVisual=null,spawnInter
 const footprints=[];
 const movingFootprintGeometry=new THREE.CircleGeometry(.105,12);
 sharedGeometrySet.add(movingFootprintGeometry);
-const held={left:false,right:false};
+const held={left:false,right:false,crouch:false};
 const keys={};
+let isCrouching=false;
 function clearInputState(){
-  held.left=false;held.right=false;jumpWasDown=false;
+  held.left=false;held.right=false;held.crouch=false;isCrouching=false;jumpWasDown=false;
   for(const key of Object.keys(keys))keys[key]=false;
 }
 window.addEventListener('keydown',e=>{
   if(gameState!=='running')return;
   keys[e.code]=true;
-  if(['ArrowLeft','ArrowRight','ArrowUp','Space'].includes(e.code))e.preventDefault();
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyS'].includes(e.code))e.preventDefault();
 });
 window.addEventListener('keyup',e=>{keys[e.code]=false;});
 window.addEventListener('blur',clearInputState);
@@ -4081,7 +4116,7 @@ controls.querySelectorAll('button').forEach(btn=>{
     e.preventDefault();
     if(gameState!=='running')return;
     try{btn.setPointerCapture(e.pointerId);}catch{}
-    if(k==='jump'){if(boarHitTimer<=0&&poleSitTimer<=0&&heroY<=.01)jumpVelocity=7.4;}else held[k]=true;
+    if(k==='jump'){if(boarHitTimer<=0&&poleSitTimer<=0&&heroY<=.01&&!isCrouching)jumpVelocity=7.4;}else held[k]=true;
     btn.classList.add('pressed');
   };
   const up=e=>{
@@ -4606,6 +4641,7 @@ function animate(){
   const left=inverted?physicalRight:physicalLeft;
   const right=inverted?physicalLeft:physicalRight;
   const jumpDown=keys.Space||keys.ArrowUp||keys.KeyW;
+  isCrouching=!!(held.crouch||keys.ArrowDown||keys.KeyS)&&heroY<=.03;
   move=(right?1:0)-(left?1:0);
   controlsReversedTimer=Math.max(0,controlsReversedTimer-dt);
   updateFizzyEffectVisual(dt);
@@ -4632,6 +4668,7 @@ function animate(){
   landingTimer=Math.max(0,landingTimer-dt);
   jumpPoseTimer=Math.max(0,jumpPoseTimer-dt);
   hero.position.y=heroY;
+  hero.scale.y=1.13*(isCrouching?.58:1);
   updateSlowTimerVisual(dt);
   const run=boarHitTimer<=0&&poleSitTimer<=0&&Math.abs(move)>.1&&heroY<.03;
   const gait=run?elapsed*10.2:elapsed*1.65;
@@ -4914,10 +4951,10 @@ function animate(){
     }
     if(!item||!item.userData){items.splice(i,1);continue;}
     const dx=Math.abs(item.position.x-hero.position.x);
-    const dy=item.position.y-(heroY+1.45);
+    const dy=item.position.y-(heroY+1.72);
     const dz=Math.abs(item.position.z-hero.position.z);
     const itemRadius=item.userData.type==='icicle'?.48:item.userData.type==='cactus'?.52:item.userData.type==='alarm'?.55:item.userData.type==='soda'?.50:item.userData.type==='sushi'?.50:item.userData.type==='nuggets'?.50:.43;
-    if(dx<.46+itemRadius*.58&&dz<.38+itemRadius*.58&&dy>-.68-itemRadius*.55&&dy<.64+itemRadius*.55){
+    if(dx<.62+itemRadius*.62&&dz<.48+itemRadius*.62&&dy>-.92-itemRadius*.58&&dy<.92+itemRadius*.58){
       const type=item.userData.type;
       if(type==='cactus'){slowTimer+=3.5;slowSource='cactus';cactusSlowActive=true;attachStuckCactus();setHeroTint(0x43c96b,1);burstEffect(type,item.position.x,item.position.y,item.position.z);reactToPickup(type);playCactusVoice();}
       else{
