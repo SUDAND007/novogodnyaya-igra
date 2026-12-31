@@ -13,7 +13,7 @@ if (!host) throw new Error('В index.html не найден контейнер #
 host.dataset.bootState = 'module-loaded';
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x82c9f2);
-scene.fog = new THREE.Fog(0xa9d9f4, 72, 175);
+scene.fog = new THREE.Fog(0x91b6cf, 112, 265);
 
 const camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.1, 240);
 camera.position.set(0, 7.6, 19.5);
@@ -24,10 +24,10 @@ camera.lookAt(0, 3.4, 0);
 const skyGeometry=new THREE.SphereGeometry(180,40,24);
 const skyMaterial=new THREE.ShaderMaterial({
   uniforms:{
-    horizonColor:{value:new THREE.Color(0xbde4f5)},
-    midColor:{value:new THREE.Color(0x65b3e8)},
-    topColor:{value:new THREE.Color(0x2165ad)},
-    warmHaze:{value:new THREE.Color(0xffe6c6)}
+    horizonColor:{value:new THREE.Color(0x9dbbd0)}, 
+    midColor:{value:new THREE.Color(0x4e8fb9)}, 
+    topColor:{value:new THREE.Color(0x1b4778)}, 
+    warmHaze:{value:new THREE.Color(0xc5d5df)}
   },
   vertexShader:`
     varying float vHeight;
@@ -47,7 +47,7 @@ const skyMaterial=new THREE.ShaderMaterial({
       vec3 color=mix(horizonColor,midColor,smoothstep(.04,.52,h));
       color=mix(color,topColor,smoothstep(.48,1.0,h));
       float glow=exp(-pow((h-.42)*12.0,2.0));
-      color=mix(color,warmHaze,glow*.19);
+      color=mix(color,warmHaze,glow*.07);
       gl_FragColor=vec4(color,1.0);
     }
   `,
@@ -65,8 +65,8 @@ scene.add(skyDome);
 // Puffy low-poly clouds are instanced into two layers, so the sky gains depth
 // without adding a separate draw call for every cloud lobe.
 const cloudGeometry=new THREE.SphereGeometry(1,18,12);
-const cloudWhite=new THREE.MeshStandardMaterial({color:0xf6fbff,roughness:.98});
-const cloudShade=new THREE.MeshStandardMaterial({color:0xd8eaf3,roughness:.98});
+const cloudWhite=new THREE.MeshStandardMaterial({color:0xe5eef5,roughness:.98});
+const cloudShade=new THREE.MeshStandardMaterial({color:0xb8cbd9,roughness:.98});
 const cloudMainInstances=[],cloudShadeInstances=[];
 function addSoftCloud(cx,cy,cz,scale){
   const main=[
@@ -122,17 +122,17 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.06;
 host.appendChild(renderer.domElement);
 host.dataset.bootState = 'renderer-created';
 // Subtle cinematic finish: restrained bloom on lamps/windows plus a soft edge vignette.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .065, .18, .97);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .035, .14, .98);
 composer.addPass(bloomPass);
 const vignettePass = new ShaderPass(VignetteShader);
 vignettePass.uniforms.offset.value = .96;
-vignettePass.uniforms.darkness.value = .025;
+vignettePass.uniforms.darkness.value = .045;
 composer.addPass(vignettePass);
 // Final output stage applies the renderer's ACES tone mapping and sRGB conversion.
 composer.addPass(new OutputPass());
@@ -143,10 +143,10 @@ if(renderer.capabilities.isWebGL2){
   composer.renderTarget2.samples=samples;
 }
 
-const hemi = new THREE.HemisphereLight(0xf4fbff, 0x8097a4, 2.7);
+const hemi = new THREE.HemisphereLight(0xdceaf4, 0x70879a, 2.25);
 scene.add(hemi);
-scene.add(new THREE.AmbientLight(0xffffff,.68));
-const sun = new THREE.DirectionalLight(0xfff3df, 2.65);
+scene.add(new THREE.AmbientLight(0xdce8f1,.48));
+const sun = new THREE.DirectionalLight(0xdceaff, 2.25);
 sun.position.set(-5, 12, 7);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048);
@@ -159,12 +159,12 @@ sun.shadow.bias = -0.0002;
 sun.shadow.autoUpdate = false;
 sun.shadow.needsUpdate = true;
 scene.add(sun);
-const fill = new THREE.DirectionalLight(0xc8eaff, 1.65);
+const fill = new THREE.DirectionalLight(0x9fc9e8, 1.15);
 fill.position.set(7,5,-8); scene.add(fill);
 
 const mat = (color, roughness=.8, metalness=0) => new THREE.MeshStandardMaterial({color,roughness,metalness});
-const snowMat = mat(0xf5f9ff);
-const darkSnowMat = mat(0xd4e7f2);
+const snowMat = mat(0xe4edf4);
+const darkSnowMat = mat(0xc1d4e1);
 const woodMat = mat(0x8b6d52);
 const benchGreenMat = mat(0x28a45d);
 const wallMat = mat(0x31566e);
