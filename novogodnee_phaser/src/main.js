@@ -2869,7 +2869,7 @@ characterPicker.querySelectorAll('[data-character]').forEach(button=>{
     characterPicker.hidden=true;chooseCharacterButton.textContent='Выбор персонажа';
   });
 });
-let gameState='ready',staticFrameRendered=false;
+let gameState='ready',staticFrameRendered=false,gameIntro=null;
 
 // A complete day/night loop: midday -> dusk -> night -> dawn -> midday.
 // A full cycle lasts four minutes, giving daylight and night a little more time.
@@ -3022,7 +3022,7 @@ function updateDayNight(nowSeconds){
 function setGameState(next){
   const wasRunning=gameState==='running';
   gameState=next;staticFrameRendered=false;
-  pauseButton.hidden=next==='dead'||next==='won';
+  pauseButton.hidden=next==='dead'||next==='won'||next==='intro';
   if(next!=='running'){
     if(backgroundMusic&&!backgroundMusic.paused)backgroundMusic.pause();
     if(boar?.runSound){stopQuietMovementLoop(boar.runSound);boar.runSound=null;}
@@ -3033,7 +3033,7 @@ function setGameState(next){
     if(poleActor&&!poleActor.arrived&&!poleActor.rollSound)poleActor.rollSound=createQuietMovementLoop('pole');
     if(poleActor&&poleActor.returning&&!poleActor.rollSound)poleActor.rollSound=createQuietMovementLoop('pole');
   }
-  overlay.classList.toggle('visible',next!=='running');
+  overlay.classList.toggle('visible',next!=='running'&&next!=='intro');
   pauseButton.textContent=next==='paused'?'▶ Продолжить':'Ⅱ Пауза';
   chooseCharacterButton.hidden=next!=='ready';
   chooseCharacterButton.style.display=next==='ready'?'':'none';
@@ -3109,7 +3109,7 @@ function shuffleBackgroundTracks(){
 function startBackgroundMusic(){
   if(!backgroundMusic){
     backgroundMusic=new Audio();
-    backgroundMusic.volume=.10;
+    backgroundMusic.volume=.075;
     backgroundMusic.addEventListener('ended',playNextBackgroundTrack);
   }
   if(backgroundMusic.paused&&!backgroundMusic.src)playNextBackgroundTrack();
@@ -3434,7 +3434,7 @@ function getPetrykAudio(){
     // MP3 version of the short "Петрик, капусточка!" meme sound.
     petrykOriginalAudio=new Audio('/art/patrik-kapustochka.mp3');
     petrykOriginalAudio.preload='auto';
-    petrykOriginalAudio.volume=1;
+    petrykOriginalAudio.volume=.42;
     petrykOriginalAudio.muted=false;
     petrykOriginalAudio.playsInline=true;
     petrykOriginalAudio.addEventListener('ended',()=>{petrykAudioWantsToPlay=false;});
@@ -3490,7 +3490,7 @@ function playPetrykCall(){
   const audio=getPetrykAudio();
   petrykAudioWantsToPlay=true;
   audio.pause();
-  audio.volume=1;
+  audio.volume=.42;
   audio.muted=false;
   try{audio.currentTime=0;}catch{}
   try{
@@ -3527,23 +3527,31 @@ function playCabbageThrowSound(){
   noise.connect(filter);filter.connect(gain);gain.connect(getGameSfxOutput());noise.start(now);
 }
 function startPetrykEvent(roadScreenLimit){
-  // Four random entrances: ground level from either side or either upper corner.
-  const fromLeft=Math.random()<.5;
-  const direction=fromLeft?1:-1;
-  const isTop=Math.random()<.5;
-  const rabbit=createPetrykRabbit(direction);
-  const spawnZ=3.98;
-  let startX,targetX,startY=0,targetY=0;
+  // Every visit gets a fresh random entry point around the visible play area:
+  // anywhere along the upper edge, or either ground-level side of the road.
+  const isTop=Math.random()<.52;
+  const spawnZ=THREE.MathUtils.randFloat(3.45,4.85);
+  camera.updateMatrixWorld(true);
+  let direction,startX,targetX,startY=0,targetY=0;
   if(isTop){
-    camera.updateMatrixWorld(true);
-    const edge=pointOnSpawnPlane(fromLeft?-1.12:1.12,.48,spawnZ);
-    const inside=pointOnSpawnPlane(fromLeft?-.78:.78,.48,spawnZ);
+    const edgeNdcX=THREE.MathUtils.randFloat(-.92,.92);
+    direction=Math.abs(edgeNdcX)<.12?(Math.random()<.5?1:-1):(edgeNdcX<0?1:-1);
+    const targetNdcX=THREE.MathUtils.clamp(
+      edgeNdcX+direction*THREE.MathUtils.randFloat(.16,.30),-.82,.82
+    );
+    const edge=pointOnSpawnPlane(edgeNdcX,.99,spawnZ);
+    const inside=pointOnSpawnPlane(targetNdcX,THREE.MathUtils.randFloat(.48,.62),spawnZ);
     startX=edge.x;targetX=inside.x;
     startY=edge.y;targetY=inside.y;
   }else{
-    startX=fromLeft?-(roadScreenLimit+1.45):(roadScreenLimit+1.45);
-    targetX=fromLeft?-(roadScreenLimit-1.85):(roadScreenLimit-1.85);
+    const fromLeft=Math.random()<.5;
+    direction=fromLeft?1:-1;
+    const groundNdcY=new THREE.Vector3(0,0,spawnZ).project(camera).y;
+    const edge=pointOnSpawnPlane(fromLeft?-1.12:1.12,groundNdcY,spawnZ);
+    const inside=pointOnSpawnPlane(fromLeft?-.78:.78,groundNdcY,spawnZ);
+    startX=edge.x;targetX=inside.x;
   }
+  const rabbit=createPetrykRabbit(direction);
   rabbit.root.position.set(startX,startY,spawnZ);
   scene.add(rabbit.root);
   petrykEvent={...rabbit,direction,startX,targetX,startY,targetY,isTop,phase:'enter',age:0,voicePlayed:false};
@@ -3666,6 +3674,7 @@ function updatePetrykProjectiles(dt,roadScreenLimit){
 }
 function clearPetrykEvent(){
   if(!petrykEvent)return;
+  stopPetrykCall();
   scene.remove(petrykEvent.root);disposeTransientObject(petrykEvent.root);petrykEvent=null;
 }
 function clearPetrykProjectiles(){
@@ -4167,8 +4176,9 @@ function playCactusVoice(){
 let scoreCelebration=null,scoreCelebrationTriggered=false;
 overlayAction.addEventListener('click',()=>{
   unlockGameAudio();
-  if(gameState==='ready'||gameState==='paused')setGameState('running');
-  else if(gameState==='won'||gameState==='dead'){resetGameRun();setGameState('running');}
+  if(gameState==='ready')beginGameIntro();
+  else if(gameState==='paused')setGameState('running');
+  else if(gameState==='won'||gameState==='dead')beginGameIntro();
 });
 pauseButton.addEventListener('click',()=>{
   if(gameState==='running')setGameState('paused');
@@ -4278,6 +4288,7 @@ window.addEventListener('resize',resize);new ResizeObserver(resize).observe(host
 const clock=new THREE.Clock();
 let landingTimer=0,jumpPoseTimer=0,jumpWasDown=false;
 function resetGameRun(){
+  gameIntro=null;
   for(const item of items){scene.remove(item);disposeTransientObject(item);}
   items.length=0;
   clearAnimalCharacters();
@@ -4323,6 +4334,103 @@ function resetGameRun(){
   setFaceExpression('neutral');
   shadow.position.set(0,.015,4);shadow.scale.setScalar(1);shadow.material.opacity=.2;
   spawn();spawn();
+}
+function beginGameIntro(){
+  resetGameRun();
+  clearInputState();
+  hero.visible=true;
+  hero.position.set(7.82,1.19,-8.72);
+  hero.rotation.set(0,0,0);
+  heroY=0;move=0;isCrouching=false;
+  introDoorPivot.rotation.set(0,0,0);
+  shadow.position.set(hero.position.x,.015,hero.position.z);
+  shadow.material.opacity=.16;
+  const stairPoints=[];
+  for(let stairIndex=10;stairIndex>=0;stairIndex--){
+    stairPoints.push(new THREE.Vector3(
+      10.05-stairIndex*.245,
+      .13+stairIndex*.095+.11,
+      -7.55
+    ));
+  }
+  const roadCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(10.05,.24,-7.55),
+    new THREE.Vector3(9.55,.02,-5.55),
+    new THREE.Vector3(8.05,0,-2.85),
+    new THREE.Vector3(5.15,0,-.15),
+    new THREE.Vector3(2.45,0,2.25),
+    new THREE.Vector3(0,0,4)
+  ],false,'centripetal',.5);
+  gameIntro={phase:'doorOpen',time:0,stairPoints,roadCurve,doorOpenAngle:-1.36};
+  setGameState('intro');
+}
+function updateIntroRunPose(dt,phaseTime){
+  const gait=phaseTime*14.5;
+  legs[0].rotation.x=THREE.MathUtils.lerp(legs[0].rotation.x,Math.sin(gait)*.52,Math.min(1,dt*15));
+  legs[1].rotation.x=THREE.MathUtils.lerp(legs[1].rotation.x,-Math.sin(gait)*.52,Math.min(1,dt*15));
+  arms[0].rotation.x=THREE.MathUtils.lerp(arms[0].rotation.x,-Math.sin(gait)*.28,Math.min(1,dt*12));
+  arms[1].rotation.x=THREE.MathUtils.lerp(arms[1].rotation.x,Math.sin(gait)*.28,Math.min(1,dt*12));
+  arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,-.08,Math.min(1,dt*9));
+  arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,.08,Math.min(1,dt*9));
+  torso.position.y=1.12+Math.abs(Math.sin(gait*2))*.045;
+  torso.rotation.x=THREE.MathUtils.lerp(torso.rotation.x,-.045,Math.min(1,dt*8));
+  head.rotation.x=THREE.MathUtils.lerp(head.rotation.x,-.035,Math.min(1,dt*8));
+}
+function updateGameIntro(dt){
+  if(!gameIntro)return;
+  const intro=gameIntro;
+  intro.time+=dt;
+  const smooth=t=>{const p=THREE.MathUtils.clamp(t,0,1);return p*p*(3-2*p);};
+  if(intro.phase==='doorOpen'){
+    const p=smooth(intro.time/.72);
+    introDoorPivot.rotation.y=intro.doorOpenAngle*p;
+    if(p>=1){intro.phase='doorExit';intro.time=0;}
+  }else if(intro.phase==='doorExit'){
+    const p=smooth(intro.time/.62);
+    hero.position.set(
+      THREE.MathUtils.lerp(7.82,7.60,p),
+      1.19,
+      THREE.MathUtils.lerp(-8.72,-7.55,p)
+    );
+    hero.rotation.y=THREE.MathUtils.lerp(hero.rotation.y,0,Math.min(1,dt*10));
+    updateIntroRunPose(dt,intro.time);
+    if(p>=1){intro.phase='stairs';intro.time=0;}
+  }else if(intro.phase==='stairs'){
+    const progress=THREE.MathUtils.clamp(intro.time/1.72,0,1);
+    const segmentPosition=progress*(intro.stairPoints.length-1);
+    const index=Math.min(intro.stairPoints.length-2,Math.floor(segmentPosition));
+    const localT=progress>=1?1:segmentPosition-index;
+    hero.position.lerpVectors(intro.stairPoints[index],intro.stairPoints[index+1],localT);
+    hero.rotation.y=THREE.MathUtils.lerp(hero.rotation.y,Math.PI/2,Math.min(1,dt*10));
+    updateIntroRunPose(dt,intro.time);
+    if(progress>=1){intro.phase='roadRun';intro.time=0;}
+  }else if(intro.phase==='roadRun'){
+    const progress=THREE.MathUtils.clamp(intro.time/2.62,0,1);
+    hero.position.copy(intro.roadCurve.getPoint(smooth(progress)));
+    hero.position.y=Math.max(0,hero.position.y);
+    const tangent=intro.roadCurve.getTangent(smooth(progress));
+    const facing=Math.atan2(tangent.x,tangent.z);
+    hero.rotation.y=THREE.MathUtils.lerp(hero.rotation.y,facing,Math.min(1,dt*9));
+    const closeProgress=smooth((intro.time-.18)/.62);
+    introDoorPivot.rotation.y=THREE.MathUtils.lerp(intro.doorOpenAngle,0,closeProgress);
+    updateIntroRunPose(dt,intro.time);
+    if(progress>=1){
+      introDoorPivot.rotation.y=0;
+      hero.position.set(0,0,4);
+      hero.rotation.set(0,0,0);
+      torso.position.y=1.12;torso.rotation.set(0,0,0);
+      head.rotation.set(0,0,0);
+      legs.forEach(part=>part.rotation.set(0,0,0));
+      arms.forEach(part=>part.rotation.set(0,0,0));
+      shadow.position.set(0,.015,4);shadow.material.opacity=.2;
+      gameIntro=null;
+      setGameState('running');
+      return;
+    }
+  }
+  shadow.position.x=hero.position.x;
+  shadow.position.z=hero.position.z;
+  shadow.material.opacity=.16;
 }
 let returningToMenu=false;
 function createBoar(direction,roadLimit){
@@ -4741,6 +4849,13 @@ function animate(){
   // Sky details keep moving on the menu and during pause as well as in active play.
   updateDayNight(performance.now()/1000);
   updateCloudMotion(Math.min(rawDt,.05));
+  if(gameState==='intro'){
+    updateGameIntro(Math.min(rawDt,.04));
+    composer.render();
+    host.dataset.renderReady='1';
+    host.dataset.bootState='first-frame-rendered';
+    return;
+  }
   if(gameState!=='running'){
     composer.render();
     host.dataset.renderReady = '1';
