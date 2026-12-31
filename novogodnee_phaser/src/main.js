@@ -866,7 +866,7 @@ function makePathRibbon(cx,cz,width,length,axis='z'){
       const px=axis==='z'?side*(width*.49+wobble):along;
       const pz=axis==='z'?along:side*(width*.49+wobble);
       pathEdgeInstances.push({
-        position:[cx+px,.018+.022,cz+pz],
+        group,position:[px,.022,pz],
         scale:[axis==='z'?.62:1.5,.12,axis==='z'?1.5:.62]
       });
     }
@@ -877,7 +877,7 @@ function makePathRibbon(cx,cz,width,length,axis='z'){
       const x=axis==='z'?side*.22:along+(side===1?.12:0);
       const z=axis==='z'?along+(side===1?.12:0):side*.22;
       pathFootprintInstances.push({
-        position:[cx+x,.018+.027,cz+z],
+        group,position:[x,.027,z],
         scale:[.72,1.28,1],
         rotation:[-Math.PI/2,0,0]
       });
@@ -896,7 +896,9 @@ function buildPathDetailInstances(){
     helper.position.set(...item.position);
     helper.rotation.set(0,0,0);
     helper.scale.set(...item.scale);
-    helper.updateMatrix();edges.setMatrixAt(index,helper.matrix);
+    helper.updateMatrix();
+    const worldMatrix=item.group.matrixWorld.clone().multiply(helper.matrix);
+    edges.setMatrixAt(index,worldMatrix);
   });
   edges.instanceMatrix.needsUpdate=true;
   if(pathEdgeInstances.length)scene.add(edges);
@@ -909,7 +911,9 @@ function buildPathDetailInstances(){
     helper.position.set(...item.position);
     helper.rotation.set(...item.rotation);
     helper.scale.set(...item.scale);
-    helper.updateMatrix();prints.setMatrixAt(index,helper.matrix);
+    helper.updateMatrix();
+    const worldMatrix=item.group.matrixWorld.clone().multiply(helper.matrix);
+    prints.setMatrixAt(index,worldMatrix);
   });
   prints.instanceMatrix.needsUpdate=true;
   if(pathFootprintInstances.length)scene.add(prints);
@@ -917,7 +921,6 @@ function buildPathDetailInstances(){
 for(const x of [-12.64,-5.29,2.06])makePathRibbon(x,-8.45,1.85,4.9,'z');
 makePathRibbon(0,-8.65,15.7,1.8,'x');
 const rightApproach=makePathRibbon(10.05,-3.6,1.75,7.9,'z');
-buildPathDetailInstances();
 
 // Cars are parked on the snowy strip to the left of the central path, clear of road and walkway.
 function parkedCar(x,z,color){
@@ -1167,6 +1170,10 @@ nexia.position.set(10.4,0,-6.4);
 rightApproach.position.x-=5.29;
 // The right staircase approach follows the shifted stair foot instead of remaining by the old position.
 scene.children.find(o=>o.isMesh && Math.abs(o.position.x-9.25)<.02 && Math.abs(o.position.z+3.6)<.02)?.position && (scene.children.find(o=>o.isMesh && Math.abs(o.position.x-9.25)<.02 && Math.abs(o.position.z+3.6)<.02).position.x-=5.29);
+// Update path-parent world transforms after all courtyard alignment offsets, then bake
+// the edge snow and bootprints into instanced meshes at their final positions.
+scene.updateMatrixWorld(true);
+buildPathDetailInstances();
  // Removed the stray rectangular block in front of the staircase and the second row of chunky snow mounds.
 
 const lampGroup=new THREE.Group(); lampGroup.position.set(-5.4,0,6.15); scene.add(lampGroup);
