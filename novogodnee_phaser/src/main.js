@@ -577,9 +577,9 @@ flushApartmentWindowBatches();
 // cannot light nearby snow or the facade, so these restrained local sources do that work.
 const windowLightSources=[];
 for(const [x,y,color,intensity] of [
-  [-7.12,2.27,0xffc77d,58],[-1.02,2.27,0x8acfff,42],[7.10,2.27,0xffc77d,58],
-  [-5.08,5.71,0xffc77d,52],[1.02,5.71,0x8acfff,44],[9.13,7.43,0xffc77d,48],
-  [-3.05,7.43,0xffc77d,46]
+  [-7.12,2.87,0xffc77d,58],[-1.02,2.87,0x8acfff,42],[7.10,2.87,0xffc77d,58],
+  [-5.08,6.31,0xffc77d,52],[1.02,6.31,0x8acfff,44],[9.13,8.03,0xffc77d,48],
+  [-3.05,8.03,0xffc77d,46]
 ]){
   const light=new THREE.PointLight(color,0,8.5,2);
   light.position.set(x,y,2.05);
