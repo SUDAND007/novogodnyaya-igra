@@ -675,38 +675,6 @@ const mountain = new THREE.Mesh(
 mountain.position.set(0, 0, -31.5);
 mountain.receiveShadow = true;
 scene.add(mountain);
-const farMountainShape=new THREE.Shape();
-farMountainShape.moveTo(-64,5.36);
-farMountainShape.lineTo(-64,11.0);
-farMountainShape.lineTo(-53,9.2);
-farMountainShape.lineTo(-43,13.2);
-farMountainShape.lineTo(-33,15.8);
-farMountainShape.lineTo(-23,10.1);
-farMountainShape.lineTo(-12,12.2);
-farMountainShape.lineTo(-1,8.7);
-farMountainShape.lineTo(10,12.6);
-farMountainShape.lineTo(21,16.1);
-farMountainShape.lineTo(31,10.4);
-farMountainShape.lineTo(42,14.0);
-farMountainShape.lineTo(53,9.4);
-farMountainShape.lineTo(64,11.3);
-farMountainShape.lineTo(64,5.36);
-farMountainShape.closePath();
-const farMountain=new THREE.Mesh(new THREE.ExtrudeGeometry(farMountainShape,{depth:.55,bevelEnabled:false}),mat(0x748fa5,.98));
-farMountain.position.set(0,0,-51.8);farMountain.receiveShadow=true;scene.add(farMountain);
-const farSnowMat=mat(0xdce9ef,.96);
-for(const [peakX,peakY,spread] of [[-43,13.2,3.8],[-33,15.8,4.2],[21,16.1,4.5],[42,14.0,3.8]]){
-  const capShape=new THREE.Shape();
-  capShape.moveTo(peakX-spread,peakY-1.35);
-  capShape.lineTo(peakX-.8,peakY-.12);
-  capShape.lineTo(peakX+.35,peakY-.75);
-  capShape.lineTo(peakX+spread,peakY-1.55);
-  capShape.lineTo(peakX+spread*.55,peakY-1.05);
-  capShape.lineTo(peakX,peakY-1.62);
-  capShape.closePath();
-  const cap=new THREE.Mesh(new THREE.ShapeGeometry(capShape),farSnowMat);
-  cap.position.z=-51.20;scene.add(cap);
-}
 // The road is a continuous horizontal strip across the raised mountain ridge.
 box(84, .2, 2.0, mat(0x91a6ae), 0, 5.38, -22.7);
 box(84, .12, .16, mat(0xd7e2e4), 0, 5.51, -21.68);
@@ -714,15 +682,11 @@ box(84, .12, .16, mat(0xd7e2e4), 0, 5.51, -23.72);
 for (let x = -40; x < 41; x += 4.5) {
   box(2.2, .025, .09, mat(0xf4efdf), x, 5.49, -22.7);
 }
-// A unified far-town collection keeps the entire skyline and village readable and light to render.
-const distantTown=new THREE.Group();
-distantTown.name='DistantTownAndSkyline';
-scene.add(distantTown);
 // Detached houses stand beyond the road, with the forest farther behind them.
 function distantHouse(x, z, width, height, wallColor, roofColor) {
   const g = new THREE.Group();
   g.position.set(x, 5.55, z);
-  distantTown.add(g);
+  scene.add(g);
   const wall=mat(wallColor,.88), roofMat=mat(roofColor,.78), trim=mat(0xe4e9e9,.72);
   box(width,height,1.55,wall,0,height/2,0,g);
   // A true pitched gable roof with visible eaves, ridge and snow on both slopes.
@@ -732,32 +696,14 @@ function distantHouse(x, z, width, height, wallColor, roofColor) {
   const roof=new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape,{depth:1.82,bevelEnabled:true,bevelSegments:2,bevelSize:.035,bevelThickness:.025}),roofMat);
   roof.position.z=-.91;roof.castShadow=true;roof.receiveShadow=true;g.add(roof);
   box(width*1.28,.09,1.95,trim,0,height-.02,0,g);
-  // Two snow-loaded roof planes, fascia edges and a small attic roundel.
-  const roofSnow=mat(0xe8f1f5,.98);
-  const leftSnow=new THREE.Mesh(new RoundedBoxGeometry(width*.77,.075,1.91,3,.025),roofSnow);
-  leftSnow.position.set(-width*.275,height+.43,0);leftSnow.rotation.z=.50;g.add(leftSnow);
-  const rightSnow=new THREE.Mesh(new RoundedBoxGeometry(width*.77,.075,1.91,3,.025),roofSnow);
-  rightSnow.position.set(width*.275,height+.43,0);rightSnow.rotation.z=-.50;g.add(rightSnow);
-  box(width*.70,.06,.10,trim,-width*.30,height+.04,.96,g);
-  box(width*.70,.06,.10,trim,width*.30,height+.04,.96,g);
-  const atticFrame=new THREE.Mesh(new THREE.TorusGeometry(.20,.035,8,20),trim);
-  atticFrame.position.set(0,height+.55,.96);g.add(atticFrame);
-  const atticPane=new THREE.Mesh(new THREE.CircleGeometry(.15,20),windowMat);
-  atticPane.position.set(0,height+.55,.965);g.add(atticPane);
   // Front door, timber surround and recessed panels.
   box(.62,1.08,.075,mat(0x4c3b35),0,.55,.83,g);
   box(.72,.09,.11,trim,0,1.12,.87,g);
   box(.39,.55,.035,mat(0x705344),0,.66,.89,g);
-  box(.76,.11,.48,mat(0x667985,.62,.12),0,1.22,1.04,g);
-  box(.82,.055,.55,roofSnow,0,1.29,1.04,g);
-  for(const px of [-.34,.34])box(.055,.54,.055,trim,px,.91,1.12,g);
-  box(.84,.12,.33,mat(0x9aaab0,.8),0,.12,.84,g);
   const knob=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),mat(0xd5b46d,.32,.7));knob.position.set(.2,.52,.94);g.add(knob);
   for(const wx of [-width*.28,width*.28]){
-    box(.54,.67,.075,mat(0x394b59,.56,.12),wx,height*.56,.80,g);
-    box(.46,.59,.07,windowMat,wx,height*.56,.84,g);
-    box(.56,.07,.10,trim,wx,height*.56-.34,.89,g);
-    box(.56,.07,.10,trim,wx,height*.56+.34,.89,g);
+    box(.48,.61,.07,windowMat,wx,height*.56,.81,g);
+    box(.56,.07,.10,trim,wx,height*.56-.34,.85,g);
     box(.055,.68,.09,trim,wx-.27,height*.56,.85,g);
     box(.055,.68,.09,trim,wx+.27,height*.56,.85,g);
     box(.045,.59,.045,mat(0x586b75),wx,height*.56,.895,g);
@@ -771,21 +717,11 @@ function distantHouse(x, z, width, height, wallColor, roofColor) {
   // Chimney with a snow-covered cap.
   const chimney=new THREE.Mesh(new THREE.BoxGeometry(.27,.8,.3),mat(0x76584b));chimney.position.set(width*.32,height+.9,-.35);chimney.castShadow=true;g.add(chimney);
   box(.38,.09,.38,snowMat,width*.32,height+1.32,-.35,g);
-  // Horizontal siding, corner boards, foundation and snowy shrubs make each home distinct.
-  for(let y=.30;y<height-.18;y+=.34)box(width*.91,.018,.025,trim,0,y,.792,g);
+  // Small snow drifts along the foundation.
   for(const side of [-1,1]){
-    box(.075,height-.12,.075,trim,side*width*.48,height/2,.83,g);
-    box(.10,.18,.11,mat(0x657d84,.84),side*width*.38,.23,.90,g);
-    const shrub=new THREE.Mesh(new THREE.SphereGeometry(.31,10,7),mat(0x315b4a,.96));
-    shrub.position.set(side*width*.38,.31,.98);shrub.scale.set(1.25,.78,.9);g.add(shrub);
-    const snowCap=new THREE.Mesh(new THREE.SphereGeometry(.25,10,7),roofSnow);
-    snowCap.position.set(side*width*.38,.47,.98);snowCap.scale.set(1.24,.23,.9);g.add(snowCap);
     const drift=new THREE.Mesh(new THREE.SphereGeometry(1,10,7),snowMat);
     drift.position.set(side*width*.38,.12,.48);drift.scale.set(.55,.16,.52);g.add(drift);
   }
-  const porchLight=new THREE.Mesh(new THREE.BoxGeometry(.09,.18,.045),new THREE.MeshStandardMaterial({color:0xffd48c,emissive:0xffad48,emissiveIntensity:1.0}));
-  porchLight.position.set(-.48,1.18,.92);g.add(porchLight);
-  box(.94,.10,.55,mat(0xb7c7cd,.95),0,.055,1.20,g);
 }
 // Extend the residential street well beyond both visible map edges.
 const housePalette = [
@@ -799,58 +735,6 @@ for (let i = 0, x = -40; x <= 40; i++, x += 3.2) {
   const height = 1.85 + (i % 4) * .07;
   distantHouse(x, depth, width, height, wallColor, roofColor);
 }
-// A second skyline layer: varied apartment blocks with floor bands, balconies,
-// roof structures and individually lit windows, visible above the far tree line.
-function distantApartmentBlock(x,z,width,height,depth,wallColor,seed){
-  const g=new THREE.Group();g.position.set(x,5.50,z);distantTown.add(g);
-  const wall=mat(wallColor,.91),trim=mat(0x839ba5,.74,.08),roof=mat(0x4d6574,.78,.1);
-  box(width,height,depth,wall,0,height/2,0,g);
-  box(width+.22,.18,depth+.20,trim,0,height+.06,0,g);
-  box(width*.78,.10,depth*.76,roof,0,height+.19,-.02,g);
-  const cols=Math.max(3,Math.floor(width/1.12));
-  const rows=Math.max(4,Math.floor(height/1.48));
-  for(let row=0;row<rows;row++){
-    const wy=.92+row*1.42;
-    for(let col=0;col<cols;col++){
-      const wx=-width/2+.63+col*((width-1.26)/Math.max(1,cols-1));
-      const pattern=(row*7+col*5+seed)%15;
-      const pane=pattern<7?windowOffMat:pattern<10?windowMat:pattern===10?windowCoolMat:pattern===11?windowPinkMat:windowAmberMat;
-      box(.58,.78,.055,trim,wx,wy,.5*depth+.025,g);
-      box(.49,.68,.04,pane,wx,wy,.5*depth+.06,g);
-      box(.51,.045,.045,trim,wx,wy-.36,.5*depth+.085,g);
-      box(.045,.72,.045,trim,wx-.255,wy,.5*depth+.085,g);
-      box(.045,.72,.045,trim,wx+.255,wy,.5*depth+.085,g);
-      if((row+col+seed)%5===0){
-        box(.74,.08,.42,roof,wx,wy-.48,.5*depth+.24,g);
-        box(.66,.27,.045,trim,wx,wy-.30,.5*depth+.44,g);
-        for(const side of [-1,1])box(.035,.31,.05,trim,wx+side*.34,wy-.30,.5*depth+.44,g);
-      }
-    }
-  }
-  for(let col=0;col<=cols;col++){
-    const px=-width/2+col*(width/cols);
-    box(.035,height-.25,.045,trim,px,height/2,.5*depth+.04,g);
-  }
-  for(let row=1;row<rows;row++)box(width+.04,.035,.045,trim,0,.70+row*1.42,.5*depth+.045,g);
-  box(width*.28,.28,depth*.25,trim,-width*.28,height+.34,0,g);
-  for(const ventX of [-width*.35,width*.35]){
-    const vent=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.52,8),roof);
-    vent.position.set(ventX,height+.46,-.20);g.add(vent);
-    box(.38,.07,.38,snowMat,ventX,height+.74,-.20,g);
-  }
-}
-const skylineSpecs=[
-  [-39,-44.0,6.2,8.4,1.8,0x899eaa,1],
-  [-27,-45.0,7.0,10.8,1.9,0x9aa8ad,3],
-  [-14,-43.5,5.8,8.0,1.7,0x788f9d,5],
-  [0,-46.0,7.8,12.2,2.0,0x9caaa9,7],
-  [15,-44.5,6.4,9.6,1.8,0x8298a5,2],
-  [29,-45.5,7.2,11.0,1.9,0xa0aaa7,4],
-  [42,-43.8,5.8,8.6,1.7,0x8094a0,6]
-];
-for(const spec of skylineSpecs)distantApartmentBlock(...spec);
-// Consolidate every static house and city block into one multi-material background mesh.
-collapseStaticModel(distantTown,'DistantTownUnifiedMesh');
 // A few restrained local lights let the distant houses glow softly at night too.
 const backgroundHouseLights=[];
 for(const [x,y,z] of [
@@ -1023,7 +907,6 @@ function buildDistantPineForest() {
 for (let i = 0, x = -43; x <= 43; i++, x += 2.35) {
   addDistantPine(x, -29.15 - (i % 3) * .12, 0.9 + (i % 4) * 0.13);
 }
-for(let i=0,x=-42;x<=42;i++,x+=3.8) addDistantPine(x,-37.4-(i%4)*.42,.62+(i%3)*.10);
 // Trees continue along both side edges, framing the houses and covering the map boundary.
 for (const side of [-1, 1]) {
   for (let i = 0, z = -22.5; z >= -33.5; i++, z -= 2.0) {
@@ -1433,12 +1316,12 @@ function chevroletAveoSedan(x,z,bodyColor=0xb6bdc3,scale=1){
   const midSilver=new THREE.MeshStandardMaterial({color:0x87939b,metalness:.42,roughness:.34});
   const dark=mat(0x111a20,.66,.12),rubber=mat(0x283139,.92);
   const glass=new THREE.MeshStandardMaterial({color:0x1b303a,metalness:.22,roughness:.16,transparent:true,opacity:.93,side:THREE.DoubleSide});
-  const chrome=new THREE.MeshStandardMaterial({color:0xe1e6e8,metalness:.82,roughness:.18,side:THREE.DoubleSide});
+  const chrome=new THREE.MeshStandardMaterial({color:0xe1e6e8,metalness:.82,roughness:.18});
   const tire=mat(0x111519,.96),alloy=new THREE.MeshStandardMaterial({color:0xd3d9dc,metalness:.72,roughness:.25});
   const lamp=new THREE.MeshStandardMaterial({color:0xfff8e9,emissive:0xffdba0,emissiveIntensity:.025,roughness:.12,metalness:.08,side:THREE.DoubleSide});
   const amber=new THREE.MeshStandardMaterial({color:0xffb34d,emissive:0x7a3e0a,emissiveIntensity:.08,roughness:.25,side:THREE.DoubleSide});
   const red=new THREE.MeshStandardMaterial({color:0xc52d36,emissive:0x37080c,roughness:.25,side:THREE.DoubleSide});
-  const tailWhite=new THREE.MeshStandardMaterial({color:0xe5e8e8,roughness:.3,metalness:.16,side:THREE.DoubleSide});
+  const tailWhite=mat(0xe5e8e8,.3,.16);
   const interior=mat(0x202a31,.92),seatMat=mat(0x3b454d,.92);
   // One continuous, rounded side silhouette: short nose, sculpted hood, arched roof,
   // sloping rear screen and a distinct raised sedan boot.
@@ -1692,7 +1575,6 @@ binLid.position.x-=5.29;
 // The Nexia is placed after the courtyard alignment transforms, so it cannot inherit
 // the staircase/entrance offsets. This leaves a clear gap behind the right-hand bench.
 nexia.position.set(10.4,0,-6.4);
-blueSedan.position.set(-9.8,0,-6.4);
 // Two real spotlights follow the car's forward (-X) axis. The visible cone meshes
 // are intentionally removed: the light pool is rendered by Three.js illumination only.
 const carHeadlightSources=[];
