@@ -2222,6 +2222,8 @@ const shadow=new THREE.Mesh(new THREE.CircleGeometry(.72,32),new THREE.MeshBasic
 shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.015,4);scene.add(shadow);
 
 const items=[];
+const animalCharacters=[];
+const animalMilestonesTriggered=new Set();
 let windClock=5.5;
 const itemMaterials={gift:mat(0xc83e50,.42,.06),mandarin:mat(0xff8a20,.62),icicle:new THREE.MeshPhysicalMaterial({color:0x9fe5f5,roughness:.12,metalness:.08,transparent:true,opacity:.9,transmission:.22,clearcoat:1}),cactus:mat(0x278b58,.78),alarm:mat(0xd5a93f,.34,.28)};
 const activeEffects=[];let reactionTimer=0,reactionKind='';
@@ -3012,43 +3014,11 @@ function setGameState(next){
   if(next!=='running')clearInputState();
 }
 let gameAudioContext=null;
-let winterMusicSource=null,winterMusicGain=null;
-function startWinterBackgroundMusic(){
-  if(!gameAudioContext||gameAudioContext.state!=='running'||winterMusicSource)return;
-  const sampleRate=gameAudioContext.sampleRate,duration=8;
-  const buffer=gameAudioContext.createBuffer(1,Math.floor(sampleRate*duration),sampleRate);
-  const samples=buffer.getChannelData(0);
-  const hz=midi=>440*Math.pow(2,(midi-69)/12);
-  const addNote=(frequency,start,length,level,kind='bell')=>{
-    const from=Math.max(0,Math.floor(start*sampleRate));
-    const to=Math.min(samples.length,Math.floor((start+length)*sampleRate));
-    for(let i=from;i<to;i++){
-      const t=(i-from)/sampleRate;
-      const envelope=kind==='bell'?Math.min(1,t/.018)*Math.exp(-t*4.6):Math.min(1,t/.12)*Math.min(1,(length-t)/.16);
-      const fundamental=Math.sin(2*Math.PI*frequency*t);
-      const harmonics=kind==='bell'
-        ?.28*Math.sin(2*Math.PI*frequency*2.01*t)+.10*Math.sin(2*Math.PI*frequency*3.98*t)
-        :.12*Math.sin(2*Math.PI*frequency*2*t);
-      samples[i]+=(fundamental+harmonics)*envelope*level;
-    }
-  };
-  const melody=[74,69,74,78,76,71,76,79,78,73,78,81,79,74,79,83,81,78,76,74,76,79,81,86,85,81,78,76,74,71,69,74];
-  melody.forEach((note,index)=>addNote(hz(note),index*.25,.23,.22,'bell'));
-  [50,50,55,57,50,55,57,50].forEach((note,index)=>addNote(hz(note),index,.88,.085,'pad'));
-  [[62,66,69],[55,59,62],[57,61,64],[62,66,69]].forEach((chord,bar)=>chord.forEach(note=>addNote(hz(note),bar*2,1.92,.025,'pad')));
-  const source=gameAudioContext.createBufferSource(),gain=gameAudioContext.createGain();
-  source.buffer=buffer;source.loop=true;
-  gain.gain.setValueAtTime(.0001,gameAudioContext.currentTime);
-  gain.gain.linearRampToValueAtTime(.075,gameAudioContext.currentTime+1.6);
-  source.connect(gain);gain.connect(gameAudioContext.destination);source.start();
-  winterMusicSource=source;winterMusicGain=gain;
-}
 function unlockGameAudio(){
   const AudioContextClass=window.AudioContext||window.webkitAudioContext;
   if(!AudioContextClass)return;
   if(!gameAudioContext)gameAudioContext=new AudioContextClass();
-  if(gameAudioContext.state==='suspended')gameAudioContext.resume().then(startWinterBackgroundMusic).catch(()=>{});
-  else startWinterBackgroundMusic();
+  if(gameAudioContext.state==='suspended')gameAudioContext.resume().catch(()=>{});
 }
 function createQuietMovementLoop(kind){
   if(!gameAudioContext||gameAudioContext.state!=='running')return null;
@@ -3058,17 +3028,17 @@ function createQuietMovementLoop(kind){
     const t=i/sampleRate;
     if(kind==='boar'){
       const phase=(t%.14)/.14,tap=phase<.24?Math.exp(-phase*17):0;
-      data[i]=(Math.random()*2-1)*tap*.72;
+      data[i]=(Math.random()*2-1)*tap*.92;
     }else data[i]=(Math.random()*2-1)*(.18+Math.random()*.16);
   }
   const source=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
   source.buffer=buffer;source.loop=true;filter.type='lowpass';filter.frequency.value=kind==='boar'?430:760;
-  gain.gain.value=kind==='boar' ? .045 : .026;
+  gain.gain.value=kind==='boar' ? .13 : .078;
   source.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);source.start();
   let wheelTone=null,wheelGain=null;
   if(kind==='pole'){
     wheelTone=gameAudioContext.createOscillator();wheelGain=gameAudioContext.createGain();
-    wheelTone.type='sine';wheelTone.frequency.value=92;wheelGain.gain.value=.008;
+    wheelTone.type='sine';wheelTone.frequency.value=92;wheelGain.gain.value=.024;
     wheelTone.connect(wheelGain);wheelGain.connect(gameAudioContext.destination);wheelTone.start();
   }
   return {source,filter,gain,wheelTone,wheelGain};
@@ -3106,6 +3076,258 @@ function createParachuteFor(character){
   character.root.add(rig);
   return rig;
 }
+function addAnimalBall(parent,material,x,y,z,sx,sy,sz){
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),material);
+  mesh.position.set(x,y,z);mesh.scale.set(sx,sy,sz);
+  mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
+function addAnimalTube(parent,points,radius,material,segments=22){
+  const curve=new THREE.CatmullRomCurve3(points.map(point=>new THREE.Vector3(point[0],point[1],point[2])));
+  const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,segments,radius,8,false),material);
+  mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
+function createCooperModel(){
+  const root=new THREE.Group();root.name='CooperFrenchBulldog';
+  const coat=new THREE.MeshStandardMaterial({color:0xc9935e,roughness:.88});
+  const coatLight=new THREE.MeshStandardMaterial({color:0xe0b27e,roughness:.9});
+  const brindle=new THREE.MeshStandardMaterial({color:0x80563c,roughness:.94});
+  const muzzle=new THREE.MeshStandardMaterial({color:0x302a2a,roughness:.86});
+  const noseMat=new THREE.MeshStandardMaterial({color:0x171719,roughness:.42});
+  const innerEar=new THREE.MeshStandardMaterial({color:0x744c4a,roughness:.9});
+  const pawMat=new THREE.MeshStandardMaterial({color:0x9a6d4e,roughness:.92});
+  const eyeMat=new THREE.MeshStandardMaterial({color:0x17191b,roughness:.18});
+  const shineMat=new THREE.MeshBasicMaterial({color:0xffffff});
+  const collarMat=new THREE.MeshStandardMaterial({color:0x9b344b,roughness:.48,metalness:.08});
+  const tagMat=new THREE.MeshStandardMaterial({color:0xf4cb69,metalness:.42,roughness:.3});
+  addAnimalBall(root,coat,0,.61,-.04,.48,.39,.68);
+  addAnimalBall(root,coatLight,0,.54,.39,.36,.34,.36);
+  addAnimalBall(root,coat,0,.84,.31,.34,.30,.34);
+  // Subtle brindle markings across the back give Cooper a natural fawn coat.
+  for(let i=0;i<6;i++){
+    const z=-.43+i*.15;
+    addAnimalTube(root,[[-.29,.91,z],[0,1.005,z+.035],[.29,.91,z]],.014,brindle,14);
+  }
+  const neckBand=new THREE.Mesh(new THREE.TorusGeometry(.285,.045,9,32),collarMat);
+  neckBand.position.set(0,.82,.39);neckBand.rotation.x=Math.PI/2;root.add(neckBand);
+  const tag=new THREE.Mesh(new THREE.SphereGeometry(.075,12,10),tagMat);
+  tag.scale.set(.78,1.1,.34);tag.position.set(0,.73,.68);root.add(tag);
+  const head=new THREE.Group();head.position.set(0,1.12,.39);root.add(head);
+  addAnimalBall(head,coat,0,0,0,.39,.37,.35);
+  addAnimalBall(head,muzzle,0,-.055,.245,.31,.245,.17);
+  addAnimalBall(head,coatLight,0,-.20,.31,.235,.13,.16);
+  addAnimalBall(head,noseMat,0,-.065,.405,.105,.075,.075);
+  for(const side of [-1,1]){
+    // Broad upright bat ears, a defining French bulldog feature.
+    const ear=new THREE.Mesh(new THREE.ConeGeometry(.19,.46,4),coat);
+    ear.position.set(side*.265,.345,-.035);ear.rotation.z=-side*.16;ear.rotation.x=-.09;ear.scale.set(1,1,.62);ear.castShadow=true;head.add(ear);
+    const inner=new THREE.Mesh(new THREE.ConeGeometry(.105,.30,4),innerEar);
+    inner.position.set(side*.265,.355,.043);inner.rotation.z=-side*.16;inner.rotation.x=-.09;inner.scale.set(1,1,.60);head.add(inner);
+    addAnimalBall(head,eyeMat,side*.205,.075,.275,.052,.065,.035);
+    addAnimalBall(head,shineMat,side*.19,.095,.306,.018,.021,.012);
+    addAnimalBall(head,coatLight,side*.14,-.205,.405,.115,.10,.10);
+    addAnimalBall(head,noseMat,side*.045,-.065,.468,.018,.014,.012);
+  }
+  const legs=[];
+  for(const [side,z] of [[-1,.38],[1,.38],[-1,-.43],[1,-.43]]){
+    const leg=new THREE.Group();leg.position.set(side*.285,.34,z);root.add(leg);
+    const upper=new THREE.Mesh(new THREE.CylinderGeometry(.105,.115,.28,12),coat);
+    upper.position.y=-.12;upper.castShadow=true;leg.add(upper);
+    addAnimalBall(leg,pawMat,0,-.285,.035,.135,.085,.155);
+    legs.push(leg);
+  }
+  const tail=new THREE.Group();tail.position.set(0,.76,-.67);root.add(tail);
+  addAnimalBall(tail,coat,0,.015,-.07,.105,.11,.13);
+  addAnimalBall(tail,brindle,0,.025,-.13,.055,.065,.065);
+  return {root,legs,head,tail,kind:'cooper',time:0};
+}
+function createKuzyaModel(){
+  const root=new THREE.Group();root.name='KuzyaStripedCat';
+  const coat=new THREE.MeshStandardMaterial({color:0xb88658,roughness:.91});
+  const coatLight=new THREE.MeshStandardMaterial({color:0xd8b486,roughness:.93});
+  const stripe=new THREE.MeshStandardMaterial({color:0x69452f,roughness:.96});
+  const cream=new THREE.MeshStandardMaterial({color:0xf0dfc8,roughness:.95});
+  const earInner=new THREE.MeshStandardMaterial({color:0xb87570,roughness:.9});
+  const eyeRim=new THREE.MeshStandardMaterial({color:0x5b4530,roughness:.62});
+  const iris=new THREE.MeshStandardMaterial({color:0x8eae63,roughness:.32});
+  const pupil=new THREE.MeshStandardMaterial({color:0x171817,roughness:.22});
+  const noseMat=new THREE.MeshStandardMaterial({color:0xc98282,roughness:.55});
+  const whiskerMat=new THREE.MeshStandardMaterial({color:0xeee7db,roughness:.95});
+  addAnimalBall(root,coat,0,.57,-.045,.34,.36,.62);
+  addAnimalBall(root,cream,0,.51,.34,.265,.29,.28);
+  // Tiger-like dark stripes follow the curved back and sides.
+  for(let i=0;i<7;i++){
+    const z=-.43+i*.135;
+    addAnimalTube(root,[[-.25,.78,z-.035],[-.17,.91,z],[0,.955,z+.025],[.17,.91,z]],.018,stripe,16);
+    addAnimalTube(root,[[-.30,.72,z-.045],[-.35,.76,z],[ -.33,.82,z+.06]],.013,stripe,12);
+    addAnimalTube(root,[[.30,.72,z-.045],[.35,.76,z],[.33,.82,z+.06]],.013,stripe,12);
+  }
+  const head=new THREE.Group();head.position.set(0,1.06,.39);root.add(head);
+  addAnimalBall(head,coatLight,0,0,0,.345,.33,.31);
+  for(const side of [-1,1]){
+    const ear=new THREE.Mesh(new THREE.ConeGeometry(.16,.39,3),coat);
+    ear.position.set(side*.225,.295,-.055);ear.rotation.z=-side*.18;ear.rotation.x=-.08;ear.castShadow=true;head.add(ear);
+    const inner=new THREE.Mesh(new THREE.ConeGeometry(.09,.25,3),earInner);
+    inner.position.set(side*.225,.31,.018);inner.rotation.z=-side*.18;inner.rotation.x=-.08;head.add(inner);
+    addAnimalBall(head,eyeRim,side*.145,.045,.244,.09,.105,.045);
+    addAnimalBall(head,iris,side*.145,.045,.278,.061,.077,.025);
+    addAnimalBall(head,pupil,side*.145,.045,.299,.022,.065,.014);
+    addAnimalBall(head,cream,side*.12,-.145,.245,.145,.105,.11);
+    addAnimalBall(head,whiskerMat,side*.225,-.13,.31,.014,.014,.014);
+    addAnimalTube(head,[[side*.20,-.14,.31],[side*.34,-.13,.36],[side*.49,-.10,.39]],.007,whiskerMat,12);
+    addAnimalTube(head,[[side*.20,-.18,.30],[side*.35,-.21,.34],[side*.47,-.24,.35]],.006,whiskerMat,12);
+  }
+  addAnimalBall(head,noseMat,0,-.125,.36,.055,.04,.045);
+  addAnimalTube(head,[[0,-.16,.365],[0,-.205,.36],[-.055,-.225,.345]],.012,stripe,9);
+  addAnimalTube(head,[[0,-.205,.36],[.055,-.225,.345]],.012,stripe,9);
+  // Three characteristic forehead marks.
+  for(let i=-1;i<=1;i++)addAnimalTube(head,[[i*.07,.27,.12],[i*.055,.19,.245],[i*.04,.12,.28]],.014,stripe,12);
+  const legs=[];
+  for(const [side,z] of [[-1,.34],[1,.34],[-1,-.36],[1,-.36]]){
+    const leg=new THREE.Group();leg.position.set(side*.225,.31,z);root.add(leg);
+    const lower=new THREE.Mesh(new THREE.CylinderGeometry(.065,.073,.27,11),coat);
+    lower.position.y=-.12;lower.castShadow=true;leg.add(lower);
+    addAnimalBall(leg,cream,0,-.275,.035,.095,.065,.12);
+    legs.push(leg);
+  }
+  const tail=new THREE.Group();tail.position.set(0,.68,-.55);root.add(tail);
+  addAnimalTube(tail,[[0,0,0],[.08,.12,-.18],[.19,.34,-.31],[.22,.56,-.39],[.12,.72,-.43]],.075,coat,28);
+  addAnimalTube(tail,[[.15,.34,-.31],[.22,.38,-.33],[.25,.44,-.36]],.018,stripe,12);
+  addAnimalTube(tail,[[.20,.55,-.39],[.19,.60,-.41],[.17,.65,-.43]],.018,stripe,12);
+  return {root,legs,head,tail,kind:'kuzya',time:0};
+}
+function playAnimalVoice(kind){
+  if(!gameAudioContext)return;
+  if(gameAudioContext.state!=='running'){
+    gameAudioContext.resume().then(()=>playAnimalVoice(kind)).catch(()=>{});
+    return;
+  }
+  const now=gameAudioContext.currentTime;
+  if(kind==='cooper'){
+    // Two short, low cartoon barks.
+    for(const offset of [0,.19]){
+      const start=now+offset,osc=gameAudioContext.createOscillator(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
+      osc.type='triangle';osc.frequency.setValueAtTime(178,start);osc.frequency.exponentialRampToValueAtTime(92,start+.12);
+      filter.type='lowpass';filter.frequency.value=620;
+      gain.gain.setValueAtTime(.0001,start);gain.gain.linearRampToValueAtTime(.17,start+.018);gain.gain.exponentialRampToValueAtTime(.0001,start+.16);
+      osc.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);osc.start(start);osc.stop(start+.17);
+    }
+  }else{
+    // A rising and falling tonal glide gives Kuzya a short, recognizable meow.
+    const osc=gameAudioContext.createOscillator(),harmonic=gameAudioContext.createOscillator(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
+    osc.type='sawtooth';harmonic.type='sine';
+    osc.frequency.setValueAtTime(560,now);osc.frequency.exponentialRampToValueAtTime(850,now+.16);osc.frequency.exponentialRampToValueAtTime(590,now+.48);
+    harmonic.frequency.setValueAtTime(1120,now);harmonic.frequency.exponentialRampToValueAtTime(1700,now+.16);harmonic.frequency.exponentialRampToValueAtTime(1180,now+.48);
+    filter.type='lowpass';filter.frequency.value=1450;
+    gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.105,now+.045);gain.gain.setValueAtTime(.095,now+.27);gain.gain.exponentialRampToValueAtTime(.0001,now+.52);
+    osc.connect(filter);harmonic.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);
+    osc.start(now);harmonic.start(now);osc.stop(now+.54);harmonic.stop(now+.54);
+  }
+}
+function spawnAnimalDrop(kind){
+  const animal=kind==='cooper'?createCooperModel():createKuzyaModel();
+  const startX=THREE.MathUtils.clamp(hero.position.x+THREE.MathUtils.randFloat(-2.1,2.1),-8.5,8.5);
+  animal.root.position.set(startX,9.3,hero.position.z);
+  scene.add(animal.root);
+  const parachute=createParachuteFor(animal);
+  parachute.name=kind==='cooper'?'CooperParachute':'KuzyaParachute';
+  parachute.scale.setScalar(kind==='cooper'?.72:.69);
+  animalCharacters.push({
+    ...animal,parachute,phase:'falling',age:0,startX,targetX:kind==='cooper'?-4.1:3.05,
+    targetZ:-1.12,speed:kind==='cooper'?4.1:4.45
+  });
+}
+function checkAnimalMilestones(previousScore,nextScore){
+  for(const [milestone,kind] of [[200,'cooper'],[400,'kuzya']]){
+    if(previousScore<milestone&&nextScore>=milestone&&!animalMilestonesTriggered.has(milestone)){
+      animalMilestonesTriggered.add(milestone);
+      spawnAnimalDrop(kind);
+    }
+  }
+}
+function catchAnimal(animal){
+  if(animal.phase!=='falling'&&animal.phase!=='landed')return;
+  if(animal.parachute?.parent){
+    animal.root.remove(animal.parachute);disposeTransientObject(animal.parachute);animal.parachute=null;
+  }
+  animal.phase='running';animal.time=0;animal.root.position.y=0;
+  playAnimalVoice(animal.kind);
+}
+function animateAnimalModel(animal,dt,moving){
+  animal.time+=dt;
+  const stride=animal.time*(animal.kind==='cooper'?12.8:13.6);
+  animal.legs.forEach((leg,index)=>{
+    const phase=(index===0||index===3)?0:Math.PI;
+    const target=moving?Math.sin(stride+phase)*(animal.kind==='cooper'?.62:.72):0;
+    leg.rotation.x=THREE.MathUtils.lerp(leg.rotation.x,target,Math.min(1,dt*(moving?12:7)));
+  });
+  if(animal.kind==='cooper'){
+    animal.tail.rotation.z=THREE.MathUtils.lerp(animal.tail.rotation.z,Math.sin(animal.time*13)*.24,Math.min(1,dt*10));
+    animal.head.rotation.x=THREE.MathUtils.lerp(animal.head.rotation.x,moving?Math.sin(stride)*.035:0,Math.min(1,dt*6));
+  }else{
+    animal.tail.rotation.x=THREE.MathUtils.lerp(animal.tail.rotation.x,Math.sin(animal.time*3.1)*.12,Math.min(1,dt*5));
+    animal.tail.rotation.z=THREE.MathUtils.lerp(animal.tail.rotation.z,Math.sin(animal.time*2.2)*.10,Math.min(1,dt*5));
+    animal.head.rotation.x=THREE.MathUtils.lerp(animal.head.rotation.x,moving?Math.sin(stride)*.025:Math.sin(animal.time*1.5)*.012,Math.min(1,dt*6));
+  }
+}
+function updateAnimalCharacters(dt){
+  for(const animal of animalCharacters){
+    if(animal.phase==='falling'){
+      animal.age+=dt;
+      const progress=Math.min(1,animal.age/3.25),ease=progress*progress*(3-2*progress);
+      animal.root.position.y=THREE.MathUtils.lerp(9.3,0,ease);
+      animal.root.position.x=animal.startX+Math.sin(animal.age*1.35)*.12;
+      animal.root.rotation.z=Math.sin(animal.age*1.7)*.035;
+      if(animal.parachute)animal.parachute.rotation.y=Math.sin(animal.age*1.1)*.08;
+      animateAnimalModel(animal,dt,false);
+      if(progress>=1){
+        animal.root.position.y=0;animal.phase='landed';
+        if(animal.parachute?.parent){
+          animal.root.remove(animal.parachute);disposeTransientObject(animal.parachute);animal.parachute=null;
+        }
+      }
+    }else if(animal.phase==='landed'){
+      animateAnimalModel(animal,dt,false);
+      animal.root.position.y=Math.sin(animal.time*2.1)*.018;
+      animal.root.rotation.z=0;
+    }else if(animal.phase==='running'){
+      const dx=animal.targetX-animal.root.position.x,dz=animal.targetZ-animal.root.position.z;
+      const distance=Math.hypot(dx,dz);
+      if(distance>.075){
+        const step=Math.min(distance,animal.speed*dt);
+        animal.root.position.x+=dx/distance*step;
+        animal.root.position.z+=dz/distance*step;
+        animal.root.rotation.y=Math.atan2(dx,dz);
+        animal.root.position.y=.018+Math.abs(Math.sin(animal.time*14))*.035;
+        animateAnimalModel(animal,dt,true);
+      }else{
+        animal.root.position.set(animal.targetX,0,animal.targetZ);
+        animal.phase='standing';
+        animal.time=0;
+      }
+    }else if(animal.phase==='standing'){
+      const dx=hero.position.x-animal.root.position.x,dz=hero.position.z-animal.root.position.z;
+      animal.root.rotation.y=Math.atan2(dx,dz);
+      animal.root.position.y=Math.sin(elapsed*1.8+(animal.kind==='cooper'?0:1.2))*.012;
+      animateAnimalModel(animal,dt,false);
+    }
+    if((animal.phase==='falling'&&animal.root.position.y<1.05)||animal.phase==='landed'){
+      const dx=Math.abs(animal.root.position.x-hero.position.x);
+      const dz=Math.abs(animal.root.position.z-hero.position.z);
+      if(dx<1.35&&dz<1.18&&heroY<.72)catchAnimal(animal);
+    }
+  }
+}
+function clearAnimalCharacters(){
+  for(const animal of animalCharacters){
+    if(animal.parachute?.parent){
+      animal.root.remove(animal.parachute);disposeTransientObject(animal.parachute);
+    }
+    scene.remove(animal.root);disposeTransientObject(animal.root);
+  }
+  animalCharacters.length=0;
+  animalMilestonesTriggered.clear();
+}
+
 function makeVictoryFirework(x,y,z,color){
   const group=new THREE.Group();group.position.set(x,y,z);scene.add(group);
   const sparks=[];
@@ -3482,6 +3704,7 @@ let landingTimer=0,jumpPoseTimer=0,jumpWasDown=false;
 function resetGameRun(){
   for(const item of items){scene.remove(item);disposeTransientObject(item);}
   items.length=0;
+  clearAnimalCharacters();
   resetScoreCelebration();
   for(const fx of activeEffects){
     scene.remove(fx.group);
@@ -3950,6 +4173,7 @@ function animate(){
   staticFrameRendered=false;
   const dt=Math.min(rawDt,.04);elapsed+=dt;
   if(scoreCelebration){
+    updateAnimalCharacters(dt);
     updateScoreCelebration(dt);
     composer.render();host.dataset.renderReady='1';host.dataset.bootState='first-frame-rendered';
     return;
@@ -4225,6 +4449,7 @@ function animate(){
     }
     
   }
+  updateAnimalCharacters(dt);
   spawnClock+=dt;if(spawnClock>spawnInterval){spawnClock=0;spawnInterval=THREE.MathUtils.randFloat(1.4,1.75);spawn();}
   for(let i=items.length-1;i>=0;i--){
     const item=items[i];
@@ -4266,7 +4491,8 @@ function animate(){
       else{
         if(type==='icicle'){setHeroTint(0x75d9f4,1);playIceCrackSound();}
         const points=type==='gift'||type==='sushi'||type==='nuggets'?15:type==='mandarin'?10:type==='soda'?-5:type==='alarm'?-10:-20;
-        score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);
+        const previousScore=score;score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);
+        if(points>0)checkAnimalMilestones(previousScore,score);
         if(type==='gift'||type==='mandarin')playMagicPickupSound(type);
         if(type==='sushi'||type==='nuggets')playEatingSound(type);
         if(type==='soda')activateSodaEffect();
