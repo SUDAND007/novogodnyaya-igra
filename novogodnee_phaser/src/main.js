@@ -1463,63 +1463,63 @@ function createSnowman(x,z){
 function MATERIALS_SNOW(){return mat(0xf7fbff,.92);}
 createSnowman(16.6,-12.1);
 
-function makeHairCap(material){
-  const rings=30,segments=72,vertices=[],indices=[];
-  for(let row=0;row<=rings;row++){
+function makeHairShell(isGirl,baseHex,highlightHex){
+  // One continuous scalp-and-lock shell. Its lower edge is shaped by angle:
+  // short over the forehead, long around the temples and down the back.
+  const rings=38,segments=80,vertices=[],indices=[],colors=[];
+  const baseColor=new THREE.Color(baseHex),highlightColor=new THREE.Color(highlightHex);
+  const topIndex=0;
+  vertices.push(0,.605,-.012);
+  colors.push(baseColor.r,baseColor.g,baseColor.b);
+  for(let row=1;row<=rings;row++){
     const t=row/rings;
+    const eased=Math.pow(t,.94);
+    const radial=.008+.455*Math.sin(Math.min(1,t*1.52)*Math.PI*.5);
     for(let col=0;col<segments;col++){
       const phi=col/segments*Math.PI*2;
-      const front=Math.max(0,Math.cos(phi));
-      const back=Math.max(0,-Math.cos(phi));
-      const thetaMax=1.34+.58*(1-front)+.24*back;
-      const theta=.004+t*thetaMax;
-      const sn=Math.sin(theta);
-      vertices.push(.465*sn*Math.sin(phi),.035+.575*Math.cos(theta),-.018+.345*sn*Math.cos(phi));
+      const sideWeight=Math.pow(Math.abs(Math.cos(phi)),isGirl?1.65:2.1);
+      const backWeight=Math.max(0,-Math.sin(phi));
+      const lengthWeight=isGirl
+        ?THREE.MathUtils.clamp(sideWeight*.92+backWeight*.86,0,1)
+        :THREE.MathUtils.clamp(sideWeight*.30+backWeight*.20,0,.38);
+      const edgeY=isGirl?.22-1.12*lengthWeight:.24-.48*lengthWeight;
+      const ripple=(Math.sin(phi*10.0+1.1)+Math.sin(phi*17.0+.6))*.009*lengthWeight;
+      const y=THREE.MathUtils.lerp(.605,edgeY+ripple,eased);
+      const wave=Math.sin(phi*8+t*4)*.009;
+      const rx=radial+wave,rz=radial*.69+wave*.6;
+      const x=Math.cos(phi)*rx;
+      const z=-.012+Math.sin(phi)*rz;
+      vertices.push(x,y,z);
+      const streak=Math.pow(Math.max(0,Math.cos(phi*13.0+t*5.5)),22)*.23;
+      const topSheen=(1-t)*.055;
+      const c=baseColor.clone().lerp(highlightColor,streak+topSheen);
+      colors.push(c.r,c.g,c.b);
     }
   }
-  for(let row=0;row<rings;row++)for(let col=0;col<segments;col++){
-    const a=row*segments+col,b=row*segments+(col+1)%segments,d=(row+1)*segments+col,e=(row+1)*segments+(col+1)%segments;
-    indices.push(a,d,b,b,d,e);
+  // Fan from the crown into the first scalp ring.
+  for(let col=0;col<segments;col++){
+    const current=1+col,next=1+(col+1)%segments;
+    indices.push(topIndex,next,current);
   }
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-  geo.setIndex(indices);geo.computeVertexNormals();
-  const cap=new THREE.Mesh(geo,material);cap.castShadow=true;cap.receiveShadow=true;return cap;
-}
-function addUnifiedCharacterMesh(parent,parts,name,materialOptions={}){
-  const geometries=[];
-  for(const part of parts){
-    const geometry=part.mesh.geometry.clone();
-    part.mesh.updateMatrix();
-    geometry.applyMatrix4(part.mesh.matrix);
-    if(geometry.groups?.length)geometry.clearGroups();
-    const positions=geometry.attributes.position;
-    const base=new THREE.Color(part.color);
-    const highlight=base.clone().lerp(new THREE.Color(0xffffff),.14);
-    const colors=new Float32Array(positions.count*3);
-    for(let i=0;i<positions.count;i++){
-      const y=positions.getY(i);
-      const vertical=THREE.MathUtils.clamp((y+.18)*.62,0,1);
-      const shine=materialOptions.subtleHighlights===false?0:(.035+vertical*.12);
-      const c=base.clone().lerp(highlight,shine);
-      colors[i*3]=c.r;colors[i*3+1]=c.g;colors[i*3+2]=c.b;
+  for(let row=0;row<rings-1;row++){
+    const rowStart=1+row*segments,nextStart=rowStart+segments;
+    for(let col=0;col<segments;col++){
+      const a=rowStart+col,b=rowStart+(col+1)%segments;
+      const d=nextStart+col,e=nextStart+(col+1)%segments;
+      indices.push(a,b,d,b,e,d);
     }
-    geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
-    geometries.push(geometry);
-    part.mesh.geometry.dispose();
   }
-  const combined=mergeGeometries(geometries,false);
-  geometries.forEach(geometry=>geometry.dispose());
-  if(!combined)throw new Error('Не удалось объединить геометрию модели: '+name);
-  combined.computeVertexNormals();
-  combined.computeBoundingSphere();
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingSphere();
   const material=new THREE.MeshPhysicalMaterial({
-    color:0xffffff,vertexColors:true,roughness:materialOptions.roughness??.5,
-    metalness:0,clearcoat:materialOptions.clearcoat??.2,clearcoatRoughness:.4
+    color:0xffffff,vertexColors:true,roughness:.5,metalness:0,
+    clearcoat:.28,clearcoatRoughness:.38,side:THREE.DoubleSide
   });
-  const mesh=new THREE.Mesh(combined,material);
-  mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;
-  parent.add(mesh);
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.name=isGirl?'MilankaUnifiedHairShell':'NikitkaUnifiedHairShell';
+  mesh.castShadow=true;mesh.receiveShadow=true;
   return mesh;
 }
 function createCharacter(kind){
@@ -1652,55 +1652,9 @@ function createCharacter(kind){
     sphere(head,.052,materials.skinShade,side*.45,-.02,.058,.7,1.08,.32);
     sphere(head,.026,materials.skinLight,side*.445,.005,.074,.65,.8,.28);
   }
-  // Each hairstyle is a single smooth mesh: scalp, fringe and flowing side masses are
-  // combined into one vertex-coloured surface instead of dozens of separate rendered objects.
-  const hairParts=[{mesh:makeHairCap(materials.hair),color:girl?0xb98a55:0x98633f}];
-  if(girl){
-    hairParts.push(
-      {mesh:makeTaperedHairStrand([
-        [-.29,.40,-.02],[-.42,.19,.015],[-.47,-.12,.025],[-.44,-.48,.055],[-.35,-.84,.045]
-      ],.145,materials.hair,14),color:0xb98a55},
-      {mesh:makeTaperedHairStrand([
-        [.29,.40,-.02],[.42,.18,.015],[.47,-.12,.035],[.46,-.48,.075],[.40,-.85,.10]
-      ],.145,materials.hair,14),color:0xb98a55},
-      {mesh:makeTaperedHairStrand([
-        [-.31,.45,.10],[-.18,.40,.245],[.02,.34,.30],[.24,.27,.27],[.34,.20,.20]
-      ],.095,materials.hair,12),color:0xb98a55},
-      {mesh:makeTaperedHairStrand([
-        [.25,.34,.15],[.39,.10,.27],[.43,-.22,.29],[.39,-.55,.25],[.31,-.86,.17]
-      ],.105,materials.hair,12),color:0xa98250},
-      {mesh:makeTaperedHairStrand([
-        [-.23,.52,.08],[-.15,.47,.235],[.02,.40,.29],[.12,.34,.29]
-      ],.014,materials.hairLight,7),color:0xe0b778},
-      {mesh:makeTaperedHairStrand([
-        [.08,.54,.04],[.18,.47,.19],[.27,.39,.255],[.33,.33,.23]
-      ],.012,materials.hairLight,7),color:0xe0b778}
-    );
-  }else{
-    hairParts.push(
-      {mesh:makeTaperedHairStrand([
-        [-.34,.43,.09],[-.22,.43,.235],[.00,.38,.30],[.22,.29,.28],[.34,.20,.20]
-      ],.105,materials.hair,12),color:0x98633f},
-      {mesh:makeTaperedHairStrand([
-        [-.37,.22,.025],[-.43,.04,.055],[-.41,-.14,.04],[-.37,-.23,.015]
-      ],.064,materials.hair,10),color:0x98633f},
-      {mesh:makeTaperedHairStrand([
-        [.37,.22,.025],[.43,.04,.055],[.41,-.14,.04],[.37,-.23,.015]
-      ],.064,materials.hair,10),color:0x98633f},
-      {mesh:makeTaperedHairStrand([
-        [-.24,.49,-.02],[-.08,.57,.035],[.12,.55,.13],[.28,.45,.19]
-      ],.075,materials.hair,11),color:0x98633f},
-      {mesh:makeTaperedHairStrand([
-        [-.25,.55,.02],[-.12,.52,.17],[.04,.47,.24]
-      ],.014,materials.hairLight,7),color:0xc38a59},
-      {mesh:makeTaperedHairStrand([
-        [.02,.58,.02],[.17,.52,.15],[.27,.43,.21]
-      ],.012,materials.hairLight,7),color:0xc38a59}
-    );
-  }
-  addUnifiedCharacterMesh(head,hairParts,girl?'MilankaUnifiedHair':'NikitkaUnifiedHair',{
-    roughness:.49,clearcoat:.28
-  });
+  // One continuous low-poly hair shell replaces the many overlapping locks.
+  const hairMesh=makeHairShell(girl,girl?0xb98a55:0x98633f,girl?0xe0b778:0xc38a59);
+  head.add(hairMesh);
   const face={eyes:[],brows:[],cheeks:[],mouthLine:null,mouthOpen:null,lowerLip:null};
   // Large glassy eyes have layered irises, limbal rings, clear catchlights and soft lids.
   for(const x of [-.185,.185]){
