@@ -687,3 +687,27 @@ body { min-width:320px; background:radial-gradient(ellipse at 50% 18%,#a7dcf7,#3
   .music-toggle,.music-volume-label { font-size:11px; }
   .music-volume { height:19px; }
 }
+
+
+/* Mobile game controls and HUD labels must not enter text-selection mode. */
+button,
+button *,
+.touch-btn,
+#controls,
+#controls *,
+.hud,
+.hud *,
+.overlay-panel,
+.overlay-panel * {
+  -webkit-user-select:none !important;
+  user-select:none !important;
+  -webkit-touch-callout:none !important;
+  -webkit-tap-highlight-color:transparent !important;
+}
+button::selection,
+button *::selection,
+.touch-btn::selection,
+#controls *::selection {
+  color:inherit;
+  background:transparent;
+}
