@@ -1038,40 +1038,49 @@ function staticMaterialKey(material){
 function collapseStaticModel(group,name){
   group.updateMatrixWorld(true);
   const inverseRoot=group.matrixWorld.clone().invert();
-  const buckets=new Map();
-  const sourceGeometries=new Set();
-  group.traverse(object=>{
-    if(!object.isMesh || !object.geometry || !object.material)return;
-    if(!sharedGeometrySet.has(object.geometry))sourceGeometries.add(object.geometry);
-    const material=Array.isArray(object.material)?object.material[0]:object.material;
-    const key=staticMaterialKey(material);
-    const geometry=object.geometry.clone();
-    const relativeMatrix=inverseRoot.clone().multiply(object.matrixWorld);
-    geometry.applyMatrix4(relativeMatrix);
-    if(geometry.groups?.length)geometry.clearGroups();
-    let bucket=buckets.get(key);
-    if(!bucket){bucket={material,geometries:[]};buckets.set(key,bucket);}
-    bucket.geometries.push(geometry);
-  });
-  const chunks=[],materials=[];
-  for(const bucket of buckets.values()){
-    const merged=mergeGeometries(bucket.geometries,false);
-    bucket.geometries.forEach(geometry=>geometry.dispose());
-    if(!merged)continue;
-    merged.computeBoundingSphere();
-    chunks.push(merged);materials.push(bucket.material);
+  const buckets=new Map(),sourceGeometries=new Set(),temporaryGeometries=new Set(),chunks=[];
+  try{
+    group.traverse(object=>{
+      if(!object.isMesh || !object.geometry || !object.material)return;
+      if(!sharedGeometrySet.has(object.geometry))sourceGeometries.add(object.geometry);
+      const material=Array.isArray(object.material)?object.material[0]:object.material;
+      const key=staticMaterialKey(material);
+      const geometry=object.geometry.clone();
+      temporaryGeometries.add(geometry);
+      const relativeMatrix=inverseRoot.clone().multiply(object.matrixWorld);
+      geometry.applyMatrix4(relativeMatrix);
+      if(geometry.groups?.length)geometry.clearGroups();
+      let bucket=buckets.get(key);
+      if(!bucket){bucket={material,geometries:[]};buckets.set(key,bucket);}
+      bucket.geometries.push(geometry);
+    });
+    const materials=[];
+    for(const bucket of buckets.values()){
+      const merged=mergeGeometries(bucket.geometries,false);
+      bucket.geometries.forEach(geometry=>{geometry.dispose();temporaryGeometries.delete(geometry);});
+      if(!merged)throw new Error('Не удалось объединить части автомобиля.');
+      merged.computeBoundingSphere();
+      chunks.push(merged);materials.push(bucket.material);
+    }
+    if(!chunks.length)return group;
+    const combined=mergeGeometries(chunks,true);
+    if(!combined)throw new Error('Не удалось собрать общий меш автомобиля.');
+    chunks.forEach(geometry=>geometry.dispose());chunks.length=0;
+    combined.computeBoundingSphere();
+    group.clear();
+    sourceGeometries.forEach(geometry=>geometry.dispose());
+    const mesh=new THREE.Mesh(combined,materials);
+    mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;
+    group.add(mesh);group.name=name;
+    return group;
+  }catch(error){
+    temporaryGeometries.forEach(geometry=>geometry.dispose());
+    chunks.forEach(geometry=>geometry.dispose());
+    // If a browser/GPU reports an incompatible source attribute, retain the original
+    // detailed hierarchy rather than letting a static-car optimization break game startup.
+    console.warn('Car mesh consolidation skipped; keeping the original model.',error);
+    return group;
   }
-  if(!chunks.length)return group;
-  const combined=mergeGeometries(chunks,true);
-  chunks.forEach(geometry=>geometry.dispose());
-  if(!combined)return group;
-  combined.computeBoundingSphere();
-  group.clear();
-  sourceGeometries.forEach(geometry=>geometry.dispose());
-  const mesh=new THREE.Mesh(combined,materials);
-  mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;
-  group.add(mesh);group.name=name;
-  return group;
 }
 // Cars are parked on the snowy strip to the left of the central path.
 function parkedCar(x,z,color){
