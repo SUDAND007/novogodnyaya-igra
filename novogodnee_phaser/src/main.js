@@ -2902,7 +2902,7 @@ scene.add(tireTracks);
 
 const hud=document.createElement('div');hud.className='hud';hud.innerHTML='<div class="hud-cards"><div class="hud-card"><span class="hud-label">ТВОИ ОЧКИ</span><strong class="hud-value" id="score">0</strong><span class="hud-note">ЦЕЛЬ: 670 ОЧКОВ</span><span class="hud-note" id="score-remaining">ОСТАЛОСЬ: 670</span><span class="time-of-day" id="time-of-day">☀ ДЕНЬ</span></div><div class="hud-card hud-life-card"><span class="hud-label">ЖИЗНИ</span><strong class="hud-value hud-life-value" id="lives">♥ ♥ ♥</strong></div></div><div class="hud-actions"><div class="hud-help"><b>← →</b> или <b>A / D</b> — ходить<br><b>ПРОБЕЛ</b> или <b>↑</b> — прыгать</div><button class="touch-btn game-pause" id="pause-button">Ⅱ Пауза</button></div>';
 host.appendChild(hud);
-const overlay=document.createElement('div');overlay.className='game-overlay';overlay.innerHTML='<div class="overlay-panel"><div class="overlay-kicker">ЗИМНИЙ ДВОР</div><h1 id="overlay-title">Новогодняя история</h1><p id="overlay-text">Выбери персонажа и отправляйся собирать подарки!</p><div class="character-picker" id="character-picker" hidden><button class="character-choice selected" data-character="nikitka"><span class="character-preview nikitka-preview">Н</span><strong>Никитка</strong><small>Белая рубашка, галстук и чёрные брюки</small></button><button class="character-choice" data-character="milanka"><span class="character-preview milanka-preview">М</span><strong>Миланка</strong><small>Розовый кардиган, очки и светлая юбка</small></button></div><button class="touch-btn secondary-action" id="choose-character">Выбор персонажа</button><button class="touch-btn primary-action" id="overlay-action">Играть</button><button class="touch-btn menu-action" id="exit-menu" hidden>Выйти в меню</button></div></div>';
+const overlay=document.createElement('div');overlay.className='game-overlay';overlay.innerHTML='<div class="overlay-panel"><div class="overlay-kicker">ЗИМНИЙ ДВОР</div><h1 id="overlay-title">Новогодняя история</h1><p id="overlay-text">Выбери персонажа и отправляйся собирать подарки!</p><div class="character-picker" id="character-picker" hidden><button class="character-choice selected" data-character="nikitka"><span class="character-preview nikitka-preview">Н</span><strong>Никитка</strong><small>Белая рубашка, галстук и чёрные брюки</small></button><button class="character-choice" data-character="milanka"><span class="character-preview milanka-preview">М</span><strong>Миланка</strong><small>Розовый кардиган, очки и светлая юбка</small></button></div><button class="touch-btn secondary-action" id="choose-character">Выбор персонажа</button><section class="audio-settings" id="audio-settings" hidden><label class="music-toggle"><input id="music-enabled" type="checkbox" checked><span>Фоновая музыка</span></label><label class="music-volume-label" for="music-volume"><span>Громкость музыки</span><strong id="music-volume-value">63%</strong></label><input id="music-volume" class="music-volume" type="range" min="0" max="100" step="1" value="63"></section><button class="touch-btn secondary-action settings-button" id="settings-button">⚙ Настройки</button><button class="touch-btn primary-action" id="overlay-action">Играть</button><button class="touch-btn menu-action" id="exit-menu" hidden>Выйти в меню</button></div></div>';
 host.appendChild(overlay);
 const controls=document.createElement('div');controls.id='controls';controls.innerHTML='<div class="control-pad"><button class="touch-btn control-btn" data-key="left" aria-label="Влево">‹</button><button class="touch-btn control-btn" data-key="right" aria-label="Вправо">›</button></div><div class="action-pad"><button class="touch-btn control-btn crouch-btn" data-key="crouch" aria-label="Присесть">↓</button><button class="touch-btn control-btn jump-btn" data-key="jump" aria-label="Прыжок">↑</button></div>';host.appendChild(controls);
 const scoreNode=hud.querySelector('#score');
@@ -2914,6 +2914,51 @@ const overlayTitle=overlay.querySelector('#overlay-title'),overlayText=overlay.q
 const characterPicker=overlay.querySelector('#character-picker');
 const chooseCharacterButton=overlay.querySelector('#choose-character');
 const exitMenuButton=overlay.querySelector('#exit-menu');
+const settingsButton=overlay.querySelector('#settings-button');
+const settingsPanel=overlay.querySelector('#audio-settings');
+const musicEnabledInput=overlay.querySelector('#music-enabled');
+const musicVolumeInput=overlay.querySelector('#music-volume');
+const musicVolumeValue=overlay.querySelector('#music-volume-value');
+const musicSettings=(()=>{
+  try{
+    const saved=JSON.parse(localStorage.getItem('novogodnee_audio_settings')||'{}');
+    return {enabled:saved.enabled!==false,volume:Number.isFinite(saved.volume)?THREE.MathUtils.clamp(saved.volume,0,100):62.5};
+  }catch{return {enabled:true,volume:62.5};}
+})();
+function saveMusicSettings(){
+  try{localStorage.setItem('novogodnee_audio_settings',JSON.stringify(musicSettings));}catch{}
+}
+function syncMusicSettingsUI(){
+  if(musicEnabledInput)musicEnabledInput.checked=musicSettings.enabled;
+  if(musicVolumeInput)musicVolumeInput.value=String(musicSettings.volume);
+  if(musicVolumeValue)musicVolumeValue.textContent=Math.round(musicSettings.volume)+'%';
+  if(musicVolumeInput)musicVolumeInput.disabled=!musicSettings.enabled;
+}
+function applyMusicSettings(){
+  if(backgroundMusic){
+    backgroundMusic.volume=.12*(musicSettings.volume/100);
+    if(!musicSettings.enabled||musicSettings.volume===0){
+      backgroundMusic.pause();
+    }else if(gameState==='running'||gameState==='intro'){
+      backgroundMusic.play().catch(error=>console.warn('Не удалось запустить фоновую музыку:',error));
+    }
+  }
+  saveMusicSettings();
+  syncMusicSettingsUI();
+}
+syncMusicSettingsUI();
+settingsButton.addEventListener('click',()=>{
+  settingsPanel.hidden=!settingsPanel.hidden;
+  settingsButton.textContent=settingsPanel.hidden?'⚙ Настройки':'Закрыть настройки';
+});
+musicEnabledInput.addEventListener('change',()=>{
+  musicSettings.enabled=musicEnabledInput.checked;
+  applyMusicSettings();
+});
+musicVolumeInput.addEventListener('input',()=>{
+  musicSettings.volume=Number(musicVolumeInput.value);
+  applyMusicSettings();
+});
 chooseCharacterButton.addEventListener('click',()=>{
   if(gameState!=='ready')return;
   characterPicker.hidden=!characterPicker.hidden;
@@ -3175,8 +3220,13 @@ function shuffleBackgroundTracks(){
 function startBackgroundMusic(){
   if(!backgroundMusic){
     backgroundMusic=new Audio();
-    backgroundMusic.volume=.075;
+    backgroundMusic.volume=.12*(musicSettings.volume/100);
     backgroundMusic.addEventListener('ended',playNextBackgroundTrack);
+  }
+  backgroundMusic.volume=.12*(musicSettings.volume/100);
+  if(!musicSettings.enabled||musicSettings.volume===0){
+    backgroundMusic.pause();
+    return;
   }
   if(backgroundMusic.paused&&!backgroundMusic.src)playNextBackgroundTrack();
   else if(backgroundMusic.paused)backgroundMusic.play().catch(()=>{});
@@ -3187,7 +3237,10 @@ function playNextBackgroundTrack(){
   const nextTrack=backgroundTrackOrder[backgroundTrackIndex++];
   try{localStorage.setItem('novogodnee_last_background_track',nextTrack);}catch{}
   backgroundMusic.src=nextTrack;
-  backgroundMusic.play().catch(error=>console.warn('Не удалось запустить фоновую музыку:',error));
+  backgroundMusic.volume=.12*(musicSettings.volume/100);
+  if(musicSettings.enabled&&musicSettings.volume>0){
+    backgroundMusic.play().catch(error=>console.warn('Не удалось запустить фоновую музыку:',error));
+  }
 }
 function createQuietMovementLoop(kind){
   if(!gameAudioContext||gameAudioContext.state!=='running')return null;
