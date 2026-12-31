@@ -67,7 +67,8 @@ scene.add(skyDome);
 
 // Puffy low-poly clouds are instanced into two layers, so the sky gains depth
 // without adding a separate draw call for every cloud lobe.
-const cloudGeometry=new THREE.SphereGeometry(1,30,20);
+// Far-away cloud lobes keep the same silhouette and shading with fewer hidden triangles.
+const cloudGeometry=new THREE.SphereGeometry(1,22,15);
 const cloudWhite=new THREE.MeshStandardMaterial({color:0xd9e4ed,roughness:.98});
 const cloudShade=new THREE.MeshStandardMaterial({color:0xaebfce,roughness:.98});
 const cloudMainInstances=[],cloudShadeInstances=[];
@@ -1393,15 +1394,17 @@ function canMergeStaticMesh(object){
     !(material.alphaTest>0) && !(material.transmission>0) &&
     !material.normalMap && !object.geometry.morphAttributes?.position;
 }
-function collapseDirectStaticMeshes(group,name,excluded=[]){
+function collapseDirectStaticMeshes(group,name,excluded=[],log=true,disposeUnusedMaterials=false){
   if(!group?.children?.length)return 0;
   group.updateMatrixWorld(true);
   const inverseRoot=group.matrixWorld.clone().invert();
   const buckets=new Map();
+  const candidateMaterials=new Set();
   for(const object of [...group.children]){
     if(excluded.includes(object)||!canMergeStaticMesh(object))continue;
     const geometry=prepareMergeGeometry(object,inverseRoot);
     if(!geometry)continue;
+    candidateMaterials.add(object.material);
     const key=staticMaterialKey(object.material);
     let bucket=buckets.get(key);
     if(!bucket){bucket={material:object.material,geometries:[],sources:[]};buckets.set(key,bucket);}
@@ -1430,7 +1433,20 @@ function collapseDirectStaticMeshes(group,name,excluded=[]){
     group.add(mesh);
     mergedObjects+=bucket.sources.length;
   }
-  if(mergedObjects)console.info('[Mobile mesh batching]',name,{mergedSources:mergedObjects});
+  // Dynamic collectibles own most of their materials. Dispose only source materials
+  // that are no longer referenced by the rebuilt group; shared item materials survive.
+  if(disposeUnusedMaterials&&mergedObjects){
+    const retainedMaterials=new Set();
+    group.traverse(object=>{
+      if(!object.material)return;
+      const materials=Array.isArray(object.material)?object.material:[object.material];
+      materials.forEach(material=>retainedMaterials.add(material));
+    });
+    for(const material of candidateMaterials){
+      if(!retainedMaterials.has(material)&&!sharedItemMaterials.has(material))material.dispose();
+    }
+  }
+  if(log&&mergedObjects)console.info('[Mobile mesh batching]',name,{mergedSources:mergedObjects});
   return mergedObjects;
 }
 
@@ -2608,6 +2624,9 @@ function makeItem(type,x,y,z){
  const trailMat=new THREE.MeshBasicMaterial({color:trailColor,transparent:true,opacity:.3,depthWrite:false});
  for(let i=0;i<3;i++){const streak=new THREE.Mesh(new THREE.ConeGeometry(.045,.48+i*.13,6),trailMat);streak.position.set((i-1)*.12,.62+i*.12,-.04);streak.rotation.x=Math.PI;g.add(streak);}
  g.traverse(object=>{if(object.isMesh)object.castShadow=false;});
+ // Collectibles move as one root; merge only their opaque, non-animated parts.
+ // This is especially important for nugget crumbs, which were previously >100 meshes.
+ if(isMobileDevice)collapseDirectStaticMeshes(g,'MobileItem_'+type,[],false,true);
  scene.add(g);items.push(g);return g;
 }
 function burstEffect(type,x,y,z){
