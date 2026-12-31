@@ -116,7 +116,7 @@ try {
 const deviceCores = navigator.hardwareConcurrency || 4;
 const deviceMemory = navigator.deviceMemory || 4;
 const lowPowerDevice = deviceCores <= 4 || deviceMemory <= 4;
-const renderPixelRatioCap = lowPowerDevice ? 1.25 : 1.65;
+const renderPixelRatioCap = lowPowerDevice ? 1.7 : 1.9;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderPixelRatioCap));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -128,7 +128,7 @@ host.dataset.bootState = 'renderer-created';
 // Restrained cinematic finish: a small bloom halo around actual light sources, without a screen vignette.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .012, .16, 1.08);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(1, 1), .006, .10, 1.22);
 composer.addPass(bloomPass);
 // Gentle winter grade: muted saturation, controlled midtone contrast and cool shadows.
 // Kept before OutputPass so the final ACES/sRGB conversion remains physically consistent.
@@ -173,7 +173,7 @@ composer.addPass(winterGradePass);
 composer.addPass(new OutputPass());
 // Two-sample MSAA gives clean edges while keeping full-screen render targets affordable.
 if(renderer.capabilities.isWebGL2){
-  const samples = lowPowerDevice ? 0 : 2;
+  const samples = 2;
   composer.renderTarget1.samples=samples;
   composer.renderTarget2.samples=samples;
 }
@@ -188,7 +188,7 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left = -26; sun.shadow.camera.right = 26;
 sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
-sun.shadow.radius = 2.0;
+sun.shadow.radius = 1.35;
 sun.shadow.bias = -0.0002;
 // Most of the courtyard is static. Bake its shadow map once; moving characters use
 // a lightweight blob shadow beneath the feet instead of redrawing the full shadow map.
@@ -2023,30 +2023,37 @@ function burstEffect(type,x,y,z){
 }
 function showScorePopup(points,x,y,z){
   const canvas=document.createElement('canvas');
-  canvas.width=768;canvas.height=192;
+  canvas.width=960;canvas.height=288;
   const ctx=canvas.getContext('2d');
   if(!ctx)return;
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.textAlign='center';ctx.textBaseline='middle';
   const positive=points>0;
   const label=(positive?'+':'−')+Math.abs(points);
-  ctx.font='900 112px Inter, system-ui, sans-serif';
+  ctx.font='1000 168px Inter, system-ui, sans-serif';
   ctx.lineJoin='round';
-  ctx.lineWidth=13;
-  ctx.strokeStyle='rgba(12,31,49,.78)';
-  ctx.shadowColor='rgba(5,20,34,.5)';
-  ctx.shadowBlur=15;
-  ctx.shadowOffsetY=8;
-  ctx.strokeText(label,384,91);
-  const fill=ctx.createLinearGradient(0,25,0,165);
-  if(positive){fill.addColorStop(0,'#eafff8');fill.addColorStop(.48,'#a9f5e4');fill.addColorStop(1,'#58cdbb');}
-  else{fill.addColorStop(0,'#fff0f2');fill.addColorStop(.48,'#ffb8c5');fill.addColorStop(1,'#ee7893');}
+  ctx.lineWidth=22;
+  ctx.strokeStyle='rgba(4,24,39,.96)';
+  ctx.shadowColor=positive?'rgba(73,255,211,.72)':'rgba(255,97,135,.72)';
+  ctx.shadowBlur=28;
+  ctx.shadowOffsetY=7;
+  ctx.strokeText(label,480,118);
+  const fill=ctx.createLinearGradient(0,22,0,205);
+  if(positive){
+    fill.addColorStop(0,'#ffffff');
+    fill.addColorStop(.42,'#c7fff0');
+    fill.addColorStop(1,'#52e4c4');
+  }else{
+    fill.addColorStop(0,'#ffffff');
+    fill.addColorStop(.42,'#ffd3dc');
+    fill.addColorStop(1,'#ff6f91');
+  }
   ctx.fillStyle=fill;
-  ctx.fillText(label,384,87);
+  ctx.fillText(label,480,112);
   ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetY=0;
-  ctx.font='800 35px Inter, system-ui, sans-serif';
+  ctx.font='900 38px Inter, system-ui, sans-serif';
   ctx.fillStyle='#f8fdff';
-  ctx.fillText('ОЧКОВ',384,160);
+  ctx.fillText('ОЧКОВ',480,235);
   const texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;
   texture.minFilter=THREE.LinearMipmapLinearFilter;
@@ -2058,10 +2065,11 @@ function showScorePopup(points,x,y,z){
   });
   const sprite=new THREE.Sprite(material);
   sprite.position.set(x,y,z);
-  sprite.scale.set(1.48,.37,1);
+  sprite.scale.set(2.2,.66,1);
+  sprite.userData.baseScale=sprite.scale.clone();
   sprite.renderOrder=20;
   scene.add(sprite);
-  activeEffects.push({group:sprite,age:0,duration:1.0,simple:true,floatText:true});
+  activeEffects.push({group:sprite,age:0,duration:1.05,simple:true,floatText:true});
 }
 function setFaceExpression(kind='neutral'){
   const happy=kind==='happy',surprised=kind==='surprised',pleased=kind==='pleased';
@@ -2082,22 +2090,73 @@ function reactToPickup(type){
   else if(type==='mandarin'){setFaceExpression('pleased');torso.scale.set(1.045,1.06,1.045);}
   else{setFaceExpression('surprised');torso.scale.set(.94,.91,.94);}
 }
-// A quiet winter star field: placed high on the sky dome and faded in only at night.
-const starPositions=new Float32Array(190*3);
-for(let i=0;i<190;i++){
-  const azimuth=Math.random()*Math.PI*2;
-  const elevation=.22+Math.random()*.76;
-  const radius=154+Math.random()*5;
-  const horizontal=Math.sqrt(1-elevation*elevation);
-  starPositions[i*3]=Math.cos(azimuth)*horizontal*radius;
-  starPositions[i*3+1]=elevation*radius;
-  starPositions[i*3+2]=Math.sin(azimuth)*horizontal*radius;
+// Stars sit in a camera-facing band high in the sky. This keeps them reliably
+// inside the visible sky area instead of scattering them behind the horizon.
+camera.updateMatrixWorld(true);
+const starDistance=145;
+const starForward=new THREE.Vector3();
+camera.getWorldDirection(starForward);
+const starRight=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion).normalize();
+const starUp=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion).normalize();
+const starCenter=camera.position.clone().addScaledVector(starForward,starDistance);
+const starHalfHeight=starDistance*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5));
+const starHalfWidth=starHalfHeight*camera.aspect;
+const starCount=280;
+const starPositions=new Float32Array(starCount*3);
+const starSizes=new Float32Array(starCount);
+const starPhases=new Float32Array(starCount);
+const starBrightness=new Float32Array(starCount);
+const starOffset=new THREE.Vector3();
+for(let i=0;i<starCount;i++){
+  const x=(Math.random()*1.86-.93)*starHalfWidth;
+  const y=(.22+Math.random()*.74)*starHalfHeight;
+  starOffset.copy(starRight).multiplyScalar(x).addScaledVector(starUp,y);
+  const position=starCenter.clone().add(starOffset);
+  starPositions.set([position.x,position.y,position.z],i*3);
+  starSizes[i]=1.7+Math.random()*2.2;
+  starPhases[i]=Math.random()*Math.PI*2;
+  starBrightness[i]=.55+Math.random()*.45;
 }
 const starGeometry=new THREE.BufferGeometry();
 starGeometry.setAttribute('position',new THREE.BufferAttribute(starPositions,3));
-const starMaterial=new THREE.PointsMaterial({
-  color:0xd9efff,size:.72,sizeAttenuation:true,
-  transparent:true,opacity:0,depthWrite:false,fog:false
+starGeometry.setAttribute('aSize',new THREE.BufferAttribute(starSizes,1));
+starGeometry.setAttribute('aPhase',new THREE.BufferAttribute(starPhases,1));
+starGeometry.setAttribute('aBrightness',new THREE.BufferAttribute(starBrightness,1));
+const starMaterial=new THREE.ShaderMaterial({
+  uniforms:{uTime:{value:0},uOpacity:{value:0}},
+  vertexShader:`
+    attribute float aSize;
+    attribute float aPhase;
+    attribute float aBrightness;
+    uniform float uTime;
+    uniform float uOpacity;
+    varying float vAlpha;
+    void main(){
+      vec4 viewPosition=modelViewMatrix*vec4(position,1.0);
+      gl_Position=projectionMatrix*viewPosition;
+      float twinkle=.82+.18*sin(uTime*1.7+aPhase);
+      gl_PointSize=aSize*twinkle;
+      vAlpha=aBrightness*uOpacity*twinkle;
+    }
+  `,
+  fragmentShader:`
+    varying float vAlpha;
+    void main(){
+      vec2 p=gl_PointCoord-vec2(.5);
+      float radius=length(p);
+      float core=1.0-smoothstep(.04,.18,radius);
+      float halo=1.0-smoothstep(.12,.48,radius);
+      float rays=max(
+        exp(-abs(p.x)*48.0)*exp(-abs(p.y)*9.0),
+        exp(-abs(p.y)*48.0)*exp(-abs(p.x)*9.0)
+      );
+      float alpha=max(core,halo*.22+rays*.18)*vAlpha;
+      if(alpha<.012)discard;
+      gl_FragColor=vec4(vec3(.78,.89,1.0),alpha);
+    }
+  `,
+  transparent:true,depthTest:true,depthWrite:false,
+  blending:THREE.AdditiveBlending,fog:false,toneMapped:false
 });
 const starField=new THREE.Points(starGeometry,starMaterial);
 starField.name='NightSkyStars';
@@ -2222,6 +2281,7 @@ const duskColors={
 function updateDayNight(nowSeconds){
   const phase=((nowSeconds-dayNightEpoch)%DAY_NIGHT_CYCLE_SECONDS)/DAY_NIGHT_CYCLE_SECONDS;
   const nightFactor=(1-Math.cos(phase*Math.PI*2))*.5;
+  starMaterial.uniforms.uTime.value=nowSeconds;
   if(Math.abs(nightFactor-lastNightFactor)<.00068)return false;
   lastNightFactor=nightFactor;
   const duskFactor=Math.pow(Math.abs(Math.sin(phase*Math.PI*2)),8);
@@ -2264,7 +2324,7 @@ function updateDayNight(nowSeconds){
   windowOffMat.color.copy(dayColors.offWindow).lerp(nightColors.offWindow,nightFactor);
   snowPoints.material.color.copy(dayColors.snowParticles).lerp(nightColors.snowParticles,nightFactor);
   snowPoints.material.opacity=THREE.MathUtils.lerp(.42,.52,nightFactor);
-  starMaterial.opacity=THREE.MathUtils.smoothstep(nightFactor,.42,.78)*.94;
+  starMaterial.uniforms.uOpacity.value=THREE.MathUtils.smoothstep(nightFactor,.10,.62)*.96;
 
   // Coloured panes stay visible by day but do not glow. A subset comes alive at dusk.
   windowMat.emissiveIntensity=.015+.52*lampFactor;
@@ -2314,6 +2374,7 @@ function setGameState(next){
   overlay.classList.toggle('visible',next!=='running');
   pauseButton.textContent=next==='paused'?'▶ Продолжить':'Ⅱ Пауза';
   chooseCharacterButton.hidden=next!=='ready';
+  chooseCharacterButton.style.display=next==='ready'?'':'none';
   if(next!=='ready'){
     characterPicker.hidden=true;
     chooseCharacterButton.textContent='Выбор персонажа';
@@ -2533,8 +2594,10 @@ function animate(){
     if(fx.simple){
       if(fx.floatText){
         fx.group.position.y+=dt*.62;
-        fx.group.material.opacity=Math.max(0,.98*(1-t));
-        fx.group.scale.setScalar(1+Math.sin(t*Math.PI)*.08);
+        fx.group.material.opacity=Math.max(0,1-t);
+        const base=fx.group.userData.baseScale||new THREE.Vector3(2.2,.66,1);
+        const pulse=1+Math.sin(t*Math.PI)*.07;
+        fx.group.scale.set(base.x*pulse,base.y*pulse,base.z);
       }else{
         fx.group.material.opacity=Math.max(0,.55*(1-t));
         fx.group.scale.setScalar(1+t*.8);
