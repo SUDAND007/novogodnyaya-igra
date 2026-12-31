@@ -2428,22 +2428,20 @@ function drawSlowTimerVisual(remaining,source){
   }
   const v=slowTimerVisual,ctx=v.ctx;
   const fromBoar=source==='boar';
-  const main=fromBoar?'#d59a68':'#74f3a5';
-  const glow=fromBoar?'rgba(181,111,63,.9)':'rgba(55,255,133,.86)';
+  const main='#e31b23';
+  const glow='rgba(227,27,35,.9)';
   ctx.clearRect(0,0,width,height);
-  ctx.save();
-  ctx.textBaseline='middle';
-  ctx.textAlign='center';
-  ctx.lineJoin='round';
-  ctx.shadowColor=glow;ctx.shadowBlur=22;
-  ctx.font='1000 64px Inter, system-ui, sans-serif';
-  ctx.lineWidth=15;ctx.strokeStyle='rgba(20,18,17,.92)';
-  ctx.strokeText('ЗАМЕДЛЕНИЕ',330,91);
-  ctx.fillStyle=main;ctx.fillText('ЗАМЕДЛЕНИЕ',330,86);
-  ctx.font='1000 62px Inter, system-ui, sans-serif';
-  ctx.lineWidth=13;ctx.strokeText(remaining.toFixed(1)+' сек',735,91);
-  ctx.fillStyle=fromBoar?'#edc39f':'#caffdc';
-  ctx.fillText(remaining.toFixed(1)+' сек',735,86);
+  ctx.save();ctx.textBaseline='middle';ctx.textAlign='center';ctx.lineJoin='round';
+  ctx.shadowColor=glow;ctx.shadowBlur=20;
+  const panel=ctx.createLinearGradient(0,12,0,168);panel.addColorStop(0,'#30343b');panel.addColorStop(.52,'#11151b');panel.addColorStop(1,'#050609');
+  ctx.fillStyle=panel;ctx.beginPath();ctx.roundRect(16,10,928,160,27);ctx.fill();
+  ctx.shadowBlur=0;ctx.strokeStyle='#e31b23';ctx.lineWidth=10;ctx.beginPath();ctx.roundRect(20,14,920,152,23);ctx.stroke();
+  ctx.fillStyle='#e31b23';ctx.fillRect(42,32,13,116);
+  ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='italic 900 39px Arial Black, Arial';ctx.fillText('PUMA',72,51);
+  ctx.textAlign='center';ctx.font='italic 900 58px Arial Black, Arial';ctx.lineWidth=12;ctx.strokeStyle='#050609';
+  ctx.strokeText('ЗАМЕДЛЕНИЕ',370,94);ctx.fillStyle=main;ctx.fillText('ЗАМЕДЛЕНИЕ',370,86);
+  ctx.font='italic 900 55px Arial Black, Arial';ctx.strokeText(remaining.toFixed(1)+' сек',775,94);ctx.fillStyle='#e31b23';ctx.fillText(remaining.toFixed(1)+' сек',775,86);
+  ctx.strokeStyle='#e31b23';ctx.lineWidth=13;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(590,135);ctx.lineTo(690,135);ctx.stroke();ctx.beginPath();ctx.moveTo(672,117);ctx.lineTo(692,135);ctx.lineTo(672,153);ctx.stroke();
   ctx.restore();
   v.texture.needsUpdate=true;v.source=source;v.refresh=.07;
 }
@@ -3224,10 +3222,11 @@ function createPoleAthlete(direction,roadLimit){
     legPivots.push(leg);
   }
   group.userData.ownedTextures=[logoTexture];
-  group.position.set(direction>0?-roadLimit-2.4:roadLimit+2.4,0,hero.position.z);
+  const startX=direction>0?-roadLimit-2.4:roadLimit+2.4;
+  group.position.set(startX,0,hero.position.z);
   const targetX=direction>0?roadLimit*.40:-roadLimit*.40;
   scene.add(group);
-  return {group,direction,speed:THREE.MathUtils.randFloat(10.2,11.3),targetX,spinPivot,performer,head,legs:legPivots,time:0,dustClock:0,hit:false,phase:Math.random()*Math.PI*2,holdTimer:0,arrived:false};
+  return {group,direction,speed:THREE.MathUtils.randFloat(10.2,11.3),startX,targetX,spinPivot,performer,head,legs:legPivots,time:0,dustClock:0,hit:false,phase:Math.random()*Math.PI*2,holdTimer:0,arrived:false,returning:false};
 }
 function animatePoleAthlete(actor,dt){
   actor.time+=dt;
@@ -3484,8 +3483,13 @@ function animate(){
       runner.group.position.x+=runner.direction*runner.speed*dt;
       const reached=runner.direction>0?runner.group.position.x>=runner.targetX:runner.group.position.x<=runner.targetX;
       if(reached){runner.group.position.x=runner.targetX;runner.arrived=true;runner.holdTimer=3;}
-    }else{
+    }else if(!runner.returning){
       runner.holdTimer=Math.max(0,runner.holdTimer-dt);
+      if(runner.holdTimer<=0)runner.returning=true;
+    }else{
+      runner.group.position.x-=runner.direction*runner.speed*dt;
+      const returned=runner.direction>0?runner.group.position.x<=runner.startX:runner.group.position.x>=runner.startX;
+      if(returned){runner.group.position.x=runner.startX;removePoleActor();}
     }
     animatePoleAthlete(runner,dt);
     const dx=Math.abs(runner.group.position.x-hero.position.x);
@@ -3496,7 +3500,7 @@ function animate(){
       poleKnockbackVelocity=runner.direction*16.5;
       boarImpactEffect(hero.position.x,.95,hero.position.z,runner.direction);
     }
-    if(runner.arrived&&runner.holdTimer<=0)removePoleActor();
+    
   }
   spawnClock+=dt;if(spawnClock>1.45){spawnClock=0;spawn();}
   for(let i=items.length-1;i>=0;i--){
