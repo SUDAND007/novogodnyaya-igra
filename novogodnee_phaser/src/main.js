@@ -2415,52 +2415,38 @@ function showStatusPopup(title,subtitle,x,y,z){
   activeEffects.push({group:sprite,age:0,duration:1.55,simple:true,floatText:true});
 }
 let slowTimerVisual=null;
-function drawSlowTimerVisual(remaining,source){
-  const width=960,height=180;
+let cactusSlowActive=false,boarSlowActive=false,heroTintTimer=0,stuckCactus=null;
+function setHeroTint(color,duration=1){
+  heroTintTimer=duration;
+  hero.traverse(o=>{if(!o.isMesh||!o.material)return;if(!o.userData.tintOriginal){o.userData.tintOriginal=o.material;o.userData.tintClone=(Array.isArray(o.material)?o.material:[o.material]).map(m=>m.clone());o.material=Array.isArray(o.material)?o.userData.tintClone:o.userData.tintClone[0];}for(const m of o.userData.tintClone)if(m.color)m.color.setHex(color);});
+}
+function clearHeroTint(){heroTintTimer=0;hero.traverse(o=>{if(o.userData.tintOriginal){o.material=o.userData.tintOriginal;o.userData.tintClone.forEach(m=>m.dispose());delete o.userData.tintOriginal;delete o.userData.tintClone;}});}
+function removeStuckCactus(){if(stuckCactus){stuckCactus.parent?.remove(stuckCactus);disposeTransientObject(stuckCactus);stuckCactus=null;}}
+function attachStuckCactus(){removeStuckCactus();stuckCactus=makeItem('cactus',0,0,0);stuckCactus.position.set(.03,-.52,-.30);stuckCactus.rotation.set(.25,0,-.55);stuckCactus.scale.setScalar(.58);hero.add(stuckCactus);}
+function drawSlowTimerVisual(remaining){
   if(!slowTimerVisual){
-    const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=150;
     const ctx=canvas.getContext('2d');if(!ctx)return;
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-    texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
     const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
-    const sprite=new THREE.Sprite(material);sprite.scale.set(2.9,.55,1);sprite.renderOrder=23;scene.add(sprite);
-    slowTimerVisual={canvas,ctx,texture,material,sprite,refresh:0,source:''};
+    const sprite=new THREE.Sprite(material);sprite.scale.set(1.35,.40,1);sprite.renderOrder=23;scene.add(sprite);
+    slowTimerVisual={canvas,ctx,texture,material,sprite,refresh:0};
   }
-  const v=slowTimerVisual,ctx=v.ctx;
-  const fromBoar=source==='boar';
-  const main='#e31b23';
-  const glow='rgba(227,27,35,.9)';
-  ctx.clearRect(0,0,width,height);
-  ctx.save();ctx.textBaseline='middle';ctx.textAlign='center';ctx.lineJoin='round';
-  ctx.shadowColor=glow;ctx.shadowBlur=20;
-  const panel=ctx.createLinearGradient(0,12,0,168);panel.addColorStop(0,'#30343b');panel.addColorStop(.52,'#11151b');panel.addColorStop(1,'#050609');
-  ctx.fillStyle=panel;ctx.beginPath();ctx.roundRect(16,10,928,160,27);ctx.fill();
-  ctx.shadowBlur=0;ctx.strokeStyle='#e31b23';ctx.lineWidth=10;ctx.beginPath();ctx.roundRect(20,14,920,152,23);ctx.stroke();
-  ctx.fillStyle='#e31b23';ctx.fillRect(42,32,13,116);
-  ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font='italic 900 39px Arial Black, Arial';ctx.fillText('PUMA',72,51);
-  ctx.textAlign='center';ctx.font='italic 900 58px Arial Black, Arial';ctx.lineWidth=12;ctx.strokeStyle='#050609';
-  ctx.strokeText('ЗАМЕДЛЕНИЕ',370,94);ctx.fillStyle=main;ctx.fillText('ЗАМЕДЛЕНИЕ',370,86);
-  ctx.font='italic 900 55px Arial Black, Arial';ctx.strokeText(remaining.toFixed(1)+' сек',775,94);ctx.fillStyle='#e31b23';ctx.fillText(remaining.toFixed(1)+' сек',775,86);
-  ctx.strokeStyle='#e31b23';ctx.lineWidth=13;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(590,135);ctx.lineTo(690,135);ctx.stroke();ctx.beginPath();ctx.moveTo(672,117);ctx.lineTo(692,135);ctx.lineTo(672,153);ctx.stroke();
-  ctx.restore();
-  v.texture.needsUpdate=true;v.source=source;v.refresh=.07;
+  const v=slowTimerVisual,ctx=v.ctx;ctx.clearRect(0,0,512,150);ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  const arrow=(x,color)=>{ctx.strokeStyle=color;ctx.lineWidth=20;ctx.beginPath();ctx.moveTo(x-45,75);ctx.lineTo(x+45,75);ctx.stroke();ctx.beginPath();ctx.moveTo(x+12,42);ctx.lineTo(x+48,75);ctx.lineTo(x+12,108);ctx.stroke();};
+  if(cactusSlowActive)arrow(125,'#48d66b');
+  if(boarSlowActive)arrow(cactusSlowActive?265:185,'#a86a3c');
+  ctx.fillStyle='#fff';ctx.font='bold 76px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=8;ctx.fillText(String(Math.ceil(remaining)),420,76);
+  ctx.restore();v.texture.needsUpdate=true;v.refresh=.06;
 }
 function updateSlowTimerVisual(dt){
-  const source=slowTimer>0?slowSource:'';
-  if(!source){
-    if(slowTimerVisual){
-      scene.remove(slowTimerVisual.sprite);
-      slowTimerVisual.texture.dispose();slowTimerVisual.material.dispose();
-      slowTimerVisual=null;
-    }
+  if(slowTimer<=0){
+    cactusSlowActive=false;boarSlowActive=false;removeStuckCactus();
+    if(slowTimerVisual){scene.remove(slowTimerVisual.sprite);slowTimerVisual.texture.dispose();slowTimerVisual.material.dispose();slowTimerVisual=null;}
     return;
   }
-  if(!slowTimerVisual||slowTimerVisual.source!==source||slowTimerVisual.refresh<=0){
-    drawSlowTimerVisual(slowTimer,source);
-  }
-  if(!slowTimerVisual)return;
-  slowTimerVisual.sprite.position.set(hero.position.x,heroY+3.0,hero.position.z);
-  slowTimerVisual.refresh-=dt;
+  if(!slowTimerVisual||slowTimerVisual.refresh<=0)drawSlowTimerVisual(slowTimer);
+  if(slowTimerVisual){slowTimerVisual.sprite.position.set(hero.position.x,heroY+3,hero.position.z);slowTimerVisual.refresh-=dt;}
 }
 function disposeSlowTimerVisual(){
   if(!slowTimerVisual)return;
@@ -2887,8 +2873,8 @@ function resetGameRun(){
   }
   footprints.length=0;
   score=0;scoreNode.textContent='0';scoreNode.classList.remove('score-negative');
-  removeBoar();removePoleActor();disposePoleWarning();poleWarningTimer=0;boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);boarHitTimer=0;boarKnockbackVelocity=0;poleSitTimer=0;poleKnockbackVelocity=0;poleEventClock=0;poleEventInterval=THREE.MathUtils.randFloat(19,27);slowSource='';
-  spawnClock=0;elapsed=0;jumpVelocity=0;heroY=0;move=0;stepClock=0;slowTimer=0;
+  removeBoar();removePoleActor();disposePoleWarning();poleWarningTimer=0;boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);boarHitTimer=0;boarKnockbackVelocity=0;poleSitTimer=0;poleKnockbackVelocity=0;poleEventClock=0;poleEventInterval=THREE.MathUtils.randFloat(19,27);slowSource='';cactusSlowActive=false;boarSlowActive=false;clearHeroTint();removeStuckCactus();
+  spawnClock=0;elapsed=0;jumpVelocity=0;heroY=0;move=0;stepClock=0;slowTimer=0;cactusSlowActive=false;boarSlowActive=false;clearHeroTint();removeStuckCactus();
   landingTimer=0;jumpPoseTimer=0;jumpWasDown=false;
   reactionTimer=0;reactionKind='';
   clearInputState();
@@ -3048,44 +3034,30 @@ function createPumaDecalTexture(){
 }
 function createPoleWarning(direction){
   disposePoleWarning();
-  const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=190;
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=150;
   const ctx=canvas.getContext('2d');if(!ctx)return;
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
   texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
   const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false,toneMapped:false});
-  const sprite=new THREE.Sprite(material);sprite.scale.set(3.2,.61,1);sprite.renderOrder=24;scene.add(sprite);
+  const sprite=new THREE.Sprite(material);sprite.scale.set(1.35,.40,1);sprite.renderOrder=24;scene.add(sprite);
   poleWarning={canvas,ctx,texture,material,sprite,direction,refresh:0};
-  drawPoleWarning(3);
+  drawPoleWarning();
 }
-function drawPoleWarning(seconds){
+function drawPoleWarning(){
   if(!poleWarning)return;
-  const {canvas,ctx,direction,texture}=poleWarning;
-  ctx.clearRect(0,0,canvas.width,canvas.height);
-  ctx.save();ctx.textBaseline='middle';ctx.textAlign='center';ctx.lineJoin='round';
-  // PUMA-inspired black, white and electric-blue warning strip.
-  ctx.shadowColor='rgba(0,0,0,.5)';ctx.shadowBlur=18;
-  const panel=ctx.createLinearGradient(0,18,0,172);panel.addColorStop(0,'#30343b');panel.addColorStop(.52,'#11151b');panel.addColorStop(1,'#050609');
-  ctx.fillStyle=panel;ctx.beginPath();ctx.roundRect(24,12,952,166,30);ctx.fill();
-  ctx.shadowBlur=0;ctx.strokeStyle='#e31b23';ctx.lineWidth=10;ctx.beginPath();ctx.roundRect(28,16,944,158,26);ctx.stroke();
-  ctx.fillStyle='#e31b23';ctx.fillRect(54,34,15,122);
-  // PUMA-like athletic identity: bold italic lettering, black/white/blue palette.
-  ctx.save();ctx.translate(0,0);ctx.fillStyle='#ffffff';ctx.font='italic 900 42px Arial Black, Arial';ctx.textAlign='left';ctx.fillText('PUMA',88,55);ctx.restore();
-  const label=direction>0?'СЛЕВА':'СПРАВА';
-  ctx.font='italic 900 80px Arial Black, Arial';ctx.lineWidth=10;ctx.strokeStyle='#050609';
-  ctx.strokeText(label,302,104);ctx.fillStyle='#ffffff';ctx.fillText(label,302,96);
-  ctx.font='italic 900 86px Arial Black, Arial';ctx.strokeText(String(Math.max(1,Math.ceil(seconds))),842,104);
-  ctx.fillStyle='#e31b23';ctx.fillText(String(Math.max(1,Math.ceil(seconds))),842,96);
-  ctx.strokeStyle='#e31b23';ctx.lineWidth=16;ctx.lineCap='round';ctx.lineJoin='round';
-  const ax=direction>0?500:640,ay=94,tip=direction>0?720:420,sign=direction>0?1:-1;
-  ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(tip,ay);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(tip-sign*34,ay-29);ctx.lineTo(tip,ay);ctx.lineTo(tip-sign*34,ay+29);ctx.stroke();
+  const {ctx,texture,direction}=poleWarning;ctx.clearRect(0,0,512,150);
+  ctx.save();ctx.strokeStyle='#e31b23';ctx.lineWidth=24;ctx.lineCap='round';ctx.lineJoin='round';
+  const d=direction>0?1:-1;ctx.beginPath();ctx.moveTo(256-d*135,75);ctx.lineTo(256+d*135,75);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(256+d*65,12);ctx.lineTo(256+d*135,75);ctx.lineTo(256+d*65,138);ctx.stroke();
   ctx.restore();texture.needsUpdate=true;
 }
 function updatePoleWarning(dt){
   if(!poleWarning)return;
-  poleWarning.refresh-=dt;
-  poleWarning.sprite.position.set(0,heroY+4.05,hero.position.z);
-  if(poleWarning.refresh<=0){drawPoleWarning(poleWarningTimer);poleWarning.refresh=.08;}
+  poleWarning.refresh-=dt;camera.updateMatrixWorld();
+  const v=new THREE.Vector3(hero.position.x,1,hero.position.z).applyMatrix4(camera.matrixWorldInverse);
+  const half=(-v.z)*Math.tan(THREE.MathUtils.degToRad(camera.fov*.5))*camera.aspect;
+  poleWarning.sprite.position.set(poleWarning.direction>0?-half*.88:half*.88,heroY+3.65,hero.position.z);
+  if(poleWarning.refresh<=0){drawPoleWarning();poleWarning.refresh=.08;}
 }
 function disposePoleWarning(){
   if(!poleWarning)return;
@@ -3278,8 +3250,9 @@ function animate(){
   const right=keys.ArrowRight||keys.KeyD||held.right;
   const jumpDown=keys.Space||keys.ArrowUp||keys.KeyW;
   move=(right?1:0)-(left?1:0);
-   if(boarHitTimer>0){boarHitTimer=Math.max(0,boarHitTimer-dt);if(boarHitTimer===0){slowTimer+=10;slowSource='boar';}}
+   if(boarHitTimer>0){boarHitTimer=Math.max(0,boarHitTimer-dt);if(boarHitTimer===0){slowTimer+=10;slowSource='boar';boarSlowActive=true;}}
    else if(slowTimer>0)slowTimer=Math.max(0,slowTimer-dt);
+   if(heroTintTimer>0){heroTintTimer=Math.max(0,heroTintTimer-dt);if(heroTintTimer===0)clearHeroTint();}
    if(poleSitTimer>0)poleSitTimer=Math.max(0,poleSitTimer-dt);
   camera.updateMatrixWorld();
   const heroViewPosition=new THREE.Vector3(hero.position.x,1.0,hero.position.z).applyMatrix4(camera.matrixWorldInverse);
@@ -3534,8 +3507,8 @@ function animate(){
     const itemRadius=item.userData.type==='icicle'?.48:item.userData.type==='cactus'?.52:.43;
     if(dx<.9+itemRadius&&dz<.72+itemRadius&&dy>-1.45-itemRadius&&dy<1.95+itemRadius){
       const type=item.userData.type;
-      if(type==='cactus'){slowTimer+=5;slowSource='cactus';burstEffect(type,item.position.x,item.position.y,item.position.z);reactToPickup(type);}
-      else{const points=type==='gift'?15:type==='mandarin'?10:-20;score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);burstEffect(type,item.position.x,item.position.y,item.position.z);showScorePopup(points,item.position.x,item.position.y+1.05,item.position.z);reactToPickup(type);}
+      if(type==='cactus'){slowTimer+=5;slowSource='cactus';cactusSlowActive=true;attachStuckCactus();setHeroTint(0x43c96b,1);burstEffect(type,item.position.x,item.position.y,item.position.z);reactToPickup(type);}
+      else{if(type==='icicle')setHeroTint(0x75d9f4,1);const points=type==='gift'?15:type==='mandarin'?10:-20;score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);burstEffect(type,item.position.x,item.position.y,item.position.z);showScorePopup(points,item.position.x,item.position.y+1.05,item.position.z);reactToPickup(type);}
       scene.remove(item);disposeTransientObject(item);items.splice(i,1);continue;
     }
     if(item.position.y<-.3){
