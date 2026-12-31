@@ -30,6 +30,29 @@ jobs:
           npm install
           npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
 
+      - name: Generate offline Russian character voices
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y espeak ffmpeg
+          VOICE_DIR="novogodnee_phaser/public/art/voices"
+          mkdir -p "$VOICE_DIR"
+          make_voice() {
+            name="$1"
+            speed="$2"
+            pitch="$3"
+            phrase="$4"
+            espeak -v ru -s "$speed" -p "$pitch" -a 185 -w "$RUNNER_TEMP/$name.wav" "$phrase"
+            ffmpeg -y -loglevel error -i "$RUNNER_TEMP/$name.wav" \
+              -af "loudnorm=I=-18:TP=-2:LRA=7" -codec:a libmp3lame -b:a 56k -ar 24000 \
+              "$VOICE_DIR/$name.mp3"
+          }
+          make_voice cactus-male 148 34 "Ой, я сел на кактус!"
+          make_voice cactus-female 148 68 "Ой, я села на кактус!"
+          make_voice boar-1 158 38 "Котик-наркотик!"
+          make_voice boar-2 158 40 "Скинь ножки!"
+          make_voice pole-1 145 49 "Мне пересадили сердца!"
+          make_voice pole-2 145 45 "Ох, Полиночка, давненько не виделись!"
+
       - name: Build web game
         working-directory: novogodnee_phaser
         run: npm run build
