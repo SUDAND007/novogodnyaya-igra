@@ -535,7 +535,11 @@ function flushApartmentWindowBatches(){
       helper.updateMatrix();batch.setMatrixAt(index,helper.matrix);
     });
     batch.instanceMatrix.needsUpdate=true;apartment.add(batch);
-    if(key.startsWith('pane-'))animatedWindowBatches.push({batch,count:def.positions.length,lit:new Uint8Array(def.positions.length).fill(1)});
+    if(key.startsWith('pane-')){
+      for(let index=0;index<def.positions.length;index++)batch.setColorAt(index,new THREE.Color(0xffffff));
+      if(batch.instanceColor)batch.instanceColor.needsUpdate=true;
+      animatedWindowBatches.push({batch,count:def.positions.length,lit:new Uint8Array(def.positions.length).fill(1)});
+    }
   }
   const bulbGeometry=new THREE.SphereGeometry(.035,8,7);
   sharedGeometrySet.add(bulbGeometry);
