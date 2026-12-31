@@ -2492,7 +2492,7 @@ function attachStuckCactus(){
   stuckCactus=makeItem('cactus',0,0,0);
   const fallingIndex=items.indexOf(stuckCactus);
   if(fallingIndex>=0)items.splice(fallingIndex,1);
-  stuckCactus.position.set(.02,1.10,-.34);
+  stuckCactus.position.set(.43,.88,-.10);
   stuckCactus.rotation.set(.18,0,-.48);
   stuckCactus.scale.setScalar(.52);
   hero.add(stuckCactus);
@@ -2868,6 +2868,11 @@ function setGameState(next){
     overlayText.textContent='Игра остановлена. Можно продолжить или выйти в меню.';
     overlayAction.textContent='Продолжить';
   }
+  if(next==='won'){
+    overlayTitle.textContent='670 очков!';
+    overlayText.textContent='Ты поймал напарника! Новогоднее приключение завершено.';
+    overlayAction.textContent='Играть ещё раз';
+  }
   if(next!=='running')clearInputState();
 }
 let gameAudioContext=null;
@@ -2876,6 +2881,127 @@ function unlockGameAudio(){
   if(!AudioContextClass)return;
   if(!gameAudioContext)gameAudioContext=new AudioContextClass();
   if(gameAudioContext.state==='suspended')gameAudioContext.resume().catch(()=>{});
+}
+function createParachuteFor(character){
+  const rig=new THREE.Group();rig.name='VictoryParachute';
+  const canopyColors=[0xf05a89,0xffcf55,0x55c6e8,0x8a78df,0x63c98b,0xff8a55];
+  for(let i=0;i<canopyColors.length;i++){
+    const geometry=new THREE.SphereGeometry(1,14,12,i*Math.PI/3,Math.PI/3,0,Math.PI/2);
+    const panel=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color:canopyColors[i],roughness:.72,side:THREE.DoubleSide}));
+    panel.scale.set(1.55,.76,1.02);panel.position.y=3.48;panel.castShadow=true;rig.add(panel);
+  }
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(1.48,.035,8,48),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.4}));
+  rim.scale.set(1,.72,.68);rim.position.y=3.50;rig.add(rim);
+  const ropeMaterial=new THREE.MeshStandardMaterial({color:0xf8f5e8,roughness:.82});
+  for(const side of [-1,1])for(const front of [-1,1]){
+    const points=[
+      new THREE.Vector3(side*1.25,3.38,front*.62),
+      new THREE.Vector3(side*.85,2.72,front*.38),
+      new THREE.Vector3(side*.28,1.76,front*.13)
+    ];
+    const curve=new THREE.CatmullRomCurve3(points);
+    rig.add(new THREE.Mesh(new THREE.TubeGeometry(curve,12,.014,6,false),ropeMaterial));
+  }
+  const harness=new THREE.Mesh(new THREE.TorusGeometry(.31,.035,8,24),ropeMaterial);
+  harness.position.set(0,1.72,.05);harness.scale.set(1,.85,1);rig.add(harness);
+  character.root.add(rig);
+  return rig;
+}
+function makeVictoryFirework(x,y,z,color){
+  const group=new THREE.Group();group.position.set(x,y,z);scene.add(group);
+  const sparks=[];
+  for(let i=0;i<24;i++){
+    const angle=Math.PI*2*i/24+Math.random()*.15;
+    const elevation=THREE.MathUtils.randFloat(-.4,.95);
+    const speed=THREE.MathUtils.randFloat(1.2,3.6);
+    const geometry=i%4===0?new THREE.ConeGeometry(.045,.15,5):new THREE.SphereGeometry(.045,8,6);
+    const material=new THREE.MeshBasicMaterial({color:i%3===0?0xffffff:color,transparent:true,opacity:1,depthWrite:false});
+    const spark=new THREE.Mesh(geometry,material);
+    spark.userData.velocity=new THREE.Vector3(Math.cos(angle)*speed,elevation*speed,Math.sin(angle)*speed*.55);
+    group.add(spark);sparks.push(spark);
+  }
+  return {group,sparks,age:0,duration:1.0};
+}
+function beginScoreCelebration(){
+  if(scoreCelebrationTriggered)return;
+  scoreCelebrationTriggered=true;
+  clearInputState();
+  removeBoar();removePoleActor();disposePoleWarning();poleWarningTimer=0;
+  for(const item of items){scene.remove(item);disposeTransientObject(item);}
+  items.length=0;
+  const partnerKey=selectedCharacter==='nikitka'?'milanka':'nikitka';
+  const partner=characters[partnerKey];
+  partner.root.visible=true;
+  partner.root.position.set(hero.position.x+.35,7.4,hero.position.z+.42);
+  partner.root.rotation.set(0,0,0);partner.torso.rotation.set(0,0,0);partner.head.position.set(0,2,0);partner.head.rotation.set(0,0,0);
+  partner.arms.forEach(part=>part.rotation.set(0,0,0));
+  partner.legs.forEach(part=>part.rotation.set(0,0,0));
+  const parachute=createParachuteFor(partner);
+  scoreCelebration={age:0,partner,parachute,bursts:[],nextBurst:0,finished:false};
+  setFaceExpression('happy');
+  playFireworksSound();
+}
+function updateScoreCelebration(dt){
+  if(!scoreCelebration)return;
+  const state=scoreCelebration;
+  state.age+=dt;
+  const age=state.age;
+  const descent=Math.min(1,age/3.1),ease=descent*descent*(3-2*descent);
+  const landingY=age<2.35?THREE.MathUtils.lerp(7.4,1.0,ease):THREE.MathUtils.lerp(1.0,.62,Math.min(1,(age-2.35)/.75));
+  state.partner.root.position.set(hero.position.x+.38+Math.sin(age*1.8)*.10,landingY,hero.position.z+.46);
+  state.partner.root.rotation.z=Math.sin(age*2.2)*.035;
+  state.partner.torso.rotation.x=age>2.25?-.20:Math.sin(age*2)*.035;
+  state.partner.legs[0].rotation.x=age>2.25?-.30:0;
+  state.partner.legs[1].rotation.x=age>2.25?-.30:0;
+  if(age<2.8)state.parachute.scale.setScalar(Math.max(.01,1-Math.max(0,age-2.25)/.55));
+  const catchBlend=Math.min(1,Math.max(0,(age-1.95)/.85));
+  hero.position.y=0;
+  arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,-1.16,Math.min(1,dt*4+catchBlend*.12));
+  arms[1].rotation.z=THREE.MathUtils.lerp(arms[1].rotation.z,1.16,Math.min(1,dt*4+catchBlend*.12));
+  arms[0].rotation.x=THREE.MathUtils.lerp(arms[0].rotation.x,-.12,Math.min(1,dt*3));
+  arms[1].rotation.x=THREE.MathUtils.lerp(arms[1].rotation.x,.12,Math.min(1,dt*3));
+  torso.rotation.x=THREE.MathUtils.lerp(torso.rotation.x,-.08,Math.min(1,dt*2));
+  if(age>=1.15&&state.nextBurst<3){
+    const schedule=[1.15,1.95,2.62];
+    if(age>=schedule[state.nextBurst]){
+      const colors=[0xffd45e,0xff79ad,0x76dcff];
+      state.bursts.push(makeVictoryFirework(hero.position.x+THREE.MathUtils.randFloat(-2,2),3.7+Math.random()*1.3,hero.position.z-.2,colors[state.nextBurst]));
+      state.nextBurst++;playFireworksSound();
+    }
+  }
+  for(let i=state.bursts.length-1;i>=0;i--){
+    const burst=state.bursts[i];burst.age+=dt;
+    for(const spark of burst.sparks){
+      spark.position.addScaledVector(spark.userData.velocity,dt);
+      spark.userData.velocity.y-=2.2*dt;
+      spark.material.opacity=Math.max(0,1-burst.age/burst.duration);
+    }
+    if(burst.age>=burst.duration){
+      scene.remove(burst.group);disposeTransientObject(burst.group);state.bursts.splice(i,1);
+    }
+  }
+  if(age>=3.55&&!state.finished){
+    state.finished=true;
+    state.partner.root.remove(state.parachute);disposeTransientObject(state.parachute);
+    state.partner.root.position.set(hero.position.x+.55,0,hero.position.z+.42);
+    state.partner.root.rotation.set(0,0,0);state.partner.torso.rotation.set(0,0,0);
+    state.partner.legs.forEach(part=>part.rotation.set(0,0,0));
+    setFaceExpression('happy');
+    state.bursts.forEach(burst=>{scene.remove(burst.group);disposeTransientObject(burst.group);});
+    scoreCelebration=null;
+    setGameState('won');
+  }
+}
+function resetScoreCelebration(){
+  if(scoreCelebration){
+    const state=scoreCelebration;
+    if(state.parachute?.parent){state.partner.root.remove(state.parachute);disposeTransientObject(state.parachute);}
+    for(const burst of state.bursts||[]){scene.remove(burst.group);disposeTransientObject(burst.group);}
+  }
+  scoreCelebration=null;scoreCelebrationTriggered=false;
+  const partnerKey=selectedCharacter==='nikitka'?'milanka':'nikitka';
+  const partner=characters[partnerKey];
+  if(partner){partner.root.visible=false;partner.root.position.set(0,0,4);partner.root.rotation.set(0,0,0);}
 }
 function playAlarmClockSound(){
   if(!gameAudioContext||gameAudioContext.state!=='running')return;
@@ -2896,9 +3022,82 @@ function playAlarmClockSound(){
     oscillator.start(now);oscillator.stop(now+1.22);
   }
 }
+function playMagicPickupSound(type){
+  if(!gameAudioContext||gameAudioContext.state!=='running')return;
+  const now=gameAudioContext.currentTime;
+  const notes=type==='gift'?[784,988,1175,1568]:[659,784,1047,1318];
+  notes.forEach((frequency,index)=>{
+    const start=now+index*.065,osc=gameAudioContext.createOscillator(),gain=gameAudioContext.createGain();
+    osc.type=index===3?'sine':'triangle';
+    osc.frequency.setValueAtTime(frequency,start);
+    osc.frequency.exponentialRampToValueAtTime(frequency*1.025,start+.19);
+    gain.gain.setValueAtTime(.0001,start);
+    gain.gain.exponentialRampToValueAtTime(index===3?.025:.045,start+.018);
+    gain.gain.exponentialRampToValueAtTime(.0001,start+.30);
+    osc.connect(gain);gain.connect(gameAudioContext.destination);osc.start(start);osc.stop(start+.32);
+  });
+}
+function playCartoonImpactSound(){
+  if(!gameAudioContext||gameAudioContext.state!=='running')return;
+  const now=gameAudioContext.currentTime;
+  const thump=gameAudioContext.createOscillator(),thumpGain=gameAudioContext.createGain();
+  thump.type='triangle';thump.frequency.setValueAtTime(175,now);thump.frequency.exponentialRampToValueAtTime(48,now+.22);
+  thumpGain.gain.setValueAtTime(.0001,now);thumpGain.gain.exponentialRampToValueAtTime(.18,now+.012);thumpGain.gain.exponentialRampToValueAtTime(.0001,now+.24);
+  thump.connect(thumpGain);thumpGain.connect(gameAudioContext.destination);thump.start(now);thump.stop(now+.25);
+  const buffer=gameAudioContext.createBuffer(1,Math.floor(gameAudioContext.sampleRate*.12),gameAudioContext.sampleRate);
+  const data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(1-i/data.length);
+  const noise=gameAudioContext.createBufferSource(),noiseGain=gameAudioContext.createGain();
+  noise.buffer=buffer;noiseGain.gain.setValueAtTime(.10,now);noiseGain.gain.exponentialRampToValueAtTime(.0001,now+.12);
+  noise.connect(noiseGain);noiseGain.connect(gameAudioContext.destination);noise.start(now);
+}
+function playDizzySound(){
+  if(!gameAudioContext||gameAudioContext.state!=='running')return;
+  const now=gameAudioContext.currentTime;
+  for(let i=0;i<2;i++){
+    const osc=gameAudioContext.createOscillator(),gain=gameAudioContext.createGain();
+    osc.type='sine';
+    osc.frequency.setValueAtTime(i?520:390,now);
+    osc.frequency.linearRampToValueAtTime(i?260:195,now+.24);
+    osc.frequency.linearRampToValueAtTime(i?450:330,now+.52);
+    gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.045,now+.04);gain.gain.exponentialRampToValueAtTime(.0001,now+.56);
+    osc.connect(gain);gain.connect(gameAudioContext.destination);osc.start(now);osc.stop(now+.58);
+  }
+}
+function playFireworksSound(){
+  if(!gameAudioContext||gameAudioContext.state!=='running')return;
+  const now=gameAudioContext.currentTime;
+  const duration=.72,buffer=gameAudioContext.createBuffer(1,Math.floor(gameAudioContext.sampleRate*duration),gameAudioContext.sampleRate);
+  const data=buffer.getChannelData(0);for(let i=0;i<data.length;i++){const t=i/data.length;data[i]=(Math.random()*2-1)*Math.pow(1-t,1.6);}
+  const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
+  noise.buffer=buffer;filter.type='highpass';filter.frequency.value=680;
+  gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.13,now+.045);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+}
+function sayGameLine(text,pitch=1,rate=1,volume=.9){
+  if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return;
+  try{
+    window.speechSynthesis.cancel();
+    const line=new SpeechSynthesisUtterance(text);
+    line.lang='ru-RU';line.pitch=pitch;line.rate=rate;line.volume=volume;
+    const voices=window.speechSynthesis.getVoices();
+    const russian=voices.filter(voice=>voice.lang&&voice.lang.toLowerCase().startsWith('ru'));
+    const preferred=russian.find(voice=>/male|муж|dmit|pavel|александр|юрий/i.test(voice.name))||russian[0];
+    if(preferred)line.voice=preferred;
+    window.speechSynthesis.speak(line);
+  }catch(error){console.warn('Не удалось воспроизвести игровую реплику:',error);}
+}
+function playBoarEntranceVoice(){
+  const lines=['Котик-наркотик!','Скинь ножки!'];
+  sayGameLine(lines[Math.floor(Math.random()*lines.length)],.62,1.18,1);
+}
+function playPoleAcrobatVoice(){
+  sayGameLine('Мне пересадили сердца!',1.82,.94,.9);
+}
+let scoreCelebration=null,scoreCelebrationTriggered=false;
 overlayAction.addEventListener('click',()=>{
   unlockGameAudio();
   if(gameState==='ready'||gameState==='paused')setGameState('running');
+  else if(gameState==='won'){resetGameRun();setGameState('running');}
 });
 pauseButton.addEventListener('click',()=>{
   if(gameState==='running')setGameState('paused');
@@ -2972,6 +3171,7 @@ let landingTimer=0,jumpPoseTimer=0,jumpWasDown=false;
 function resetGameRun(){
   for(const item of items){scene.remove(item);disposeTransientObject(item);}
   items.length=0;
+  resetScoreCelebration();
   for(const fx of activeEffects){
     scene.remove(fx.group);
     if(fx.simple){
@@ -3433,6 +3633,11 @@ function animate(){
   }
   staticFrameRendered=false;
   const dt=Math.min(rawDt,.04);elapsed+=dt;
+  if(scoreCelebration){
+    updateScoreCelebration(dt);
+    composer.render();host.dataset.renderReady='1';host.dataset.bootState='first-frame-rendered';
+    return;
+  }
   const left=keys.ArrowLeft||keys.KeyA||held.left;
   const right=keys.ArrowRight||keys.KeyD||held.right;
   const jumpDown=keys.Space||keys.ArrowUp||keys.KeyW;
@@ -3626,6 +3831,7 @@ function animate(){
     if(poleWarningTimer<=0){
       disposePoleWarning();
       poleActor=createPoleAthlete(poleWarningDirection,roadScreenLimit);
+      playPoleAcrobatVoice();
       boarSpawnClock=0;
     }
   }
@@ -3635,6 +3841,7 @@ function animate(){
       boarSpawnClock=0;boarSpawnInterval=THREE.MathUtils.randFloat(8.5,13.5);
       const direction=Math.random()<.5?1:-1;
       boar=createBoar(direction,roadScreenLimit);
+      playBoarEntranceVoice();
     }
   }
   if(boar){
@@ -3653,6 +3860,7 @@ function animate(){
       setFaceExpression('surprised');torso.scale.set(.94,.88,.94);
       boarKnockbackVelocity=runner.direction*3.4;
       boarImpactEffect(hero.position.x,heroY+.85,hero.position.z,runner.direction);
+      playCartoonImpactSound();
     }else if(Math.abs(runner.group.position.x)>roadScreenLimit+4.0){
       removeBoar();
     }
@@ -3679,6 +3887,7 @@ function animate(){
       reactionTimer=.65;reactionKind='pole';setFaceExpression('surprised');
       poleKnockbackVelocity=runner.direction*9.5;
       boarImpactEffect(hero.position.x,.95,hero.position.z,runner.direction);
+      playCartoonImpactSound();playDizzySound();
     }
     
   }
@@ -3721,7 +3930,9 @@ function animate(){
         if(type==='icicle')setHeroTint(0x75d9f4,1);
         const points=type==='gift'?15:type==='mandarin'?10:type==='alarm'?-10:-20;
         score+=points;scoreNode.textContent=String(score);scoreNode.classList.toggle('score-negative',points<0);
+        if(type==='gift'||type==='mandarin')playMagicPickupSound(type);
         burstEffect(type,item.position.x,item.position.y,item.position.z);
+        if(score>=670&&!scoreCelebrationTriggered)beginScoreCelebration();
         showScorePopup(points,item.position.x,item.position.y+1.05,item.position.z,type);
         reactToPickup(type);
         if(type==='alarm')playAlarmClockSound();
