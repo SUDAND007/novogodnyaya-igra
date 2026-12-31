@@ -1074,7 +1074,7 @@ mergeApartmentStaticMeshes();
 // merged apartment shell, so it can swing open during the player's entrance.
 const introDoorPivot=new THREE.Group();
 introDoorPivot.name='AnimatedRightEntranceDoor';
-introDoorPivot.position.set(5.56,1.10,-8.38);
+introDoorPivot.position.set(8.26,1.10,-8.38);
 scene.add(introDoorPivot);
 const introDoorPanel=new THREE.Mesh(
   new RoundedBoxGeometry(.88,2.12,.105,5,.035),
@@ -3046,21 +3046,25 @@ function setGameState(next){
   }
   exitMenuButton.hidden=next!=='paused';
   if(next==='ready'){
+    overlayText.style.display='none';
     overlayTitle.textContent='Новогодняя история';
     overlayText.textContent='Собирай подарки и мандарины, избегай сосулек и перепрыгивай кабанчиков.';
     overlayAction.textContent='Играть';
   }
   if(next==='paused'){
+    overlayText.style.display='';
     overlayTitle.textContent='Пауза';
     overlayText.textContent='Игра остановлена. Можно продолжить или выйти в меню.';
     overlayAction.textContent='Продолжить';
   }
   if(next==='won'){
+    overlayText.style.display='';
     overlayTitle.textContent='670 очков!';
     overlayText.textContent='Ты поймал напарника! Новогоднее приключение завершено.';
     overlayAction.textContent='Играть ещё раз';
   }
   if(next==='dead'){
+    overlayText.style.display='';
     overlayTitle.textContent='Игра окончена';
     overlayText.textContent='Жизни закончились. Набрано очков: '+score+'. Попробуй ещё раз!';
     overlayAction.textContent='Начать заново';
@@ -4342,7 +4346,7 @@ function beginGameIntro(){
   resetGameRun();
   clearInputState();
   hero.visible=true;
-  hero.position.set(4.65,1.19,-8.95);
+  hero.position.set(1.95,1.19,-8.95);
   hero.rotation.set(0,0,0);
   heroY=0;move=0;isCrouching=false;
   introDoorPivot.rotation.set(0,0,0);
@@ -4351,17 +4355,17 @@ function beginGameIntro(){
   const stairPoints=[];
   for(let stairIndex=10;stairIndex>=0;stairIndex--){
     stairPoints.push(new THREE.Vector3(
-      7.35-stairIndex*.245,
+      4.65-stairIndex*.245,
       .13+stairIndex*.095+.11,
       -7.55
     ));
   }
   const roadCurve=new THREE.CatmullRomCurve3([
-    new THREE.Vector3(7.35,.24,-7.55),
-    new THREE.Vector3(6.85,.02,-5.55),
-    new THREE.Vector3(5.35,0,-2.85),
-    new THREE.Vector3(3.05,0,-.15),
-    new THREE.Vector3(1.05,0,2.25),
+    new THREE.Vector3(4.65,.24,-7.55),
+    new THREE.Vector3(4.10,.02,-5.55),
+    new THREE.Vector3(2.85,0,-2.85),
+    new THREE.Vector3(1.55,0,-.15),
+    new THREE.Vector3(.55,0,2.25),
     new THREE.Vector3(0,0,4)
   ],false,'centripetal',.5);
   gameIntro={phase:'doorOpen',time:0,stairPoints,roadCurve,doorOpenAngle:-1.36};
@@ -4391,7 +4395,7 @@ function updateGameIntro(dt){
   }else if(intro.phase==='doorExit'){
     const p=smooth(intro.time/.62);
     hero.position.set(
-      THREE.MathUtils.lerp(4.65,4.90,p),
+      THREE.MathUtils.lerp(1.95,2.20,p),
       1.19,
       THREE.MathUtils.lerp(-8.95,-7.55,p)
     );
