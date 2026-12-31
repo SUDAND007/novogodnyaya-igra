@@ -2825,7 +2825,7 @@ controls.querySelectorAll('button').forEach(btn=>{
     e.preventDefault();
     if(gameState!=='running')return;
     try{btn.setPointerCapture(e.pointerId);}catch{}
-    if(k==='jump'){if(heroY<=.01)jumpVelocity=7.4;}else held[k]=true;
+    if(k==='jump'){if(boarHitTimer<=0&&poleSitTimer<=0&&heroY<=.01)jumpVelocity=7.4;}else held[k]=true;
     btn.classList.add('pressed');
   };
   const up=e=>{
@@ -3125,7 +3125,7 @@ function createPoleAthlete(direction,roadLimit){
   const poleTop=new THREE.Mesh(new THREE.SphereGeometry(.11,16,12),accent);
   poleTop.position.y=5.02;group.add(poleTop);
   const spinPivot=new THREE.Group();spinPivot.position.y=2.5;group.add(spinPivot);
-  const performer=new THREE.Group();performer.position.set(.82,-.92,0);spinPivot.add(performer);
+  const performer=new THREE.Group();performer.position.set(.82,-1.98,0);spinPivot.add(performer);
   // Fully clothed athlete in a logo-marked sports jacket and tapered skinny track pants.
   oval(performer,dark,0,.79,0,.34,.43,.23);
   oval(performer,blue,0,.83,.005,.325,.425,.225);
@@ -3373,7 +3373,8 @@ function animate(){
     if(items.length){
       const candidates=items.filter(item=>item.userData.windDuration<=0);
       const target=candidates.length?candidates[Math.floor(Math.random()*candidates.length)]:items[Math.floor(Math.random()*items.length)];
-      target.userData.windVelocity=THREE.MathUtils.randFloat(-5.8,5.8);
+      const gustDirection=Math.random()<.5?-1:1;
+      target.userData.windVelocity=gustDirection*THREE.MathUtils.randFloat(4.3,5.9);
       target.userData.windDuration=THREE.MathUtils.randFloat(1.0,1.45);
       showWindGust(target.position.x,target.position.y,target.position.z,Math.sign(target.userData.windVelocity)||1);
     }
