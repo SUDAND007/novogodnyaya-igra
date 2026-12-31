@@ -1577,7 +1577,8 @@ function makeHairShell(isGirl,baseHex,highlightHex){
   const rings=38,segments=80,vertices=[],indices=[],colors=[];
   const baseColor=new THREE.Color(baseHex),highlightColor=new THREE.Color(highlightHex);
   const topIndex=0;
-  vertices.push(0,.605,-.012);
+  // Match the crown apex height to the first ring so the scalp shell has no pinched opening.
+  vertices.push(0,isGirl?.72:.655,-.012);
   colors.push(baseColor.r,baseColor.g,baseColor.b);
   for(let row=1;row<=rings;row++){
     const t=row/rings;
