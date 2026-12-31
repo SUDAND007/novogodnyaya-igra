@@ -2223,6 +2223,8 @@ shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.015,4);scene.add(shadow);
 
 const items=[];
 const animalCharacters=[];
+let petrykEvent=null,petrykEventClock=12,petrykEventInterval=THREE.MathUtils.randFloat(24,30);
+const petrykProjectiles=[];
 const animalMilestonesTriggered=new Set();
 let windClock=5.5;
 const itemMaterials={gift:mat(0xc83e50,.42,.06),mandarin:mat(0xff8a20,.62),icicle:new THREE.MeshPhysicalMaterial({color:0x9fe5f5,roughness:.12,metalness:.08,transparent:true,opacity:.9,transmission:.22,clearcoat:1}),cactus:mat(0x278b58,.78),alarm:mat(0xd5a93f,.34,.28)};
@@ -3044,7 +3046,7 @@ function createQuietMovementLoop(kind){
   }
   const source=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
   source.buffer=buffer;source.loop=true;filter.type='lowpass';filter.frequency.value=kind==='boar'?430:760;
-  gain.gain.value=kind==='boar' ? .13 : .078;
+  gain.gain.value=kind==='boar' ? .16 : .078;
   source.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);source.start();
   let wheelTone=null,wheelGain=null;
   if(kind==='pole'){
@@ -3286,6 +3288,157 @@ function animateAnimalModel(animal,dt,moving){
     animal.head.rotation.x=THREE.MathUtils.lerp(animal.head.rotation.x,moving?Math.sin(stride)*.025:Math.sin(animal.time*1.5)*.012,Math.min(1,dt*6));
   }
 }
+function createPetrykCabbage(scale=1){
+  const group=new THREE.Group();group.name='PetrykCabbage';
+  const coreMat=mat(0xa6c96a,.9),leafMats=[mat(0x82b84e,.92),mat(0x9acb59,.9),mat(0xb4d878,.94)];
+  const core=new THREE.Mesh(new THREE.SphereGeometry(.37,22,18),coreMat);
+  core.scale.set(1,.96,.93);core.castShadow=true;core.receiveShadow=true;group.add(core);
+  for(let i=0;i<8;i++){
+    const angle=i*Math.PI/4;
+    const leaf=new THREE.Mesh(new THREE.SphereGeometry(.31,18,14),leafMats[i%leafMats.length]);
+    leaf.scale.set(.72,.24,.92);
+    leaf.position.set(Math.cos(angle)*.245,Math.sin(i*1.7)*.035,Math.sin(angle)*.245);
+    leaf.rotation.y=-angle;leaf.rotation.z=Math.cos(angle)*.12;
+    leaf.castShadow=true;leaf.receiveShadow=true;group.add(leaf);
+  }
+  const topLeaf=new THREE.Mesh(new THREE.SphereGeometry(.22,16,12),leafMats[2]);
+  topLeaf.scale.set(.9,.22,.9);topLeaf.position.set(0,.29,0);topLeaf.rotation.x=-.18;group.add(topLeaf);
+  group.scale.setScalar(scale);
+  return group;
+}
+function createPetrykRabbit(direction){
+  const root=new THREE.Group();root.name='PetrykRabbit';
+  const fur=mat(0xe7e2d6,.94),furLight=mat(0xf6f0e5,.96);
+  const pink=mat(0xd98d91,.88),dark=mat(0x302b2a,.45),eyeShine=mat(0xffffff,.25);
+  addAnimalBall(root,fur,0,.72,-.03,.43,.48,.52);
+  addAnimalBall(root,furLight,0,.71,.36,.30,.31,.25);
+  const head=new THREE.Group();head.position.set(0,1.28,.25);root.add(head);
+  addAnimalBall(head,furLight,0,0,0,.38,.36,.34);
+  for(const side of [-1,1]){
+    const ear=new THREE.Mesh(new THREE.SphereGeometry(1,18,14),fur);
+    ear.position.set(side*.19,.40,-.025);ear.scale.set(.13,.46,.115);ear.rotation.z=-side*.12;ear.castShadow=true;head.add(ear);
+    const inner=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),pink);
+    inner.position.set(side*.19,.41,.071);inner.scale.set(.072,.32,.035);inner.rotation.z=-side*.12;head.add(inner);
+    addAnimalBall(head,dark,side*.145,.045,.30,.043,.052,.025);
+    addAnimalBall(head,eyeShine,side*.132,.065,.322,.014,.016,.009);
+    addAnimalBall(head,fur,side*.115,-.13,.30,.105,.09,.08);
+    addAnimalBall(root,furLight,side*.22,.20,.16,.17,.13,.23);
+  }
+  addAnimalBall(head,pink,0,-.105,.34,.055,.043,.035);
+  addAnimalBall(head,dark,0,-.19,.326,.025,.014,.012);
+  const legs=[];
+  for(const [side,z] of [[-1,.25],[1,.25],[-1,-.28],[1,-.28]]){
+    const leg=new THREE.Group();leg.position.set(side*.22,.32,z);root.add(leg);
+    addAnimalBall(leg,fur,0,-.10,0,.13,.19,.14);
+    addAnimalBall(leg,furLight,0,-.22,.07,.14,.075,.16);
+    legs.push(leg);
+  }
+  addAnimalBall(root,furLight,0,.67,-.52,.16,.16,.16);
+  const cabbage=createPetrykCabbage(.92);
+  cabbage.position.set(0,1.02,.58);root.add(cabbage);
+  root.rotation.y=direction>0?Math.PI/2:-Math.PI/2;
+  return {root,cabbage,legs,head};
+}
+function playPetrykCall(){
+  sayGameLine('Пеетрик, капусточка-а-а!',1.16,.78,1);
+}
+function playCabbageThrowSound(){
+  if(!gameAudioContext)return;
+  if(gameAudioContext.state!=='running'){
+    gameAudioContext.resume().then(()=>playCabbageThrowSound()).catch(()=>{});
+    return;
+  }
+  const now=gameAudioContext.currentTime,duration=.38,sampleRate=gameAudioContext.sampleRate;
+  const buffer=gameAudioContext.createBuffer(1,Math.floor(sampleRate*duration),sampleRate),data=buffer.getChannelData(0);
+  for(let i=0;i<data.length;i++){
+    const t=i/sampleRate;
+    data[i]=(Math.random()*2-1)*Math.sin(Math.PI*t/duration)*(.7+.3*Math.sin(t*82));
+  }
+  const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
+  noise.buffer=buffer;filter.type='bandpass';filter.frequency.value=920;filter.Q.value=.55;
+  gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.13,now+.045);
+  gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+}
+function startPetrykEvent(roadScreenLimit){
+  const direction=Math.random()<.5?1:-1;
+  const rabbit=createPetrykRabbit(direction);
+  const startX=-direction*(roadScreenLimit+1.45);
+  const targetX=-direction*(roadScreenLimit-1.85);
+  rabbit.root.position.set(startX,0,3.98);scene.add(rabbit.root);
+  petrykEvent={...rabbit,direction,startX,targetX,phase:'enter',age:0};
+}
+function updatePetrykEvent(dt,roadScreenLimit){
+  if(!petrykEvent&&!petrykProjectiles.length){
+    petrykEventClock+=dt;
+    if(petrykEventClock>=petrykEventInterval&&!boar&&!poleActor&&poleWarningTimer<=0){
+      petrykEventClock=0;petrykEventInterval=THREE.MathUtils.randFloat(25,34);
+      startPetrykEvent(roadScreenLimit);
+    }
+  }
+  if(!petrykEvent)return;
+  const event=petrykEvent;event.age+=dt;
+  if(event.phase==='enter'){
+    const distance=event.targetX-event.root.position.x;
+    const step=Math.sign(distance)*Math.min(Math.abs(distance),5.0*dt);
+    event.root.position.x+=step;
+    event.root.position.y=Math.abs(Math.sin(event.age*15))*.055;
+    event.legs.forEach((leg,index)=>{leg.rotation.x=Math.sin(event.age*15+(index%2)*Math.PI)*.52;});
+    if(Math.abs(distance)<.04){event.root.position.x=event.targetX;event.phase='call';event.age=0;playPetrykCall();}
+  }else if(event.phase==='call'){
+    event.root.position.y=Math.sin(event.age*4)*.018;
+    if(event.age>=1.05){
+      const worldPosition=new THREE.Vector3(),worldQuaternion=new THREE.Quaternion();
+      event.cabbage.getWorldPosition(worldPosition);event.cabbage.getWorldQuaternion(worldQuaternion);
+      event.root.remove(event.cabbage);scene.add(event.cabbage);
+      worldPosition.x+=event.direction*.22;worldPosition.y=2.66;worldPosition.z=3.98;
+      event.cabbage.position.copy(worldPosition);event.cabbage.quaternion.copy(worldQuaternion);
+      petrykProjectiles.push({mesh:event.cabbage,direction:event.direction,age:0,hit:false});
+      event.cabbage=null;playCabbageThrowSound();
+      event.phase='exit';event.age=0;
+    }
+  }else if(event.phase==='exit'){
+    event.root.position.x-=event.direction*6.2*dt;
+    event.root.position.y=Math.abs(Math.sin(event.age*15))*.045;
+    event.legs.forEach((leg,index)=>{leg.rotation.x=Math.sin(event.age*15+(index%2)*Math.PI)*.48;});
+    if((event.direction>0&&event.root.position.x<=event.startX)||(event.direction<0&&event.root.position.x>=event.startX)){
+      scene.remove(event.root);disposeTransientObject(event.root);petrykEvent=null;
+    }
+  }
+}
+function updatePetrykProjectiles(dt,roadScreenLimit){
+  for(let i=petrykProjectiles.length-1;i>=0;i--){
+    const projectile=petrykProjectiles[i];
+    projectile.age+=dt;
+    projectile.mesh.position.x+=projectile.direction*11.8*dt;
+    projectile.mesh.position.y=2.66+Math.sin(projectile.age*8)*.045;
+    projectile.mesh.rotation.x+=dt*2.5;
+    projectile.mesh.rotation.y+=dt*2.1;
+    projectile.mesh.rotation.z+=dt*1.7;
+    const dx=Math.abs(projectile.mesh.position.x-hero.position.x);
+    const dz=Math.abs(projectile.mesh.position.z-hero.position.z);
+    if(!projectile.hit&&dx<.70&&dz<.82&&heroY>.34&&heroY<2.1){
+      projectile.hit=true;
+      score-=25;updateScoreHud();
+      showScorePopup(-25,hero.position.x,heroY+2.55,hero.position.z,'animalPenalty');
+      playCartoonImpactSound();
+      reactionTimer=.48;reactionKind='animal';setFaceExpression('surprised');
+    }
+    if(Math.abs(projectile.mesh.position.x)>roadScreenLimit+2.2||projectile.age>5){
+      scene.remove(projectile.mesh);disposeTransientObject(projectile.mesh);petrykProjectiles.splice(i,1);
+    }
+  }
+}
+function clearPetrykEvent(){
+  if(!petrykEvent)return;
+  scene.remove(petrykEvent.root);disposeTransientObject(petrykEvent.root);petrykEvent=null;
+}
+function clearPetrykProjectiles(){
+  for(const projectile of petrykProjectiles){
+    scene.remove(projectile.mesh);disposeTransientObject(projectile.mesh);
+  }
+  petrykProjectiles.length=0;
+}
 function updateAnimalCharacters(dt){
   for(let i=animalCharacters.length-1;i>=0;i--){
     const animal=animalCharacters[i];
@@ -3300,7 +3453,7 @@ function updateAnimalCharacters(dt){
       // The player can catch the companion during the final part of its descent.
       const dx=Math.abs(animal.root.position.x-hero.position.x);
       const dz=Math.abs(animal.root.position.z-hero.position.z);
-      if(animal.root.position.y<1.12&&dx<.76&&dz<.68&&heroY<.62){
+      if(animal.root.position.y<1.12&&dx<.82&&dz<.74&&heroY<.62){
         catchAnimal(animal);
       }else if(progress>=1){
         animal.root.position.y=0;
@@ -3403,6 +3556,7 @@ function makeVictoryFirework(x,y,z,color){
 function beginScoreCelebration(){
   if(scoreCelebrationTriggered)return;
   scoreCelebrationTriggered=true;
+  clearPetrykEvent();clearPetrykProjectiles();
   clearInputState();
   removeBoar();removePoleActor();disposePoleWarning();poleWarningTimer=0;
   for(const item of items){scene.remove(item);disposeTransientObject(item);}
@@ -3646,14 +3800,33 @@ function playAnimalAngrySound(kind){
     growl.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);
     vibrato.start(now);growl.start(now);vibrato.stop(now+.58);growl.stop(now+.58);
   }else{
-    const sampleRate=gameAudioContext.sampleRate,duration=.62;
+    // Kuzya answers the failed catch with a nasal, descending irritated meow
+    // and a short hiss, rather than a generic burst of noise.
+    const meow=gameAudioContext.createOscillator(),harmonic=gameAudioContext.createOscillator();
+    const vibrato=gameAudioContext.createOscillator(),vibratoGain=gameAudioContext.createGain();
+    const filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
+    meow.type='sawtooth';meow.frequency.setValueAtTime(520,now);
+    meow.frequency.exponentialRampToValueAtTime(285,now+.48);
+    harmonic.type='triangle';harmonic.frequency.setValueAtTime(790,now);
+    harmonic.frequency.exponentialRampToValueAtTime(430,now+.48);
+    vibrato.type='sine';vibrato.frequency.value=8.5;vibratoGain.gain.value=18;
+    vibrato.connect(vibratoGain);vibratoGain.connect(meow.frequency);
+    filter.type='lowpass';filter.frequency.value=1550;filter.Q.value=.8;
+    gain.gain.setValueAtTime(.0001,now);
+    gain.gain.linearRampToValueAtTime(.17,now+.07);
+    gain.gain.setValueAtTime(.135,now+.24);
+    gain.gain.exponentialRampToValueAtTime(.0001,now+.58);
+    meow.connect(filter);harmonic.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);
+    vibrato.start(now);meow.start(now);harmonic.start(now);
+    vibrato.stop(now+.58);meow.stop(now+.58);harmonic.stop(now+.58);
+    const sampleRate=gameAudioContext.sampleRate,duration=.34;
     const buffer=gameAudioContext.createBuffer(1,Math.floor(sampleRate*duration),sampleRate),data=buffer.getChannelData(0);
-    for(let i=0;i<data.length;i++){const t=i/sampleRate;data[i]=(Math.random()*2-1)*Math.min(1,t/.09)*(1-t/duration);}
-    const noise=gameAudioContext.createBufferSource(),filter=gameAudioContext.createBiquadFilter(),gain=gameAudioContext.createGain();
-    noise.buffer=buffer;filter.type='bandpass';filter.frequency.value=1350;filter.Q.value=.72;
-    gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(.19,now+.055);
-    gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
-    noise.connect(filter);filter.connect(gain);gain.connect(gameAudioContext.destination);noise.start(now);
+    for(let i=0;i<data.length;i++){const t=i/sampleRate;data[i]=(Math.random()*2-1)*Math.min(1,t/.045)*(1-t/duration);}
+    const hiss=gameAudioContext.createBufferSource(),hissFilter=gameAudioContext.createBiquadFilter(),hissGain=gameAudioContext.createGain();
+    hiss.buffer=buffer;hissFilter.type='bandpass';hissFilter.frequency.value=1850;hissFilter.Q.value=.8;
+    hissGain.gain.setValueAtTime(.0001,now);hissGain.gain.linearRampToValueAtTime(.075,now+.045);
+    hissGain.gain.exponentialRampToValueAtTime(.0001,now+duration);
+    hiss.connect(hissFilter);hissFilter.connect(hissGain);hissGain.connect(gameAudioContext.destination);hiss.start(now);
   }
 }
 function playAnimalBiteSound(){
@@ -3872,6 +4045,8 @@ function resetGameRun(){
   for(const item of items){scene.remove(item);disposeTransientObject(item);}
   items.length=0;
   clearAnimalCharacters();
+  clearPetrykEvent();clearPetrykProjectiles();
+  petrykEventClock=10;petrykEventInterval=THREE.MathUtils.randFloat(24,30);
   resetScoreCelebration();
   for(const fx of activeEffects){
     scene.remove(fx.group);
@@ -4625,6 +4800,8 @@ function animate(){
     
   }
   updateAnimalCharacters(dt);
+  updatePetrykEvent(dt,roadScreenLimit);
+  updatePetrykProjectiles(dt,roadScreenLimit);
   spawnClock+=dt;if(spawnClock>spawnInterval){spawnClock=0;spawnInterval=THREE.MathUtils.randFloat(1.4,1.75);spawn();}
   for(let i=items.length-1;i>=0;i--){
     const item=items[i];
@@ -4660,7 +4837,7 @@ function animate(){
     const dy=item.position.y-(heroY+1.45);
     const dz=Math.abs(item.position.z-hero.position.z);
     const itemRadius=item.userData.type==='icicle'?.48:item.userData.type==='cactus'?.52:item.userData.type==='alarm'?.55:item.userData.type==='soda'?.50:item.userData.type==='sushi'?.50:item.userData.type==='nuggets'?.50:.43;
-    if(dx<.42+itemRadius*.55&&dz<.34+itemRadius*.55&&dy>-.62-itemRadius*.5&&dy<.58+itemRadius*.5){
+    if(dx<.46+itemRadius*.58&&dz<.38+itemRadius*.58&&dy>-.68-itemRadius*.55&&dy<.64+itemRadius*.55){
       const type=item.userData.type;
       if(type==='cactus'){slowTimer+=3.5;slowSource='cactus';cactusSlowActive=true;attachStuckCactus();setHeroTint(0x43c96b,1);burstEffect(type,item.position.x,item.position.y,item.position.z);reactToPickup(type);playCactusVoice();}
       else{
