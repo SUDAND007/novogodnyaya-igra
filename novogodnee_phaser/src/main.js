@@ -3400,15 +3400,14 @@ function createPetrykRabbit(direction){
 function getPetrykAudio(){
   if(!petrykOriginalAudio){
     // MP3 version of the short "Петрик, капусточка!" meme sound.
-    petrykOriginalAudio=new Audio('https://helpme.freetls.fastly.net/media/sounds/patrik-kapustochka.mp3');
+    petrykOriginalAudio=new Audio('/art/patrik-kapustochka.mp3');
     petrykOriginalAudio.preload='auto';
     petrykOriginalAudio.volume=1;
     petrykOriginalAudio.muted=false;
     petrykOriginalAudio.playsInline=true;
     petrykOriginalAudio.addEventListener('ended',()=>{petrykAudioWantsToPlay=false;});
     petrykOriginalAudio.addEventListener('error',()=>{
-      console.warn('Не удалось загрузить оригинальную запись Петрика:',petrykOriginalAudio.error);
-      if(petrykAudioWantsToPlay)playPetrykFallbackVoice();
+      console.warn('Не удалось загрузить локальный звук Петрика:',petrykOriginalAudio.error);
     });
   }
   return petrykOriginalAudio;
@@ -3457,7 +3456,6 @@ function playPetrykFallbackVoice(){
 }
 function playPetrykCall(){
   const audio=getPetrykAudio();
-  petrykFallbackSpoken=false;
   petrykAudioWantsToPlay=true;
   audio.pause();
   audio.volume=1;
@@ -3466,15 +3464,17 @@ function playPetrykCall(){
   try{
     const playback=audio.play();
     if(playback&&typeof playback.catch==='function'){
-      playback.catch(error=>{
-        console.warn('Не удалось воспроизвести оригинальный звук Петрика:',error);
-        playPetrykFallbackVoice();
-      });
+      playback.catch(error=>console.warn('Не удалось воспроизвести локальный звук Петрика:',error));
     }
   }catch(error){
-    console.warn('Не удалось запустить оригинальный звук Петрика:',error);
-    playPetrykFallbackVoice();
+    console.warn('Не удалось запустить локальный звук Петрика:',error);
   }
+}
+function stopPetrykCall(){
+  petrykAudioWantsToPlay=false;
+  if(!petrykOriginalAudio)return;
+  petrykOriginalAudio.pause();
+  try{petrykOriginalAudio.currentTime=0;}catch{}
 }
 function playCabbageThrowSound(){
   if(!gameAudioContext)return;
@@ -3571,6 +3571,7 @@ function updatePetrykEvent(dt,roadScreenLimit){
     event.root.position.y=event.targetY+Math.abs(Math.sin(event.age*15))*.045;
     event.legs.forEach((leg,index)=>{leg.rotation.x=Math.sin(event.age*15+(index%2)*Math.PI)*.48;});
     if((event.direction>0&&event.root.position.x<=event.startX)||(event.direction<0&&event.root.position.x>=event.startX)){
+      stopPetrykCall();
       scene.remove(event.root);disposeTransientObject(event.root);petrykEvent=null;
     }
   }
