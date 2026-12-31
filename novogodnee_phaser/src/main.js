@@ -4345,7 +4345,8 @@ function resetGameRun(){
 function beginGameIntro(){
   resetGameRun();
   clearInputState();
-  hero.visible=true;
+  // Keep the player hidden until the entrance door has fully opened.
+  hero.visible=false;
   hero.position.set(1.95,1.19,-8.95);
   hero.rotation.set(0,0,0);
   heroY=0;move=0;isCrouching=false;
@@ -4391,7 +4392,7 @@ function updateGameIntro(dt){
   if(intro.phase==='doorOpen'){
     const p=smooth(intro.time/.72);
     introDoorPivot.rotation.y=intro.doorOpenAngle*p;
-    if(p>=1){intro.phase='doorExit';intro.time=0;}
+    if(p>=1){hero.visible=true;intro.phase='doorExit';intro.time=0;}
   }else if(intro.phase==='doorExit'){
     const p=smooth(intro.time/.62);
     hero.position.set(
