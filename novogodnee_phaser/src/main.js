@@ -2951,7 +2951,7 @@ function createBoar(direction,roadLimit){
     brow.rotation.z=side>0?-.2:.2;
     // Chunky upward tusks, with a dark base to keep their outline visible.
     const tuskBase=oval(head,outline,.28,-.39,side*.265,.12,.17,.10);
-    const tusk=new THREE.Mesh(new ConeGeometry(.12,.38,12),ivory);
+    const tusk=new THREE.Mesh(new THREE.ConeGeometry(.12,.38,12),ivory);
     tusk.position.set(.31,-.40,side*.28);tusk.rotation.z=-.30;tusk.castShadow=true;head.add(tusk);groupParts.push(tusk);
     const ear=oval(head,outline,-.21,.47,side*.30,.20,.27,.15);ear.rotation.z=-.34;
     const earFill=oval(head,furLight,-.20,.47,side*.34,.15,.21,.115);earFill.rotation.z=-.34;
@@ -2967,14 +2967,14 @@ function createBoar(direction,roadLimit){
   // Bright blue winter cap with a cream roll, yellow badge and pom-pom.
   const cap=new THREE.Mesh(new THREE.SphereGeometry(.39,20,14),hatMat);
   cap.position.set(-.12,.48,0);cap.scale.set(1.12,.63,.95);cap.rotation.z=-.12;cap.castShadow=true;head.add(cap);groupParts.push(cap);
-  const capBrim=new THREE.Mesh(new TorusGeometry(.34,.075,10,26),hatLight);
+  const capBrim=new THREE.Mesh(new THREE.TorusGeometry(.34,.075,10,26),hatLight);
   capBrim.position.set(-.12,.36,0);capBrim.rotation.x=Math.PI/2;head.add(capBrim);groupParts.push(capBrim);
   oval(head,scarfGold,-.10,.74,.03,.095,.095,.095);
   const badge=oval(head,scarfGold,.12,.40,.39,.105,.105,.04);
   const badgeStar=new THREE.Mesh(new THREE.OctahedronGeometry(.075,0),scarfMat);
   badgeStar.position.set(.12,.40,.435);badgeStar.rotation.z=Math.PI/4;head.add(badgeStar);groupParts.push(badgeStar);
   // Thick festive scarf, wide tail and contrasting stripes.
-  const scarfRing=new THREE.Mesh(new TorusGeometry(.43,.11,12,30),scarfMat);
+  const scarfRing=new THREE.Mesh(new THREE.TorusGeometry(.43,.11,12,30),scarfMat);
   scarfRing.rotation.x=Math.PI/2;scarfRing.position.set(.43,.91,0);group.add(scarfRing);groupParts.push(scarfRing);
   const scarfTail=rounded(group,scarfMat,.13,.61,.43,.22,.48,.14);scarfTail.rotation.z=-.16;
   const stripe1=rounded(group,scarfGold,.13,.72,.508,.23,.055,.025);stripe1.rotation.z=-.16;
@@ -2983,9 +2983,9 @@ function createBoar(direction,roadLimit){
   const legs=[];
   for(const x of [-.61,.48])for(const z of [-.34,.34]){
     const pivot=new THREE.Group();pivot.position.set(x,.54,z);group.add(pivot);
-    const legOutline=new THREE.Mesh(new CylinderGeometry(.145,.13,.40,12),outline);legOutline.position.y=-.17;pivot.add(legOutline);groupParts.push(legOutline);
-    const upper=new THREE.Mesh(new CylinderGeometry(.12,.11,.39,14),fur);upper.position.set(0,-.16,.02);upper.castShadow=true;pivot.add(upper);groupParts.push(upper);
-    const sock=new THREE.Mesh(new CylinderGeometry(.12,.12,.10,14),furLight);sock.position.set(.015,-.32,.02);pivot.add(sock);groupParts.push(sock);
+    const legOutline=new THREE.Mesh(new THREE.CylinderGeometry(.145,.13,.40,12),outline);legOutline.position.y=-.17;pivot.add(legOutline);groupParts.push(legOutline);
+    const upper=new THREE.Mesh(new THREE.CylinderGeometry(.12,.11,.39,14),fur);upper.position.set(0,-.16,.02);upper.castShadow=true;pivot.add(upper);groupParts.push(upper);
+    const sock=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.10,14),furLight);sock.position.set(.015,-.32,.02);pivot.add(sock);groupParts.push(sock);
     const hoof=new THREE.Mesh(new RoundedBoxGeometry(.27,.18,.27,5,.07),hoofMat);hoof.position.set(.045,-.43,.04);hoof.castShadow=true;pivot.add(hoof);groupParts.push(hoof);
     const hoofFront=oval(pivot,hoofLight,.09,-.42,.155,.09,.055,.025);
     legs.push(pivot);
@@ -2998,7 +2998,7 @@ function createBoar(direction,roadLimit){
   const tail=new THREE.Mesh(new THREE.TubeGeometry(tailCurve,20,.045,9,false),furDark);tail.castShadow=true;group.add(tail);groupParts.push(tail);
   oval(group,furLight,-1.08,1.34,0,.09,.08,.08);
   for(let i=0;i<5;i++){
-    const quill=new THREE.Mesh(new ConeGeometry(.065,.19,7),i%2?furDark:furLight);
+    const quill=new THREE.Mesh(new THREE.ConeGeometry(.065,.19,7),i%2?furDark:furLight);
     quill.position.set(-.62+i*.17,1.38-Math.abs(2-i)*.02,-.02);quill.rotation.z=-.18;group.add(quill);groupParts.push(quill);
   }
   group.scale.setScalar(1.12);
