@@ -2614,7 +2614,7 @@ function disposeFizzyEffectVisual(){
   scene.remove(fizzyEffectVisual.sprite);fizzyEffectVisual.texture.dispose();fizzyEffectVisual.material.dispose();fizzyEffectVisual=null;
 }
 function activateSodaEffect(){
-  controlsReversedTimer=6;fizzyEffectTimer=3.8;
+  controlsReversedTimer=6;fizzyEffectTimer=6;
   setHeroTint(0xffdf55,1);playSodaSipSound();
 }
 function setFaceExpression(kind='neutral'){
@@ -3874,7 +3874,7 @@ function animate(){
   // Type-specific pickup choreography and facial expression hold briefly, then return to idle.
   if(reactionTimer>0){
     reactionTimer=Math.max(0,reactionTimer-dt);
-    const reactionDuration=reactionKind==='boar'?1:reactionKind==='alarm'?1.35:.88;
+    const reactionDuration=reactionKind==='boar'?1:reactionKind==='alarm'?1.35:reactionKind==='soda'?1:reactionKind==='sushi'||reactionKind==='nuggets'?1.05:.88;
     const pulse=Math.sin(((reactionDuration-reactionTimer)/reactionDuration)*Math.PI);
     if(reactionKind==='gift'||reactionKind==='sushi'||reactionKind==='nuggets'){
       arms[0].rotation.z=THREE.MathUtils.lerp(arms[0].rotation.z,-.78-pulse*.12,Math.min(1,dt*10));
