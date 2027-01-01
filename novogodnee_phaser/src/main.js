@@ -123,7 +123,12 @@ function updateCloudMotion(dt){
   }
 }
 
-const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.matchMedia('(pointer: coarse)').matches;
+// Electron must always use the desktop profile, including touchscreen laptops.
+const isElectronDesktop = /Electron\//i.test(navigator.userAgent);
+const isMobileDevice = !isElectronDesktop && (
+  /Android|iPhone|iPod/i.test(navigator.userAgent) ||
+  (/iPad|Macintosh/i.test(navigator.userAgent) && (navigator.maxTouchPoints || 0) > 1)
+);
 const deviceCores = navigator.hardwareConcurrency || 4;
 const deviceMemory = navigator.deviceMemory || 4;
 const lowPowerDevice = isMobileDevice || deviceCores <= 4 || deviceMemory <= 4;
@@ -131,9 +136,9 @@ const proceduralTextureSize = 512;
 const proceduralTextureScale = proceduralTextureSize / 512;
 let lastMobileFrameTime = 0;
 let lastIdleRenderTime = 0;
-let mobilePixelRatio = isMobileDevice ? 1.25 : lowPowerDevice ? 1.0 : 1.5;
-const mobilePixelRatioMax = isMobileDevice ? 1.25 : lowPowerDevice ? 1.0 : 1.5;
-const mobilePixelRatioMin = isMobileDevice ? 0.9 : lowPowerDevice ? 0.75 : 1.0;
+let mobilePixelRatio = isMobileDevice ? 1.15 : lowPowerDevice ? 1.0 : 1.5;
+const mobilePixelRatioMax = isMobileDevice ? 1.15 : lowPowerDevice ? 1.0 : 1.5;
+const mobilePixelRatioMin = isMobileDevice ? 0.8 : lowPowerDevice ? 0.65 : 0.8;
 let mobileFrameIntervalAverage = 16.7;
 let mobileSlowFrameStreak = 0;
 let mobileFastFrameStreak = 0;
@@ -141,7 +146,7 @@ let mobilePerfWindowStart = performance.now();
 let mobilePerfFrameCount = 0;
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ antialias:true, powerPreference:'high-performance', failIfMajorPerformanceCaveat:false });
+  renderer = new THREE.WebGLRenderer({ antialias:!lowPowerDevice, powerPreference:'high-performance', failIfMajorPerformanceCaveat:false });
 } catch (primaryError) {
   console.warn('Не удалось создать WebGL-контекст с высокопроизводительными настройками; пробую безопасный режим.', primaryError);
   renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'default', failIfMajorPerformanceCaveat:false });
@@ -149,7 +154,7 @@ try {
 // Cap render resolution before it creates unnecessarily large GPU framebuffers.
 const renderPixelRatioCap = mobilePixelRatioMax;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, renderPixelRatioCap));
-renderer.shadowMap.enabled = !isMobileDevice;
+renderer.shadowMap.enabled = !isMobileDevice && !lowPowerDevice;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -215,7 +220,7 @@ const ambientLight=new THREE.AmbientLight(0xc9d9e8,.48);
 scene.add(ambientLight);
 const sun = new THREE.DirectionalLight(0xe0edff, 3.2);
 sun.position.set(-5, 12, 7);
-sun.castShadow = !isMobileDevice;
+sun.castShadow = !isMobileDevice && !lowPowerDevice;
 sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.left = -26; sun.shadow.camera.right = 26;
 sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20;
@@ -274,8 +279,8 @@ snowTexture.anisotropy=Math.min(isMobileDevice?8:12,renderer.capabilities.getMax
 const groundSnowMat=snowMat.clone();
 
 groundSnowMat.map=snowTexture;
-groundSnowMat.bumpMap=isMobileDevice?null:snowTexture;
-groundSnowMat.bumpScale=isMobileDevice?0:.012;
+groundSnowMat.bumpMap=lowPowerDevice?null:snowTexture;
+groundSnowMat.bumpScale=lowPowerDevice?0:.012;
 groundSnowMat.needsUpdate=true;
 
 // Fine, material-specific surface detail. These are texture maps on existing meshes,
@@ -327,11 +332,11 @@ function makeSurfaceMaps(kind){
   map.minFilter=THREE.LinearMipmapLinearFilter;
   map.magFilter=THREE.LinearFilter;
   map.generateMipmaps=true;
-  map.anisotropy=Math.min(isMobileDevice?8:12,renderer.capabilities.getMaxAnisotropy());
+  map.anisotropy=Math.min(lowPowerDevice?4:isMobileDevice?8:12,renderer.capabilities.getMaxAnisotropy());
   // A second copy of every procedural texture is only used for bump mapping.
   // On mobile the albedo map is retained, while the duplicate GPU texture is omitted.
   let bump=null;
-  if(!isMobileDevice){
+  if(!lowPowerDevice){
     bump=map.clone();
     bump.colorSpace=THREE.NoColorSpace;
     bump.needsUpdate=true;
@@ -3061,7 +3066,7 @@ starField.frustumCulled=false;
 starField.renderOrder=-900;
 scene.add(starField);
 
-const snowCount=isMobileDevice?72:360, snowPositions=new Float32Array(snowCount*3);
+const snowCount=isMobileDevice?72:lowPowerDevice?180:360, snowPositions=new Float32Array(snowCount*3);
 for(let i=0;i<snowCount;i++){snowPositions[i*3]=(Math.random()-.5)*27;snowPositions[i*3+1]=Math.random()*15;snowPositions[i*3+2]=(Math.random()-.5)*25;}
 const snowGeo=new THREE.BufferGeometry();snowGeo.setAttribute('position',new THREE.BufferAttribute(snowPositions,3));
 const snowPoints=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:0xffffff,size:.075,transparent:true,opacity:.56,depthWrite:false}));scene.add(snowPoints);
@@ -5328,11 +5333,19 @@ function renderFrame(){
   }
   if(!firstFrameReady)completeBootScreen();
 }
+function applyAdaptiveRenderScale(){
+  const ratio=Math.min(window.devicePixelRatio||1,mobilePixelRatio);
+  renderer.setPixelRatio(ratio);
+  renderer.setSize(host.clientWidth,host.clientHeight,false);
+  if(composer)composer.setSize(host.clientWidth,host.clientHeight);
+}
 function updateMobileResolution(frameTime){
-  // Adapt render resolution on every device during active gameplay.
+  // React quickly to sustained slow frames instead of leaving a weak laptop
+  // at full resolution for several seconds while the game visibly stutters.
   if(gameState!=='running'&&gameState!=='intro'){
     lastMobileFrameTime=0;
     mobileSlowFrameStreak=0;
+    mobileFastFrameStreak=0;
     return;
   }
   if(lastMobileFrameTime>0){
@@ -5342,21 +5355,18 @@ function updateMobileResolution(frameTime){
       mobileSlowFrameStreak=0;
       mobileFastFrameStreak=0;
     }else{
-      mobileFrameIntervalAverage=mobileFrameIntervalAverage*.85+interval*.15;
-      if(interval>23){mobileSlowFrameStreak++;mobileFastFrameStreak=0;}
-      else if(interval<18){mobileFastFrameStreak++;mobileSlowFrameStreak=Math.max(0,mobileSlowFrameStreak-1);}
+      mobileFrameIntervalAverage=mobileFrameIntervalAverage*.8+interval*.2;
+      if(interval>21){mobileSlowFrameStreak++;mobileFastFrameStreak=0;}
+      else if(interval<18.5){mobileFastFrameStreak++;mobileSlowFrameStreak=Math.max(0,mobileSlowFrameStreak-1);}
       else{mobileSlowFrameStreak=Math.max(0,mobileSlowFrameStreak-1);mobileFastFrameStreak=0;}
-      // Reduce resolution only after sustained slowdown; restore it after stable frames.
-      if(mobileSlowFrameStreak>=90 && mobilePixelRatio>mobilePixelRatioMin){
-        mobilePixelRatio=Math.max(mobilePixelRatioMin,mobilePixelRatio-.05);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobilePixelRatio));
-        renderer.setSize(host.clientWidth,host.clientHeight,false);
+      if(mobileSlowFrameStreak>=18 && mobilePixelRatio>mobilePixelRatioMin){
+        mobilePixelRatio=Math.max(mobilePixelRatioMin,mobilePixelRatio-.10);
+        applyAdaptiveRenderScale();
         mobileSlowFrameStreak=0;mobileFastFrameStreak=0;
         console.info('[Adaptive graphics] render scale reduced:',renderer.getPixelRatio());
-      }else if(mobileFastFrameStreak>=300 && mobilePixelRatio<mobilePixelRatioMax){
+      }else if(mobileFastFrameStreak>=240 && mobilePixelRatio<mobilePixelRatioMax){
         mobilePixelRatio=Math.min(mobilePixelRatioMax,mobilePixelRatio+.05);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,mobilePixelRatio));
-        renderer.setSize(host.clientWidth,host.clientHeight,false);
+        applyAdaptiveRenderScale();
         mobileFastFrameStreak=0;
         console.info('[Adaptive graphics] render scale restored:',renderer.getPixelRatio());
       }
@@ -5374,9 +5384,9 @@ function animate(){
   const rawDt=clock.getDelta();
   // Sky details keep moving on the menu and during pause as well as in active play.
   updateDayNight(performance.now()/1000);
-  updateCloudMotion(Math.min(rawDt,.05));
+  updateCloudMotion(Math.min(rawDt,.12));
   if(gameState==='intro'){
-    updateGameIntro(Math.min(rawDt,.04));
+    updateGameIntro(Math.min(rawDt,.12));
     renderFrame();
     host.dataset.renderReady='1';
     host.dataset.bootState='first-frame-rendered';
@@ -5390,7 +5400,9 @@ function animate(){
     return;
   }
   staticFrameRendered=false;
-  const dt=Math.min(rawDt,.04);elapsed+=dt;
+  // The old 40 ms clamp made the whole game run in slow motion below 25 FPS.
+  // Allow ordinary laptop frame times through; only cap extreme stalls for stability.
+  const dt=Math.min(rawDt,.12);elapsed+=dt;
   if(scoreCelebration){
     updateAnimalCharacters(dt);
     updateScoreCelebration(dt);
