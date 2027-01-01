@@ -3288,12 +3288,12 @@ function updateDayNight(nowSeconds){
   lampGlassMaterial.emissiveIntensity=.015+2.7*lampFactor;
   lampBulbMaterial.emissiveIntensity=.015+2.9*lampFactor;
   lampGlowMaterial.opacity=.22*lampFactor;
-    if(!isMobileDevice){
+    if(!lowPowerDevice){
     lampLight.intensity=27*lampFactor;
     lampSpotLight.intensity=56*lampFactor;
   }
   additionalLampSources.forEach(source=>{
-    if(!isMobileDevice){
+    if(!lowPowerDevice){
       source.point.intensity=23*lampFactor;
       source.spot.intensity=49*lampFactor;
     }
@@ -3306,7 +3306,7 @@ function updateDayNight(nowSeconds){
   // By day the headlamp glass only catches a faint sun reflection. At night the
   // real spotlights illuminate the road; no artificial cone texture is drawn.
   if(nexia.userData.headlampMaterial)nexia.userData.headlampMaterial.emissiveIntensity=.035+2.35*lampFactor;
-  if(!isMobileDevice){
+  if(!lowPowerDevice){
     carHeadlightSources.forEach(source=>{
       source.spot.intensity=42*lampFactor;
       source.fill.intensity=7*lampFactor;
