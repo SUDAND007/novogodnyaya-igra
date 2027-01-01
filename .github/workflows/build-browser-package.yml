@@ -59,9 +59,8 @@ jobs:
                   try:
                       await edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, volume="+0%").save(str(temporary))
                       if not temporary.exists() or temporary.stat().st_size < 1500:
-                          raise RuntimeError(f"Empty or incomplete voice file: {filename}")
+                          raise RuntimeError(f"Empty voice file: {filename}")
                       temporary.replace(target)
-                      print(f"Generated {filename}: {target.stat().st_size} bytes")
                       return
                   except Exception as error:
                       last_error = error
@@ -84,134 +83,23 @@ jobs:
         working-directory: novogodnee_phaser
         run: npm run build
 
-      - name: Package HTML game and one-click local launcher
-        shell: bash
+      - name: Package browser files
         run: |
           mkdir -p browser-package
           cp -a novogodnee_phaser/dist/. browser-package/
-          cat > browser-package/Запустить-в-браузере.bat <<'BAT'
-          @echo off
-          cd /d "%~dp0"
-          title Новогодняя история - локальный сервер
-          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0serve-browser.ps1"
-          BAT
-          cat > browser-package/serve-browser.ps1 <<'PS1'
-          $ErrorActionPreference = 'Stop'
-          $root = [System.IO.Path]::GetFullPath($PSScriptRoot)
-          $rootPrefix = $root.TrimEnd('\') + '\'
-          $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
-          $listener.Start()
-          $port = ([System.Net.IPEndPoint]$listener.LocalEndpoint).Port
-          $url = "http://127.0.0.1:$port/"
-          Write-Host ""
-          Write-Host "Novogodnyaya istoriya is running in your browser." -ForegroundColor Cyan
-          Write-Host "Local address: $url"
-          Write-Host "Keep this window open while playing. Close it to stop the local server."
-          Start-Process $url
-          $mime = @{
-            '.html' = 'text/html; charset=utf-8'
-            '.js' = 'text/javascript; charset=utf-8'
-            '.mjs' = 'text/javascript; charset=utf-8'
-            '.css' = 'text/css; charset=utf-8'
-            '.json' = 'application/json; charset=utf-8'
-            '.png' = 'image/png'
-            '.jpg' = 'image/jpeg'
-            '.jpeg' = 'image/jpeg'
-            '.webp' = 'image/webp'
-            '.gif' = 'image/gif'
-            '.svg' = 'image/svg+xml'
-            '.ico' = 'image/x-icon'
-            '.mp3' = 'audio/mpeg'
-            '.ogg' = 'audio/ogg'
-            '.wav' = 'audio/wav'
-            '.woff' = 'font/woff'
-            '.woff2' = 'font/woff2'
-            '.ttf' = 'font/ttf'
-            '.wasm' = 'application/wasm'
-          }
-          try {
-            while ($true) {
-              $client = $listener.AcceptTcpClient()
-              try {
-                $client.ReceiveTimeout = 5000
-                $stream = $client.GetStream()
-                $reader = [System.IO.StreamReader]::new($stream, [System.Text.Encoding]::ASCII, $false, 1024, $true)
-                $requestLine = $reader.ReadLine()
-                if ([string]::IsNullOrWhiteSpace($requestLine)) { continue }
-                while ($true) {
-                  $headerLine = $reader.ReadLine()
-                  if ($null -eq $headerLine -or $headerLine -eq '') { break }
-                }
-                $parts = $requestLine.Split(' ')
-                if ($parts.Length -lt 2) { continue }
-                $method = $parts[0]
-                if ($method -ne 'GET' -and $method -ne 'HEAD') {
-                  $body = [System.Text.Encoding]::UTF8.GetBytes('Method not allowed')
-                  $header = [System.Text.Encoding]::ASCII.GetBytes("HTTP/1.1 405 Method Not Allowed`r`nContent-Length: $($body.Length)`r`nConnection: close`r`n`r`n")
-                  $stream.Write($header, 0, $header.Length)
-                  if ($method -ne 'HEAD') { $stream.Write($body, 0, $body.Length) }
-                  continue
-                }
-                $requestPath = $parts[1].Split('?')[0]
-                $relative = [System.Uri]::UnescapeDataString($requestPath.TrimStart('/')).Replace('/', [System.IO.Path]::DirectorySeparatorChar)
-                if ([string]::IsNullOrWhiteSpace($relative)) { $relative = 'index.html' }
-                $filePath = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($root, $relative))
-                if (-not $filePath.StartsWith($rootPrefix, [System.StringComparison]::OrdinalIgnoreCase) -and $filePath -ne (Join-Path $root 'index.html')) {
-                  $status = '403 Forbidden'
-                  $body = [System.Text.Encoding]::UTF8.GetBytes('Forbidden')
-                  $contentType = 'text/plain; charset=utf-8'
-                } elseif (Test-Path -LiteralPath $filePath -PathType Container) {
-                  $filePath = Join-Path $filePath 'index.html'
-                  if (Test-Path -LiteralPath $filePath -PathType Leaf) {
-                    $status = '200 OK'
-                    $body = [System.IO.File]::ReadAllBytes($filePath)
-                    $extension = [System.IO.Path]::GetExtension($filePath).ToLowerInvariant()
-                    $contentType = $mime[$extension]
-                    if (-not $contentType) { $contentType = 'application/octet-stream' }
-                  } else {
-                    $status = '404 Not Found'
-                    $body = [System.Text.Encoding]::UTF8.GetBytes('Not found')
-                    $contentType = 'text/plain; charset=utf-8'
-                  }
-                } elseif (Test-Path -LiteralPath $filePath -PathType Leaf) {
-                  $status = '200 OK'
-                  $body = [System.IO.File]::ReadAllBytes($filePath)
-                  $extension = [System.IO.Path]::GetExtension($filePath).ToLowerInvariant()
-                  $contentType = $mime[$extension]
-                  if (-not $contentType) { $contentType = 'application/octet-stream' }
-                } else {
-                  $status = '404 Not Found'
-                  $body = [System.Text.Encoding]::UTF8.GetBytes('Not found')
-                  $contentType = 'text/plain; charset=utf-8'
-                }
-                $headerText = "HTTP/1.1 $status`r`nContent-Type: $contentType`r`nContent-Length: $($body.Length)`r`nCache-Control: no-cache`r`nConnection: close`r`nX-Content-Type-Options: nosniff`r
-`r`n"
-                $header = [System.Text.Encoding]::ASCII.GetBytes($headerText)
-                $stream.Write($header, 0, $header.Length)
-                if ($method -ne 'HEAD') { $stream.Write($body, 0, $body.Length) }
-                $stream.Flush()
-              } catch {
-                # A browser may close a connection while it is loading; continue serving.
-              } finally {
-                if ($reader) { $reader.Dispose() }
-                $client.Close()
-              }
-            }
-          } finally {
-            $listener.Stop()
-          }
-          PS1
+          cp novogodnee_phaser/browser/serve-browser.ps1 browser-package/
+          cp "novogodnee_phaser/browser/Запустить-в-браузере.bat" browser-package/
           cat > browser-package/README.txt <<'TXT'
           NOVOGODNYAYA ISTORIYA - BROWSER VERSION
 
           1. Extract the entire ZIP archive into a normal folder.
           2. Double-click "Запустить-в-браузере.bat".
           3. The game opens in your default browser (Edge or Chrome).
-          4. Keep the black PowerShell window open while playing.
-          5. Close that black window after the game to stop the local server.
+          4. Keep the PowerShell window open while playing.
+          5. Close the PowerShell window after the game to stop the local server.
 
           This is a local copy. The game is not published to the Internet.
-          Do not move or delete files from the extracted folder while playing.
+          Do not move files from the extracted folder while playing.
           TXT
           (cd browser-package && zip -qr ../novogodnyaya-igra-browser.zip .)
 
