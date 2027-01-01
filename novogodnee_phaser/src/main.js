@@ -258,13 +258,13 @@ snowCanvas.width = snowCanvas.height = proceduralTextureSize;
 const snowCtx = snowCanvas.getContext('2d');
 snowCtx.scale(proceduralTextureScale,proceduralTextureScale);
 snowCtx.fillStyle = '#f3f7fa'; snowCtx.fillRect(0,0,512,512);
-for(let i=0;i<(isMobileDevice?2600:9800);i++){
+for(let i=0;i<(lowPowerDevice?2600:9800);i++){
   const v=190+Math.floor(Math.random()*60);
   snowCtx.fillStyle=`rgba(${v},${v+Math.min(5,255-v)},${Math.min(255,v+8)},${.018+Math.random()*.065})`;
   const r=Math.random()*1.15+.2;
   snowCtx.beginPath();snowCtx.arc(Math.random()*512,Math.random()*512,r,0,Math.PI*2);snowCtx.fill();
 }
-for(let i=0;i<(isMobileDevice?38:90);i++){
+for(let i=0;i<(lowPowerDevice?38:90);i++){
   snowCtx.fillStyle='rgba(170,190,205,.08)';
   snowCtx.beginPath();snowCtx.ellipse(Math.random()*512,Math.random()*512,Math.random()*18+4,Math.random()*8+2,Math.random()*Math.PI,0,Math.PI*2);snowCtx.fill();
 }
@@ -275,7 +275,7 @@ snowTexture.colorSpace=THREE.SRGBColorSpace;
 snowTexture.minFilter=THREE.LinearMipmapLinearFilter;
 snowTexture.magFilter=THREE.LinearFilter;
 snowTexture.generateMipmaps=true;
-snowTexture.anisotropy=Math.min(isMobileDevice?8:12,renderer.capabilities.getMaxAnisotropy());
+snowTexture.anisotropy=Math.min(lowPowerDevice?4:isMobileDevice?8:12,renderer.capabilities.getMaxAnisotropy());
 const groundSnowMat=snowMat.clone();
 
 groundSnowMat.map=snowTexture;
@@ -292,19 +292,19 @@ function makeSurfaceMaps(kind){
   ctx.scale(proceduralTextureScale,proceduralTextureScale);
   ctx.fillStyle='#dedede';ctx.fillRect(0,0,512,512);
   if(kind==='wood'){
-    for(let i=0;i<(isMobileDevice?75:150);i++){
+    for(let i=0;i<(lowPowerDevice?75:150);i++){
       const y=Math.random()*512;
       ctx.strokeStyle=`rgba(65,42,27,${.035+Math.random()*.10})`;
       ctx.lineWidth=Math.random()*2.2+.35;
       ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(120,y-5,330,y+5,512,y+Math.random()*5-2);ctx.stroke();
     }
-    for(let i=0;i<(isMobileDevice?850:2600);i++){
+    for(let i=0;i<(lowPowerDevice?850:2600);i++){
       const v=110+Math.random()*115;
       ctx.fillStyle=`rgba(${v},${v},${v},.10)`;
       ctx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*3,.5+Math.random()*1.5);
     }
   }else if(kind==='paint'){
-    for(let i=0;i<(isMobileDevice?3200:12500);i++){
+    for(let i=0;i<(lowPowerDevice?3200:12500);i++){
       const v=135+Math.random()*105;
       ctx.fillStyle=`rgba(${v},${v},${v},.10)`;
       ctx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*2,1+Math.random()*2);
@@ -314,13 +314,13 @@ function makeSurfaceMaps(kind){
       ctx.beginPath();ctx.moveTo(Math.random()*512,Math.random()*512);ctx.lineTo(Math.random()*512,Math.random()*512);ctx.stroke();
     }
   }else{
-    for(let i=0;i<(isMobileDevice?3200:10500);i++){
+    for(let i=0;i<(lowPowerDevice?3200:10500);i++){
       const v=115+Math.random()*125;
       ctx.fillStyle=`rgba(${v},${v},${v},.12)`;
       const size=Math.random()*2.4+.35;
       ctx.fillRect(Math.random()*512,Math.random()*512,size,size);
     }
-    for(let i=0;i<(isMobileDevice?60:180);i++){
+    for(let i=0;i<(lowPowerDevice?60:180);i++){
       ctx.fillStyle='rgba(75,90,100,.045)';
       ctx.beginPath();ctx.ellipse(Math.random()*512,Math.random()*512,Math.random()*10+2,Math.random()*3+1,Math.random()*Math.PI,0,Math.PI*2);ctx.fill();
     }
@@ -371,7 +371,7 @@ asphaltTexture.repeat.set(7,2);asphaltTexture.colorSpace=THREE.SRGBColorSpace;
 asphaltTexture.minFilter=THREE.LinearMipmapLinearFilter;
 asphaltTexture.magFilter=THREE.LinearFilter;
 asphaltTexture.generateMipmaps=true;
-asphaltTexture.anisotropy=Math.min(isMobileDevice?8:12,renderer.capabilities.getMaxAnisotropy());
+asphaltTexture.anisotropy=Math.min(lowPowerDevice?4:isMobileDevice?8:12,renderer.capabilities.getMaxAnisotropy());
 const roadSurfaceMat=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltTexture,roughness:.92});
 const roundedBoxGeometryCache = new Map();
 const sharedGeometrySet = new Set();
@@ -388,7 +388,7 @@ function getRoundedBoxGeometry(w,h,d,segments=3){
 }
 const sphereGeometryCache = new Map();
 function getSphereGeometry(radius,widthSegments=28,heightSegments=20){
-  if(isMobileDevice){
+  if(lowPowerDevice){
     widthSegments=Math.min(widthSegments,18);
     heightSegments=Math.min(heightSegments,12);
   }
@@ -5865,6 +5865,7 @@ for(let i=swayingTrees.length-1;i>=0;i--){
 }
 batchMobileStaticSceneMeshes();
 
+let removedDecorativeLights=0;
 if(lowPowerDevice){
   // Decorative point/spot lights are expensive on constrained GPUs. Their
   // emissive lamp/window materials stay visible, so night scenes still read well.
@@ -5874,40 +5875,52 @@ if(lowPowerDevice){
     if(isMobileDevice&&object.isMesh){object.castShadow=false;object.receiveShadow=false;}
   });
   for(const light of decorativeLightsToRemove)light.parent?.remove(light);
+  removedDecorativeLights=decorativeLightsToRemove.length;
   additionalLampSources.forEach(source=>{source.point=null;source.spot=null;});
   carHeadlightSources.length=0;
   windowLightSources.length=0;
   backgroundHouseLights.length=0;
+}
 
-  if(isMobileDevice){
-    scene.updateMatrixWorld(true);
-    camera.updateMatrixWorld(true);
-    const mobileAnimatedRoots=new Set([
-      introDoorPivot,shadow,characters.nikitka.root,characters.milanka.root
-    ]);
-    let frozenMobileTransforms=0;
-    const freezeStaticTree=(object,dynamicAncestor=false)=>{
-      const dynamic=dynamicAncestor||mobileAnimatedRoots.has(object);
-      if(!dynamic&&object!==scene){
-        object.updateMatrix();
-        object.matrixAutoUpdate=false;
-        object.matrixWorldAutoUpdate=false;
-        frozenMobileTransforms++;
-      }
-      for(const child of object.children)freezeStaticTree(child,dynamic);
-    };
-    for(const child of scene.children)freezeStaticTree(child,false);
-    camera.matrixAutoUpdate=false;
-    camera.matrixWorldAutoUpdate=false;
-    console.info('[Mobile static transforms frozen]',{objects:frozenMobileTransforms});
-  }
+// Freeze only objects whose transforms never change. Keeping the animated roots
+// live avoids per-frame matrix work across the detailed courtyard on both PC and phone.
+if(isMobileDevice||isElectronDesktop){
+  scene.updateMatrixWorld(true);
+  camera.updateMatrixWorld(true);
+  const animatedRoots=new Set([
+    introDoorPivot,hero,shadow,
+    characters.nikitka.root,characters.milanka.root,
+    ...cloudLayerMeshes,
+    ...swayingTrees
+  ]);
+  let frozenStaticTransforms=0;
+  const freezeStaticTree=(object,dynamicAncestor=false)=>{
+    const dynamic=dynamicAncestor||animatedRoots.has(object);
+    if(!dynamic&&object!==scene){
+      object.updateMatrix();
+      object.matrixAutoUpdate=false;
+      object.matrixWorldAutoUpdate=false;
+      frozenStaticTransforms++;
+    }
+    for(const child of object.children)freezeStaticTree(child,dynamic);
+  };
+  for(const child of scene.children)freezeStaticTree(child,false);
+  camera.matrixAutoUpdate=false;
+  camera.matrixWorldAutoUpdate=false;
+  console.info(isMobileDevice?'[Mobile static transforms frozen]':'[Desktop static transforms frozen]',{
+    objects:frozenStaticTransforms
+  });
+}
+if(lowPowerDevice){
   console.info('Low-power graphics mode enabled',{
     pixelRatio:renderer.getPixelRatio(),
-    removedDecorativeLights:decorativeLightsToRemove.length
+    removedDecorativeLights
   });
 }else{
-  scene.updateMatrixWorld(true);
-  console.info('[Desktop static scene batching enabled]',{pixelRatio:renderer.getPixelRatio()});
+  console.info('Desktop graphics mode enabled',{
+    pixelRatio:renderer.getPixelRatio(),
+    staticBatching:true
+  });
 }
 
 host.dataset.bootState = 'scene-built';
