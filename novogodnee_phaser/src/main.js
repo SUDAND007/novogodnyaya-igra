@@ -129,9 +129,12 @@ const isMobileDevice = !isElectronDesktop && (
   /Android|iPhone|iPod/i.test(navigator.userAgent) ||
   (/iPad|Macintosh/i.test(navigator.userAgent) && (navigator.maxTouchPoints || 0) > 1)
 );
+const isBrowserDesktop = !isMobileDevice && !isElectronDesktop;
 const deviceCores = navigator.hardwareConcurrency || 4;
 const deviceMemory = navigator.deviceMemory || 4;
-const lowPowerDevice = isMobileDevice || deviceCores <= 4 || deviceMemory <= 4;
+// The browser build uses a dedicated laptop-friendly profile: avoid expensive
+// full-screen post-processing and shadow maps while keeping the scene itself.
+const lowPowerDevice = isMobileDevice || isBrowserDesktop || deviceCores <= 4 || deviceMemory <= 4;
 const proceduralTextureSize = 512;
 const proceduralTextureScale = proceduralTextureSize / 512;
 let lastMobileFrameTime = 0;
@@ -5359,12 +5362,12 @@ function updateMobileResolution(frameTime){
       if(interval>21){mobileSlowFrameStreak++;mobileFastFrameStreak=0;}
       else if(interval<18.5){mobileFastFrameStreak++;mobileSlowFrameStreak=Math.max(0,mobileSlowFrameStreak-1);}
       else{mobileSlowFrameStreak=Math.max(0,mobileSlowFrameStreak-1);mobileFastFrameStreak=0;}
-      if(mobileSlowFrameStreak>=18 && mobilePixelRatio>mobilePixelRatioMin){
+      if(mobileSlowFrameStreak>=10 && mobilePixelRatio>mobilePixelRatioMin){
         mobilePixelRatio=Math.max(mobilePixelRatioMin,mobilePixelRatio-.10);
         applyAdaptiveRenderScale();
         mobileSlowFrameStreak=0;mobileFastFrameStreak=0;
         console.info('[Adaptive graphics] render scale reduced:',renderer.getPixelRatio());
-      }else if(mobileFastFrameStreak>=240 && mobilePixelRatio<mobilePixelRatioMax){
+      }else if(mobileFastFrameStreak>=180 && mobilePixelRatio<mobilePixelRatioMax){
         mobilePixelRatio=Math.min(mobilePixelRatioMax,mobilePixelRatio+.05);
         applyAdaptiveRenderScale();
         mobileFastFrameStreak=0;
@@ -5384,9 +5387,9 @@ function animate(){
   const rawDt=clock.getDelta();
   // Sky details keep moving on the menu and during pause as well as in active play.
   updateDayNight(performance.now()/1000);
-  updateCloudMotion(Math.min(rawDt,.12));
+  updateCloudMotion(Math.min(rawDt,.5));
   if(gameState==='intro'){
-    updateGameIntro(Math.min(rawDt,.12));
+    updateGameIntro(Math.min(rawDt,.5));
     renderFrame();
     host.dataset.renderReady='1';
     host.dataset.bootState='first-frame-rendered';
@@ -5402,7 +5405,7 @@ function animate(){
   staticFrameRendered=false;
   // The old 40 ms clamp made the whole game run in slow motion below 25 FPS.
   // Allow ordinary laptop frame times through; only cap extreme stalls for stability.
-  const dt=Math.min(rawDt,.12);elapsed+=dt;
+  const dt=Math.min(rawDt,.5);elapsed+=dt;
   if(scoreCelebration){
     updateAnimalCharacters(dt);
     updateScoreCelebration(dt);
@@ -5884,7 +5887,7 @@ if(lowPowerDevice){
 
 // Freeze only objects whose transforms never change. Keeping the animated roots
 // live avoids per-frame matrix work across the detailed courtyard on both PC and phone.
-if(isMobileDevice||isElectronDesktop){
+if(isMobileDevice||isElectronDesktop||isBrowserDesktop){
   scene.updateMatrixWorld(true);
   camera.updateMatrixWorld(true);
   const animatedRoots=new Set([
@@ -5917,7 +5920,7 @@ if(lowPowerDevice){
     removedDecorativeLights
   });
 }else{
-  console.info('Desktop graphics mode enabled',{
+  console.info(isBrowserDesktop?'Browser laptop performance mode enabled':'Desktop graphics mode enabled',{
     pixelRatio:renderer.getPixelRatio(),
     staticBatching:true
   });
